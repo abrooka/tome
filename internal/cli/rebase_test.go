@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -172,5 +173,58 @@ func TestRebaseDryRun(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dst, "remote.txt")); !os.IsNotExist(err) {
 		t.Errorf("dry run wrote remote.txt")
+	}
+
+	type rebaseJSON struct {
+		UpToDate  bool     `json:"up_to_date"`
+		Commits   int      `json:"commits"`
+		Files     int      `json:"files"`
+		Conflicts []string `json:"conflicts"`
+		Blocked   []string `json:"blocked"`
+	}
+	out.Reset()
+	cmd = newRebaseCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--dry-run", "--json"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("rebase dry-run json: %v", err)
+	}
+	var plan rebaseJSON
+	if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out.String())
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Files != 1 {
+		t.Errorf("json plan = %+v", plan)
+	}
+	if plan.Conflicts == nil || plan.Blocked == nil {
+		t.Errorf("json slices should be non-nil: %+v", plan)
+	}
+	if len(plan.Conflicts) != 0 || len(plan.Blocked) != 1 || plan.Blocked[0] != "dirty.txt" {
+		t.Errorf("json plan = %+v", plan)
+	}
+
+	out.Reset()
+	cmd = newRebaseCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--dry-run", "--json", "--force"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("forced rebase dry-run json: %v", err)
+	}
+	if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out.String())
+	}
+	if plan.Blocked == nil || len(plan.Blocked) != 0 {
+		t.Errorf("forced json plan = %+v", plan)
+	}
+
+	cmd = newRebaseCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--json"})
+	if err := cmd.Execute(); err == nil ||
+		!strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("json without dry-run error = %v", err)
 	}
 }

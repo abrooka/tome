@@ -15,13 +15,16 @@ import (
 )
 
 func newRebaseCmd() *cobra.Command {
-	var force, ours, theirs, dryRun bool
+	var force, ours, theirs, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "rebase",
 		Short: "Replay local commits onto the remote head",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if asJSON && !dryRun {
+				return errors.New("--json applies to --dry-run previews only")
+			}
 			worktree, err := os.Getwd()
 			if err != nil {
 				return err
@@ -39,8 +42,31 @@ func newRebaseCmd() *cobra.Command {
 					return err
 				}
 				if plan.UpToDate {
+					if asJSON {
+						return writeJSON(out, rebasePlanJSON{
+							UpToDate:  true,
+							Conflicts: []string{},
+							Blocked:   []string{},
+						})
+					}
 					fmt.Fprintln(out, "nothing to rebase")
 					return nil
+				}
+				if asJSON {
+					conflicts, blocked := plan.Conflicts, plan.Blocked
+					if conflicts == nil {
+						conflicts = []string{}
+					}
+					if blocked == nil {
+						blocked = []string{}
+					}
+					return writeJSON(out, rebasePlanJSON{
+						UpToDate:  plan.UpToDate,
+						Commits:   plan.Commits,
+						Files:     plan.Files,
+						Conflicts: conflicts,
+						Blocked:   blocked,
+					})
 				}
 				fmt.Fprintf(out, "would replay %d commit%s onto the server head, change %d file%s\n",
 					plan.Commits, plural(plan.Commits), plan.Files, plural(plan.Files))
@@ -101,10 +127,19 @@ func newRebaseCmd() *cobra.Command {
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be replayed without rebasing")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the preview as JSON (requires --dry-run)")
 	cmd.Flags().BoolVar(&ours, "ours", false, "resolve every conflict with the local commit's file")
 	cmd.Flags().BoolVar(&theirs, "theirs", false, "resolve every conflict with the remote head's file")
 	cmd.MarkFlagsMutuallyExclusive("ours", "theirs")
 	return cmd
+}
+
+type rebasePlanJSON struct {
+	UpToDate  bool     `json:"up_to_date"`
+	Commits   int      `json:"commits"`
+	Files     int      `json:"files"`
+	Conflicts []string `json:"conflicts"`
+	Blocked   []string `json:"blocked"`
 }
 
 // autoResolver resolves every conflict the same way and reports each path.
