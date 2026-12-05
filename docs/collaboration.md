@@ -65,8 +65,9 @@ Server-side validation before accepting a ref update:
   head is an ancestor of the server head, and checks out the result. If the
   local branch has commits the server does not, pull refuses.
 - `tome pull --dry-run` fetches like a real pull and reports the commits it
-  would fast-forward and the files it would change. It moves neither the
-  branch ref nor the work tree and refuses a dirty work tree unless forced.
+  would fast-forward, the files it would change and the local changes that
+  would block the update. It moves neither the branch ref nor the work tree;
+  `--force` previews past the dirty-work-tree guard.
 - `tome status` compares the local branch with the upstream ref and reports
   ahead, behind, diverged or up to date. It reads local metadata only and does
   not contact the server.
