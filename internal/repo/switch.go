@@ -215,7 +215,7 @@ func (r *Repo) copyContent(ctx context.Context, e db.ManifestEntry, dst io.Write
 	var n int64
 	switch record.Layout {
 	case "whole":
-		rc, err := r.store.Get(ctx, objectKey(e.FileHash))
+		rc, err := r.openObject(ctx, e.FileHash)
 		if err != nil {
 			return 0, err
 		}
@@ -233,9 +233,14 @@ func (r *Repo) copyContent(ctx context.Context, e db.ManifestEntry, dst io.Write
 			chunks[i] = chunker.Chunk{Hash: c.Hash, Size: c.Size}
 		}
 		n, err = chunker.Assemble(out, chunks, func(sum string) (io.ReadCloser, error) {
-			return r.store.Get(ctx, objectKey(sum))
+			return r.openObject(ctx, sum)
 		})
 		if err != nil {
+			// A corrupted cache chunk must not be reused on retry; the remote
+			// copy is the authority.
+			for _, c := range chunks {
+				r.evictFromCache(c.Hash)
+			}
 			return 0, err
 		}
 	default:
@@ -243,6 +248,7 @@ func (r *Repo) copyContent(ctx context.Context, e db.ManifestEntry, dst io.Write
 	}
 
 	if got := hex.EncodeToString(h.Sum(nil)); got != e.FileHash {
+		r.evictFromCache(e.FileHash)
 		return 0, fmt.Errorf("content hash %s, want %s", got, e.FileHash)
 	}
 	return n, nil

@@ -37,7 +37,8 @@ func newGCCmd() *cobra.Command {
 			if result.DryRun {
 				verb = "would remove"
 			}
-			fmt.Fprintf(out, "%s %d objects (%d bytes)\n", verb, result.Objects, result.ObjectBytes)
+			fmt.Fprintf(out, "%s %d objects (%d bytes), %d cached objects\n",
+				verb, result.Objects, result.ObjectBytes, result.CacheObjects)
 			fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
 				result.Commits, result.Manifests, result.Files)
 			return nil

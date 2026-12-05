@@ -14,12 +14,13 @@ type GCOptions struct {
 }
 
 type GCResult struct {
-	DryRun      bool
-	Objects     int
-	ObjectBytes int64
-	Commits     int
-	Manifests   int
-	Files       int
+	DryRun       bool
+	Objects      int
+	ObjectBytes  int64
+	CacheObjects int
+	Commits      int
+	Manifests    int
+	Files        int
 }
 
 // GC removes objects and metadata unreachable from any branch.
@@ -94,6 +95,12 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	}
 	result.Objects = len(garbage)
 	result.ObjectBytes = bytes
+
+	cached, err := r.pruneObjectCache(reachableObjects, opts.DryRun)
+	if err != nil {
+		return result, err
+	}
+	result.CacheObjects = cached
 
 	if opts.DryRun {
 		return result, nil
