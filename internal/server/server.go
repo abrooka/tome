@@ -13,12 +13,13 @@ import (
 )
 
 type Server struct {
-	version string
-	token   string
-	acl     acl
-	audit   io.Writer
-	repos   *repos
-	quota   Quota
+	version   string
+	token     string
+	acl       acl
+	audit     io.Writer
+	auditJSON bool
+	repos     *repos
+	quota     Quota
 }
 
 // New returns a server storing repositories under root. A non-empty token is

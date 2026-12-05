@@ -25,6 +25,7 @@ type serveOptions struct {
 	token       string
 	aclPath     string
 	auditPath   string
+	auditJSON   bool
 	quota       server.Quota
 	s3          s3Options
 }
@@ -52,6 +53,9 @@ func newServeCmd() *cobra.Command {
 			if opts.quota.Objects < 0 || opts.quota.Bytes < 0 {
 				return errors.New("quota limits must not be negative")
 			}
+			if opts.auditJSON && opts.auditPath == "" {
+				return errors.New("--audit-json requires --audit")
+			}
 			return runServe(cmd.Context(), opts, cmd.OutOrStdout())
 		},
 	}
@@ -61,6 +65,7 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.token, "token", "", "bearer token required on every request except health")
 	cmd.Flags().StringVar(&opts.aclPath, "acl", "", "file mapping repository names to bearer tokens")
 	cmd.Flags().StringVar(&opts.auditPath, "audit", "", "append a line per request to this file")
+	cmd.Flags().BoolVar(&opts.auditJSON, "audit-json", false, "write audit entries as JSON lines (requires --audit)")
 	cmd.Flags().Int64Var(&opts.quota.Objects, "quota-objects", 0, "maximum stored objects per repository (0 = unlimited)")
 	cmd.Flags().Int64Var(&opts.quota.Bytes, "quota-bytes", 0, "maximum stored object and metadata bytes per repository (0 = unlimited)")
 
@@ -105,6 +110,9 @@ func runServe(ctx context.Context, opts serveOptions, out io.Writer) error {
 		}
 		defer func() { _ = audit.Close() }()
 		srv.SetAudit(audit)
+		if opts.auditJSON {
+			srv.SetAuditJSON()
+		}
 	}
 
 	httpSrv := &http.Server{
