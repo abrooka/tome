@@ -103,17 +103,19 @@ before the abort are unreachable and removed by garbage collection.
 
 ## Server responsibilities
 
-`tome serve --storage <dir> [--token <token>]` is a thin coordination layer:
+`tome serve --storage <dir> [--token <token>] [--acl <file>]` is a thin
+coordination layer:
 
 - compare-and-swap branch refs and linear-history validation;
 - referential integrity checks (objects exist and are complete);
-- one bearer token, checked on every route except `/v1/health`;
+- bearer tokens checked on every route except `/v1/health`: the server token
+  admits every repository, while an optional ACL file assigns a token to one
+  repository or to `*` for repositories without their own entry;
 - remote garbage collection;
 - repository registry and quotas;
 - API version negotiation.
 
-Server-side garbage collection, per-repository authorization and an audit log
-are future work.
+An audit log is future work.
 
 The server re-hashes each object upload and rejects content that does not match
 its key, then checks existence and sizes when a ref is advanced. Commit bundles
@@ -150,6 +152,10 @@ metadata is future work.
 - `tome serve --storage <dir>` serves every repository directory under the
   root at `/v1/repos/<name>`. The server listens on localhost by default;
   exposing it beyond the machine requires `--token` and TLS.
+- `--acl <file>` grants additional bearer tokens scoped per repository. Each
+  line holds `<repo> <token>`; `*` covers repositories without their own
+  entry. A repository absent from the ACL accepts only the server token. The
+  file is read at startup.
 - A server host can also act as a client of another remote (for example,
   cloning from a second server); that is just another repository endpoint.
 - The HTTP API is versioned (`/v1`) with a minimum supported client version.
