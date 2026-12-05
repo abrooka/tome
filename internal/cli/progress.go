@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/abrooka/tome/internal/repo"
@@ -15,7 +16,7 @@ const progressInterval = 200 * time.Millisecond
 // newProgressReporter adapts repo progress callbacks to one line per interval.
 // A nil writer returns nil, which turns reporting off.
 func newProgressReporter(w io.Writer, label string) repo.ProgressFunc {
-	if w == nil {
+	if !showProgress(w) {
 		return nil
 	}
 	var last time.Time
@@ -30,4 +31,22 @@ func newProgressReporter(w io.Writer, label string) repo.ProgressFunc {
 		fmt.Fprintf(w, "%s %s: %d/%d files, %d bytes written\n",
 			label, p.Path, p.Files, p.Total, p.Bytes)
 	}
+}
+
+// showProgress reports whether w should receive progress lines. A file writer
+// shows them only when it is a terminal, so redirected logs stay clean; other
+// writers (tests, embedding programs) are assumed to want them.
+func showProgress(w io.Writer) bool {
+	if w == nil {
+		return false
+	}
+	f, ok := w.(*os.File)
+	if !ok {
+		return true
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeCharDevice != 0
 }
