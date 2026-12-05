@@ -22,11 +22,17 @@ manual and can be rewritten as items land.
 - `switch`: checkout a snapshot with object hash verification, mtime restore,
   removal of tracked files missing from the target, and a dirty-tree guard
   (`--force` overrides).
+- `verify`: rehash every stored file object (whole or assembled chunks) and
+  cross-check refs, commits, manifests and file metadata.
+- `export`: materialize a branch or commit prefix into a plain directory,
+  refusing non-empty targets unless `--force`.
 
 ## Known gaps
 
 - `switch` has no checkout journal; an interrupted switch leaves a partially
   materialized tree (`checkouts` and `checkout_ops` are unused).
+- `export --force` overwrites tracked paths but leaves unrelated files in the
+  target directory.
 - Untracked files count as pending additions, so `switch` refuses unless
   `--force`. `.tomeignore` will relax this.
 - `branch` cannot delete, rename or move a branch yet.
@@ -36,10 +42,14 @@ manual and can be rewritten as items land.
   (`.tome/objects`). Checkout/fetch will own that.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
   still needs a transfer representation.
+- Local mode writes the authoritative `repo.db` directly, so `fetch` and
+  `push` are inert there; `pull` needs a recorded checkout target first.
 - Server mode, unified server API, and S3/COS/OSS adapters are not implemented.
 
 ## Next milestones
 
-1. `fetch` / `pull` / `push` — local-to-local first, then the server API.
-2. `verify`, `gc`, `export`, `remote migrate`.
-3. Object storage adapters and server mode.
+1. Checkout state (`checkouts` / `checkout_ops`) and `pull` as a
+   fast-forward of the work tree.
+2. `gc`: reachable-object sweep with a dry-run mode.
+3. `fetch` / `push` against the server API.
+4. Object storage adapters and server mode.
