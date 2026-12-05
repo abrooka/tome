@@ -36,13 +36,14 @@ manual and can be rewritten as items land.
   their storage objects; `--dry-run` reports counts without changes.
 - `.tomeignore`: gitignore-style ignore file in the work tree root, applied to
   scanning so ignored paths are invisible to status, commit and dirty checks.
+- Resumable checkout: `switch` and `pull` journal each planned write and delete
+  in `checkouts`/`checkout_ops`, resume an open journal before retrying, and
+  `commit` refuses while one is open.
 
 ## Known gaps
 
 - `gc` has no lock against a concurrent commit that has uploaded objects but
   not yet updated its ref.
-- Checkout has no resumable journal; an interrupted `switch` or `pull` leaves
-  a partially materialized tree (`checkouts` and `checkout_ops` are unused).
 - A working copy with no recorded checkout (never committed, switched or
   pulled) cannot fast-forward; `pull --force` populates it.
 - `export --force` overwrites tracked paths but leaves unrelated files in the
@@ -61,5 +62,4 @@ manual and can be rewritten as items land.
 
 1. `fetch` / `push` against the server API.
 2. Object storage adapters and server mode.
-3. Resumable checkout journal.
-4. Local object cache population.
+3. Local object cache population.

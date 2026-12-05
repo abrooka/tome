@@ -237,14 +237,15 @@ VALUES (1, lower(hex(randomblob(16))), 67108864, 8388608, 1, unixepoch() * 10000
   `pull` diff the work tree against it (not the branch head) to distinguish
   local edits from files left stale by an external commit. It is updated after
   `commit`, `switch` and `pull`.
-- `checkouts` and `checkout_ops` describe the intended resumable journal; they
-  are not written yet.
+- `checkouts` and `checkout_ops` are the checkout journal. One `checkouts` row
+  per `switch` or `pull` records the target commit and state; one
+  `checkout_ops` row per planned write or delete records progress, so an open
+  journal can be resumed.
 - `upstream_refs` is what push uses for compare-and-swap; local `refs` remain
   the user's branch heads and may be ahead of the server.
 - `gc` walks refs through their commit parents and manifests, prunes
   unreachable commits, manifests, files and chunks, then deletes their storage
-  objects. Once the checkout journal lands, `gc` must also refuse while a
-  checkout is running.
+  objects. It refuses while a checkout journal is open.
 
 ## Example queries
 

@@ -212,6 +212,11 @@ VALUES (1, lower(hex(randomblob(16))), 67108864, 8388608, 1, unixepoch() * 10000
 - `ctime_ns` 和 `file_id` 对于无法提供它们的文件系统可为空；当它们不可靠时，仓库使用
   严格哈希而不是状态缓存。
 - `indexed_at_ns` 支持竞态时间戳规则：mtime 不早于该值的文件会被重新哈希。
+- `checkout_state` 记录工作树最后匹配的提交。`switch` 和 `pull` 用它（而不是分支头）
+  区分本地编辑和外部提交遗留的陈旧文件；它在 `commit`、`switch` 和 `pull` 之后更新。
+- `checkouts` 和 `checkout_ops` 是检出日志：每次 `switch` 或 `pull` 一行
+  `checkouts` 记录目标提交和状态，每个计划中的写入或删除一行 `checkout_ops`
+  记录进度，未完成的日志可以续传。
 - `upstream_refs` 是 push 用于比较并交换的对象；本地 `refs` 仍是用户的分支头，可能
   领先于服务端。
 - 当检出处于 `running` 状态时，`gc` 拒绝运行，因为日志可能引用尚未从任何引用可达的

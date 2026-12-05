@@ -94,8 +94,25 @@ versioned with the content they describe.
 5. Delete tracked files that are absent from the target manifest. Untracked
    files are never deleted.
 6. Record the new stat entries **after** the file times have been applied.
-7. Record the target commit in `checkout_state`. The resumable journal is not
-   implemented yet; an interrupted checkout leaves a partially written tree.
+7. Record the target commit in `checkout_state`.
+
+### Checkout journal
+
+Before touching the tree, `switch` and `pull` write a `checkouts` row and one
+`checkout_ops` row per planned write or delete (writes first, then deletes).
+Each operation is marked `done` after it succeeds; a failure marks that
+operation and the journal `failed`, and the command reports the path.
+
+The next `switch` or `pull` resumes an open journal first: operations recorded
+as `done` are skipped, pending and failed ones are replayed, the work index is
+refreshed and `checkout_state` is updated. Temp files use deterministic names
+(`.tome-checkout-<id>-<seq>`) so a resumed run can remove leftovers from an
+interrupted write. If the journal's target commit no longer exists, the
+journal is marked `aborted` and the dirty guard decides whether the partial
+tree can be replaced.
+
+`commit` refuses while a journal is open, so an interrupted checkout can never
+be snapshotted as a mixed tree.
 
 ### Pull
 
