@@ -13,6 +13,7 @@ import (
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/storage"
 	"github.com/abrooka/tome/internal/storage/folder"
+	"github.com/abrooka/tome/internal/storage/httpstore"
 )
 
 // BranchMain is the branch a new working copy starts on.
@@ -43,35 +44,39 @@ func Open(worktree string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Mode != config.ModeLocal {
+
+	var metaDB, repoDB *sql.DB
+	var store storage.Store
+	switch cfg.Mode {
+	case config.ModeLocal:
+		metaDB, err = openDB(filepath.Join(abs, ".tome", "meta.db"))
+		if err != nil {
+			return nil, err
+		}
+		repoDB, err = openDB(filepath.Join(cfg.Remote.Path, "_meta", "repo.db"))
+		if err != nil {
+			_ = metaDB.Close()
+			return nil, err
+		}
+		store, err = folder.New(cfg.Remote.Path)
+		if err != nil {
+			_ = metaDB.Close()
+			_ = repoDB.Close()
+			return nil, err
+		}
+	case config.ModeServer:
+		metaDB, err = openDB(filepath.Join(abs, ".tome", "meta.db"))
+		if err != nil {
+			return nil, err
+		}
+		repoDB, err = openDB(filepath.Join(abs, ".tome", "repo.db"))
+		if err != nil {
+			_ = metaDB.Close()
+			return nil, err
+		}
+		store = httpstore.New(cfg.Remote.Endpoint, cfg.Remote.Repo, cfg.Remote.Token)
+	default:
 		return nil, fmt.Errorf("mode %q is not implemented yet", cfg.Mode)
-	}
-
-	metaDB, err := db.Open(filepath.Join(abs, ".tome", "meta.db"))
-	if err != nil {
-		return nil, err
-	}
-	if err := db.Migrate(context.Background(), metaDB); err != nil {
-		_ = metaDB.Close()
-		return nil, err
-	}
-
-	repoDB, err := db.Open(filepath.Join(cfg.Remote.Path, "_meta", "repo.db"))
-	if err != nil {
-		_ = metaDB.Close()
-		return nil, err
-	}
-	if err := db.Migrate(context.Background(), repoDB); err != nil {
-		_ = metaDB.Close()
-		_ = repoDB.Close()
-		return nil, err
-	}
-
-	store, err := folder.New(cfg.Remote.Path)
-	if err != nil {
-		_ = metaDB.Close()
-		_ = repoDB.Close()
-		return nil, err
 	}
 
 	return &Repo{
@@ -81,6 +86,18 @@ func Open(worktree string) (*Repo, error) {
 		repoDB:   repoDB,
 		store:    store,
 	}, nil
+}
+
+func openDB(path string) (*sql.DB, error) {
+	d, err := db.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.Migrate(context.Background(), d); err != nil {
+		_ = d.Close()
+		return nil, err
+	}
+	return d, nil
 }
 
 // Close releases the databases.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 )
 
@@ -23,6 +24,45 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 		return PullResult{}, err
 	}
 
+	local, hasLocal := db.Ref{}, false
+	localRef, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
+	if err == nil {
+		local, hasLocal = localRef, true
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return PullResult{}, err
+	}
+
+	if r.Config.Mode == config.ModeServer {
+		fetched, err := r.Fetch(ctx)
+		if errors.Is(err, ErrRemoteBranchMissing) {
+			if hasLocal {
+				return PullResult{UpToDate: true, CommitHash: local.CommitHash}, nil
+			}
+			return PullResult{}, fmt.Errorf("the server has no branch %q; push first", r.Config.Branch)
+		}
+		if err != nil {
+			return PullResult{}, err
+		}
+		if hasLocal && local.CommitHash != fetched.CommitHash {
+			ok, err := r.isAncestor(ctx, local.CommitHash, fetched.CommitHash)
+			if err != nil {
+				return PullResult{}, err
+			}
+			if !ok {
+				return PullResult{}, fmt.Errorf(
+					"local branch %q has commits the server does not; run tome push or rebase", r.Config.Branch)
+			}
+			if err := r.setLocalRef(ctx, fetched.CommitHash); err != nil {
+				return PullResult{}, err
+			}
+		}
+		if !hasLocal {
+			if err := r.setLocalRef(ctx, fetched.CommitHash); err != nil {
+				return PullResult{}, err
+			}
+		}
+	}
+
 	ref, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
 		return PullResult{UpToDate: true}, nil
@@ -37,13 +77,15 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 	}
 
 	var current map[string]db.ManifestEntry
-	if hasBaseline {
-		if baseline == ref.CommitHash {
-			return PullResult{UpToDate: true, CommitHash: baseline}, nil
-		}
+	switch {
+	case hasBaseline && baseline == ref.CommitHash:
+		return PullResult{UpToDate: true, CommitHash: baseline}, nil
+	case hasBaseline:
 		current, err = r.commitEntries(ctx, baseline)
-	} else {
+	case hasLocal:
 		current, err = r.headEntries(ctx)
+	default:
+		current = map[string]db.ManifestEntry{}
 	}
 	if err != nil {
 		return PullResult{}, err

@@ -20,7 +20,7 @@ func TestRunInit(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runInit(context.Background(), &out, work, config.ModeLocal, remote); err != nil {
+	if err := runInit(context.Background(), &out, work, initOptions{mode: config.ModeLocal, remote: remote}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 
@@ -68,13 +68,38 @@ func TestRunInit(t *testing.T) {
 		t.Error("working database has no tables")
 	}
 
-	if err := runInit(context.Background(), &out, work, config.ModeLocal, remote); err == nil {
+	if err := runInit(context.Background(), &out, work, initOptions{mode: config.ModeLocal, remote: remote}); err == nil {
 		t.Error("expected second init to fail")
 	}
 }
 
-func TestRunInitServerModeNotImplemented(t *testing.T) {
-	if err := runInit(context.Background(), &bytes.Buffer{}, t.TempDir(), config.ModeServer, ""); err == nil {
-		t.Error("expected server mode to be rejected")
+func TestRunInitServerMode(t *testing.T) {
+	work := t.TempDir()
+	var out bytes.Buffer
+	err := runInit(context.Background(), &out, work, initOptions{
+		mode:     config.ModeServer,
+		endpoint: "http://127.0.0.1:8080",
+		repo:     "demo",
+		token:    "secret",
+	})
+	if err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(filepath.Join(work, ".tome", "config.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.Mode != config.ModeServer || cfg.Remote.Type != config.RemoteHTTP {
+		t.Errorf("mode = %q type = %q", cfg.Mode, cfg.Remote.Type)
+	}
+	if cfg.Remote.Endpoint != "http://127.0.0.1:8080" || cfg.Remote.Repo != "demo" || cfg.Remote.Token != "secret" {
+		t.Errorf("remote = %+v", cfg.Remote)
+	}
+	if _, err := os.Stat(filepath.Join(work, ".tome", "repo.db")); err != nil {
+		t.Errorf("local metadata cache: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(work, ".tome", "meta.db")); err != nil {
+		t.Errorf("working database: %v", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/storage"
 )
@@ -26,6 +27,10 @@ type GCResult struct {
 // GC removes objects and metadata unreachable from any branch.
 func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	result := GCResult{DryRun: opts.DryRun}
+
+	if r.Config.Mode == config.ModeServer {
+		return result, errors.New("gc runs on the server in server mode")
+	}
 
 	if _, err := db.LatestOpenCheckout(ctx, r.meta); err == nil {
 		return result, errors.New("a checkout is in progress; resume it before gc")
