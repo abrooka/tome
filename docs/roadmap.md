@@ -166,6 +166,8 @@ manual and can be rewritten as items land.
   unpushed.
 - User-facing README: what TOME is, install steps, local and server quick
   starts, a command overview, the storage model and links to the design docs.
+- Chinese README: `README.zh-CN.md` mirrors the English README and links to the
+  Chinese design docs.
 
 ## Known gaps
 
@@ -175,5 +177,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Add a Chinese README that mirrors the English one, matching the bilingual
-   design docs.
+1. Scripting output: `--json` for `status`, `ls` and `diff` so other tools can
+   consume the same data the text output shows.
