@@ -1,0 +1,99 @@
+{
+  "name": "tome-graph",
+  "displayName": "Tome Graph",
+  "description": "Visualize local and remote TOME repository state in VS Code.",
+  "version": "0.1.0",
+  "publisher": "abrooka",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abrooka/tome.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "SCM Providers"
+  ],
+  "keywords": [
+    "tome",
+    "version control",
+    "binary",
+    "assets",
+    "graph"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "workspaceContains:.tome/config.toml",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tomeGraph.show",
+        "category": "Tome",
+        "title": "Show Repository Graph"
+      },
+      {
+        "command": "tomeGraph.refresh",
+        "category": "Tome",
+        "title": "Refresh Repository State"
+      },
+      {
+        "command": "tomeGraph.fetch",
+        "category": "Tome",
+        "title": "Fetch Remote Branches"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "tomeGraph.fetch",
+          "when": "tomeGraph.serverMode"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Tome Graph",
+      "properties": {
+        "tomeGraph.binaryPath": {
+          "type": "string",
+          "default": "tome",
+          "description": "Path to the tome CLI executable. A bare name is resolved from PATH."
+        },
+        "tomeGraph.repositoryPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a TOME working copy. Relative paths are resolved from the first workspace folder. Empty auto-detects the repository."
+        },
+        "tomeGraph.logLimit": {
+          "type": "number",
+          "default": 300,
+          "minimum": 10,
+          "maximum": 5000,
+          "description": "Maximum number of commits loaded per branch."
+        },
+        "tomeGraph.refreshOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refresh the repository state after a file is saved or the window regains focus."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.5"
+  }
+}
