@@ -84,6 +84,10 @@ manual and can be rewritten as items land.
 - Parallel chunk transfer: commits upload chunks with four workers while the
   chunker keeps streaming the file, and checkout prefetches chunks into the
   cache with the same bound before sequential assembly.
+- Repository administration: `GET /v1/repos` lists repositories and `DELETE
+  /v1/repos/{repo}` deletes one with its objects and metadata; both require
+  the server token (or the ACL `*` token) and are exposed as `tome remote
+  list` and `tome remote remove <repo> --yes`.
 
 ## Known gaps
 
@@ -98,8 +102,11 @@ manual and can be rewritten as items land.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Remote verification re-downloads all content; backend size or checksum
   shortcuts are not used yet.
+- Repository deletion is not coordinated with concurrent requests, and an
+  interrupted delete can leave metadata that points at removed objects.
 
 ## Next milestones
 
-1. Server repository administration: list and delete repositories over `/v1`,
-   exposed as `tome remote list` and `tome remote remove`.
+1. Wire-compatibility checks: advertise the storage format version in
+   `/v1/health` and refuse fetches and pushes before client and server formats
+   diverge.

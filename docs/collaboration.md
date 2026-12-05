@@ -115,12 +115,26 @@ coordination layer:
   repository or to `*` for repositories without their own entry;
 - remote garbage collection;
 - an optional append-only audit log of requests;
-- repository registry and quotas;
-- API version negotiation.
+- repository administration for the server token: list repositories and delete
+  one with all its objects. Quotas are not implemented yet.
 
 The server re-hashes each object upload and rejects content that does not match
 its key, then checks existence and sizes when a ref is advanced. Commit bundles
 are validated by re-encoding the commit and manifest and comparing hashes.
+
+## Repository administration
+
+The server token, or the ACL token for `*`, can list and delete repositories:
+
+- `GET /v1/repos` returns `{"repos": ["name", ...]}`.
+- `DELETE /v1/repos/<name>` deletes the repository's objects and metadata.
+  Repository-scoped ACL tokens are rejected with 403.
+
+From a server-mode working copy, `tome remote list` and `tome remote remove
+<name> --yes` call these routes with the configured endpoint and token.
+Deletion is a hard delete and is not coordinated with concurrent requests;
+working copies that still point at the repository keep their local data, and a
+later push recreates it.
 
 ## Remote garbage collection
 
