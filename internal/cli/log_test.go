@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/abrooka/tome/internal/repo"
+	"github.com/abrooka/tome/internal/server"
 )
 
 func TestRunLogAtCommit(t *testing.T) {
@@ -63,5 +65,60 @@ func TestRunLogAtCommit(t *testing.T) {
 	if err := runLog(ctx, io.Discard, work, "nosuchbranch", 0); err == nil ||
 		!strings.Contains(err.Error(), "unknown commit") {
 		t.Errorf("missing ref error = %v", err)
+	}
+}
+
+func TestRunLogMarksUnpushedCommits(t *testing.T) {
+	root := t.TempDir()
+	srv, err := server.New("test", filepath.Join(root, "storage"), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, src, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "asset.bin"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "asset.bin"), []byte("payload2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "second", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := runLog(ctx, &out, src, "", 0); err != nil {
+		t.Fatalf("log: %v", err)
+	}
+	if got := strings.Count(out.String(), " (unpushed)"); got != 1 {
+		t.Errorf("unpushed markers = %d in %q", got, out.String())
+	}
+	if !strings.Contains(out.String(), "    second") || !strings.Contains(out.String(), "    first") {
+		t.Errorf("log output = %q", out.String())
 	}
 }

@@ -75,3 +75,55 @@ func (r *Repo) UpstreamStatus(ctx context.Context) (UpstreamStatus, bool, error)
 	status.Behind = behind
 	return status, true, nil
 }
+
+// UnpushedCommits returns the commits on the branch ref that its upstream ref
+// does not reach. A ref without an upstream, or one that is not a local
+// branch, yields an empty set.
+func (r *Repo) UnpushedCommits(ctx context.Context, ref string) (map[string]bool, error) {
+	local, err := db.GetRef(ctx, r.repoDB, ref)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	upstream, err := db.GetUpstreamRef(ctx, r.repoDB, ref)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	reached := make(map[string]bool)
+	hash := upstream.CommitHash
+	for i := 0; hash != "" && i < 100000; i++ {
+		reached[hash] = true
+		if hash == local.CommitHash {
+			break
+		}
+		commit, err := db.GetCommit(ctx, r.repoDB, hash)
+		if errors.Is(err, db.ErrNotFound) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		hash = commit.ParentHash
+	}
+
+	unpushed := make(map[string]bool)
+	hash = local.CommitHash
+	for i := 0; hash != "" && !reached[hash] && i < 100000; i++ {
+		unpushed[hash] = true
+		commit, err := db.GetCommit(ctx, r.repoDB, hash)
+		if errors.Is(err, db.ErrNotFound) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		hash = commit.ParentHash
+	}
+	return unpushed, nil
+}

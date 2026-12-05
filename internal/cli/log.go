@@ -58,6 +58,15 @@ func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int)
 		return err
 	}
 
+	markerRef := ref
+	if markerRef == "" {
+		markerRef = r.Config.Branch
+	}
+	unpushed, err := r.UnpushedCommits(ctx, markerRef)
+	if err != nil {
+		return err
+	}
+
 	if len(commits) == 0 {
 		fmt.Fprintln(out, "no commits yet")
 		return nil
@@ -66,7 +75,11 @@ func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int)
 		if i > 0 {
 			fmt.Fprintln(out)
 		}
-		fmt.Fprintf(out, "commit %s\n", c.Hash)
+		marker := ""
+		if unpushed[c.Hash] {
+			marker = " (unpushed)"
+		}
+		fmt.Fprintf(out, "commit %s%s\n", c.Hash, marker)
 		fmt.Fprintf(out, "Author: %s", c.AuthorName)
 		if c.AuthorEmail != "" {
 			fmt.Fprintf(out, " <%s>", c.AuthorEmail)

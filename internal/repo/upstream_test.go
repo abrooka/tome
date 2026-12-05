@@ -107,3 +107,66 @@ func TestUpstreamStatusLocalMode(t *testing.T) {
 		t.Errorf("local mode status ok = %v, err = %v", ok, err)
 	}
 }
+
+func TestUnpushedCommits(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	source, dir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, dir, "a.txt", "one")
+	if _, err := source.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	unpushed, err := source.UnpushedCommits(ctx, "main")
+	if err != nil {
+		t.Fatalf("UnpushedCommits: %v", err)
+	}
+	if len(unpushed) != 0 {
+		t.Errorf("unpushed after push = %v", unpushed)
+	}
+
+	serverWriteFile(t, dir, "b.txt", "two")
+	second, err := source.Commit(ctx, "second", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unpushed, err = source.UnpushedCommits(ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unpushed) != 1 || !unpushed[second] {
+		t.Errorf("unpushed = %v, want only %s", unpushed, second)
+	}
+
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+	unpushed, err = source.UnpushedCommits(ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unpushed) != 0 {
+		t.Errorf("unpushed after second push = %v", unpushed)
+	}
+
+	if err := source.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	unpushed, err = source.UnpushedCommits(ctx, "alt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unpushed) != 0 {
+		t.Errorf("branch without upstream = %v", unpushed)
+	}
+}
