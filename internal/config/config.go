@@ -19,6 +19,7 @@ const (
 	IndexFast   = "fast"
 
 	RemoteFile = "file"
+	RemoteHTTP = "http"
 
 	DefaultBranch = "main"
 
@@ -40,6 +41,8 @@ type Remote struct {
 	Type     string `toml:"type"`
 	Path     string `toml:"path,omitempty"`
 	Endpoint string `toml:"endpoint,omitempty"`
+	Repo     string `toml:"repo,omitempty"`
+	Token    string `toml:"token,omitempty"`
 }
 
 type Author struct {
@@ -58,11 +61,15 @@ type Index struct {
 
 // Default returns a config with the v1 defaults.
 func Default(mode, remotePath string) *Config {
+	remoteType := RemoteFile
+	if mode == ModeServer {
+		remoteType = RemoteHTTP
+	}
 	return &Config{
 		Mode:   mode,
 		Branch: DefaultBranch,
 		Remote: Remote{
-			Type: RemoteFile,
+			Type: remoteType,
 			Path: remotePath,
 		},
 		Chunk: Chunk{
@@ -133,8 +140,17 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("local mode requires remote.path")
 		}
 	case ModeServer:
+		if c.Remote.Type != "" && c.Remote.Type != RemoteHTTP {
+			return fmt.Errorf("server mode requires remote.type = %q", RemoteHTTP)
+		}
 		if c.Remote.Endpoint == "" {
 			return fmt.Errorf("server mode requires remote.endpoint")
+		}
+		if c.Remote.Repo == "" {
+			return fmt.Errorf("server mode requires remote.repo")
+		}
+		if !validRepoName(c.Remote.Repo) {
+			return fmt.Errorf("invalid repository name %q", c.Remote.Repo)
 		}
 	default:
 		return fmt.Errorf("unknown mode %q", c.Mode)
@@ -174,6 +190,22 @@ func ValidBranchName(name string) bool {
 			if unicode.IsSpace(r) || unicode.IsControl(r) {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// validRepoName matches the repository ids the server accepts.
+func validRepoName(id string) bool {
+	if id == "" || len(id) > 64 || strings.HasPrefix(id, ".") {
+		return false
+	}
+	for _, r := range id {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '-', r == '_', r == '.':
+		default:
+			return false
 		}
 	}
 	return true

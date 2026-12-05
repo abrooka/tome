@@ -68,6 +68,10 @@ func TestValidate(t *testing.T) {
 		t.Error("expected missing endpoint error")
 	}
 	c.Remote.Endpoint = "https://example.com"
+	if err := c.Validate(); err == nil {
+		t.Error("expected missing repo error")
+	}
+	c.Remote.Repo = "demo"
 	if err := c.Validate(); err != nil {
 		t.Errorf("valid server config rejected: %v", err)
 	}
