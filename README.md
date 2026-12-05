@@ -47,7 +47,8 @@ tome status
 tome commit -m "first snapshot"
 tome log
 
-tome branch alt
+tome branch alt                        # branch at the current head
+tome branch old <commit>               # branch at an earlier commit
 tome switch --dry-run alt              # report the files a switch would change
 tome switch alt
 # ... edit files ...
@@ -167,6 +168,12 @@ on use. See the design docs for the full model.
 - [Collaboration, server mode and quotas](docs/collaboration.md)
 - [Metadata schema](docs/schema.md)
 - [Roadmap and open work](docs/roadmap.md)
+
+## Editor integration
+
+- [Tome Graph for VS Code](editors/vscode/README.md) renders local branches,
+  commit history, working tree changes and server-mode remote branches inside
+  VS Code, and adds a Tome source control provider to the Source Control view.
 
 ## Status
 

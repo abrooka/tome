@@ -1,0 +1,107 @@
+# Tome Graph
+
+A VS Code extension that visualizes a TOME working copy: local branch state,
+commit history, working tree changes, and remote repository state. It is the
+TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
+
+## Features
+
+- **Commit graph.** Every local branch gets a colored lane over the commit
+  history. Branch heads carry badges, the current branch is marked, and
+  unpushed commits are flagged. Shared ancestors connect the lanes.
+- **Working tree.** Added, modified and deleted paths from `tome status`.
+  Click a path to open the file in the editor.
+- **Commit details.** Author, date, message, parent and full hash, plus the
+  files the commit changed (a diff against its parent, or the snapshot for the
+  first commit). Click a path to open it.
+- **Remote state.** In server mode the panel lists the server endpoint and its
+  branches, including heads that have not been fetched locally, and labels
+  each branch synced, ahead, behind or not fetched. In local mode it shows the
+  remote folder that holds the authoritative metadata.
+- **Upstream status.** Ahead/behind against the fetched upstream ref, from
+  `tome status`.
+- **Status bar entry.** An always-visible `Tome Graph` status bar item shows
+  the branch, ahead/behind counts and working tree change count; click it to
+  open the graph.
+- **Source Control integration.** A `Tome` source control provider lists the
+  working tree changes with added/modified/deleted decorations, provides a
+  commit message box and commit action, and adds Graph/Refresh/Fetch toolbar
+  actions.
+- **Branch filter.** Click a branch in the Branches section to show only its
+  history; click again (or the filter chip) to clear.
+- **Commit and branch actions.** Right-click a commit to create a branch at
+  that commit, switch to a branch pointing at it, or copy its hash.
+  Right-click a branch to switch, rename or delete it, or copy its head hash.
+- **Refresh on save** and on window focus, plus manual Refresh. Server-mode
+  repositories also get a Fetch button.
+
+## Source Control integration
+
+The extension registers a `Tome` source control provider, so TOME repositories
+appear in the Source Control view alongside Git:
+
+- A `Changes` group lists every added, modified and deleted path. Click a
+  resource to open the file; deleted paths are shown struck through.
+- The commit message box feeds `tome commit -m <message>` through its accept
+  action, then clears and refreshes.
+- The provider toolbar offers the graph, refresh and (server mode) fetch
+  actions.
+- TOME has no staging area: every listed change goes into the next snapshot.
+
+## Commit and branch actions
+
+Right-click a commit row to:
+
+- **Create Branch Here…** — prompts for a name and runs
+  `tome branch <name> <commit>`.
+- **Switch to `<branch>`** — shown for every local branch pointing at that
+  commit except the current one.
+- **Copy Commit Hash**.
+
+Right-click a branch in the Branches section to switch to it, rename it, delete
+it (with a confirmation and a force fallback when the CLI reports unreachable
+commits), or copy its head hash.
+
+## Requirements
+
+- The `tome` CLI on `PATH`, or `tomeGraph.binaryPath` pointing at it.
+- A TOME working copy opened in the workspace (the folder containing
+  `.tome/config.toml`), or `tomeGraph.repositoryPath` pointing at one.
+
+## Build and run
+
+```sh
+cd editors/vscode
+npm install
+npm run compile
+```
+
+Open this folder in VS Code and press F5 to launch an Extension Development
+Host. To package it, use `vsce package` after compiling.
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `tomeGraph.binaryPath` | `tome` | Path to the tome CLI executable. |
+| `tomeGraph.repositoryPath` | empty | Working copy path; relative paths resolve from the first workspace folder. Empty auto-detects the repository. |
+| `tomeGraph.logLimit` | `300` | Maximum commits loaded per branch. |
+| `tomeGraph.refreshOnSave` | `true` | Refresh after a save or when the window regains focus. |
+
+## How it reads the repository
+
+The extension only uses read-only CLI commands: `status --json`,
+`branch --json`, `log --json`, `remote branches --json`, `diff --json` and
+`ls --json`. It reads `.tome/config.toml` directly to show the mode and the
+configured remote. The Fetch button runs `tome fetch`, which only downloads
+branch metadata; it never moves a ref or touches the working tree.
+
+## Limitations
+
+- History is loaded per branch up to `tomeGraph.logLimit` commits; the panel
+  notes when a branch was truncated.
+- Fetch is offered in server mode only, because local mode reads the remote
+  folder directly.
+- Live remote branch state needs a reachable server. An unreachable server is
+  reported as a warning while local state stays available.
+- TOME history is linear; the graph has no merge lines.

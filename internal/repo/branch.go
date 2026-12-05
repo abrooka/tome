@@ -18,15 +18,25 @@ func (r *Repo) Branches(ctx context.Context) ([]db.Ref, error) {
 
 // CreateBranch points a new branch at the current HEAD.
 func (r *Repo) CreateBranch(ctx context.Context, name string) error {
-	if !config.ValidBranchName(name) {
-		return fmt.Errorf("invalid branch name %q", name)
-	}
-
 	head, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
 		return errors.New("no commits yet")
 	}
 	if err != nil {
+		return err
+	}
+	return r.CreateBranchAt(ctx, name, head.CommitHash)
+}
+
+// CreateBranchAt points a new branch at commit.
+func (r *Repo) CreateBranchAt(ctx context.Context, name, commit string) error {
+	if !config.ValidBranchName(name) {
+		return fmt.Errorf("invalid branch name %q", name)
+	}
+
+	if _, err := db.GetCommit(ctx, r.repoDB, commit); errors.Is(err, db.ErrNotFound) {
+		return fmt.Errorf("commit %q does not exist", commit)
+	} else if err != nil {
 		return err
 	}
 
@@ -36,7 +46,7 @@ func (r *Repo) CreateBranch(ctx context.Context, name string) error {
 		return err
 	}
 
-	return db.CreateRef(ctx, r.repoDB, name, head.CommitHash, time.Now().UnixNano(), r.Config.Author.Name)
+	return db.CreateRef(ctx, r.repoDB, name, commit, time.Now().UnixNano(), r.Config.Author.Name)
 }
 
 // DeleteBranch removes a branch ref. The current branch cannot be deleted, and

@@ -41,7 +41,8 @@ tome status
 tome commit -m "first snapshot"
 tome log
 
-tome branch alt
+tome branch alt                        # 基于当前分支头创建分支
+tome branch old <commit>               # 基于指定提交创建分支
 tome switch --dry-run alt              # 预览切换会变更的文件
 tome switch alt
 # ... 修改文件 ...
@@ -152,6 +153,12 @@ tome log           # 未推送的提交会被标记
 - [协作、服务端模式与配额](docs/collaboration.zh-CN.md)
 - [元数据 schema](docs/schema.zh-CN.md)
 - [路线图与待办](docs/roadmap.md)
+
+## 编辑器集成
+
+- [VS Code 扩展 Tome Graph](editors/vscode/README.md) 在 VS Code 中展示本地分支、
+  提交历史、工作树变更以及服务端模式下的远端分支，并在源代码管理视图中
+  注册 Tome 仓库。
 
 ## 状态
 
