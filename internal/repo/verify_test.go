@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,6 +82,74 @@ func TestVerifyDetectsMissingChunk(t *testing.T) {
 	whole := hash.Bytes([]byte("0123456789"))
 	if !hasIssue(report.Issues, whole, "chunk 0") {
 		t.Errorf("issues = %v, want a chunk 0 error for %s", report.Issues, whole)
+	}
+}
+
+func TestVerifyLocalEmptyCache(t *testing.T) {
+	r := newTestRepo(t)
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(context.Background(), "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := r.VerifyLocal(context.Background(), false)
+	if err != nil {
+		t.Fatalf("VerifyLocal: %v", err)
+	}
+	if report.Objects != 0 || len(report.Issues) != 0 {
+		t.Fatalf("report = %+v, want an empty cache", report)
+	}
+}
+
+func TestVerifyLocalRepairsCorruptCache(t *testing.T) {
+	r := newTestRepo(t)
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(context.Background(), "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	sum := hash.Bytes([]byte("alpha"))
+	rc, err := r.openObject(ctx, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(io.Discard, rc); err != nil {
+		t.Fatal(err)
+	}
+	if err := rc.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	cachePath := r.cachePath(sum)
+	if err := os.WriteFile(cachePath, []byte("bad"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := r.VerifyLocal(ctx, false)
+	if err != nil {
+		t.Fatalf("VerifyLocal: %v", err)
+	}
+	if report.Objects != 1 {
+		t.Errorf("objects = %d, want 1", report.Objects)
+	}
+	if !hasIssue(report.Issues, sum, "cached object hash") {
+		t.Errorf("issues = %v, want a cached hash mismatch for %s", report.Issues, sum)
+	}
+
+	report, err = r.VerifyLocal(ctx, true)
+	if err != nil {
+		t.Fatalf("VerifyLocal repair: %v", err)
+	}
+	if report.Repairs != 1 || len(report.Issues) != 0 {
+		t.Fatalf("report = %+v, want one repair and no issues", report)
+	}
+	content, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "alpha" {
+		t.Errorf("repaired cache = %q, want %q", content, "alpha")
 	}
 }
 
