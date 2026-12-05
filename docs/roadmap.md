@@ -182,6 +182,9 @@ manual and can be rewritten as items land.
   repairs and issues for local and server modes.
 - Remote branch listing as JSON: `tome remote branches --json` returns each
   branch with its full commit hash and revision.
+- Push preview: `tome push --dry-run` lists the commits and the objects the
+  server is missing, with their byte count, without uploading or moving the
+  ref.
 
 ## Known gaps
 
@@ -191,5 +194,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Push preview: `tome push --dry-run` reports the objects and commits a push
-   would send without uploading anything or moving the branch ref.
+1. Server-mode cache cleanup: `tome gc` prunes unreferenced local cache
+   entries after the server pass, keeping ref-reachable content for push.

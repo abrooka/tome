@@ -41,7 +41,9 @@ to descend from the current head; unrelated history is rejected with `422`.
 
 A push is refused when the server head is not in the local history; the client
 tells the user to pull first. Divergent local commits are replayed with
-`tome rebase`.
+`tome rebase`. `tome push --dry-run` reports the commits and the missing
+objects (with their byte count) a push would send, without uploading anything
+or moving the ref.
 
 Server-side validation before accepting a ref update:
 
