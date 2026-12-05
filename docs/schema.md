@@ -161,6 +161,13 @@ CREATE TABLE work_index (
 
 CREATE INDEX work_index_fold ON work_index(path_fold);
 
+-- The commit the work tree last matched. Empty before the first commit.
+CREATE TABLE checkout_state (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    commit_hash   TEXT NOT NULL,
+    updated_at_ns INTEGER NOT NULL
+) STRICT;
+
 -- Cached view of the server's refs. Unused in local mode.
 CREATE TABLE upstream_refs (
     name          TEXT PRIMARY KEY,
@@ -226,6 +233,12 @@ VALUES (1, lower(hex(randomblob(16))), 67108864, 8388608, 1, unixepoch() * 10000
   the stat cache.
 - `indexed_at_ns` supports the racy-timestamp rule: a file whose mtime is not
   older than this value is re-hashed.
+- `checkout_state` records the last commit the work tree matched. `switch` and
+  `pull` diff the work tree against it (not the branch head) to distinguish
+  local edits from files left stale by an external commit. It is updated after
+  `commit`, `switch` and `pull`.
+- `checkouts` and `checkout_ops` describe the intended resumable journal; they
+  are not written yet.
 - `upstream_refs` is what push uses for compare-and-swap; local `refs` remain
   the user's branch heads and may be ahead of the server.
 - `gc` refuses to run while a checkout is in `running` state, because the

@@ -148,7 +148,8 @@ Two SQLite databases share one schema (see [SQLite Schema](schema.md)):
   entries, files and chunks. In local mode it lives in the storage layer; in
   server mode it is owned by the server.
 - `.tome/meta.db` — working state for one work tree: stat index, checkout
-  journal, object cache, pending uploads, plus a cache of repository tables.
+  state and journal, object cache, pending uploads, plus a cache of repository
+  tables.
 
 The working database is always rebuildable and never becomes the source of
 truth.

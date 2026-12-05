@@ -78,7 +78,15 @@ file uses gitignore-style patterns.
 5. Delete tracked files that are absent from the target manifest. Untracked
    files are never deleted.
 6. Record the new stat entries **after** the file times have been applied.
-7. Journal the operation so an interrupted checkout can resume.
+7. Record the target commit in `checkout_state`. The resumable journal is not
+   implemented yet; an interrupted checkout leaves a partially written tree.
+
+### Pull
+
+`pull` fast-forwards the work tree to the current branch head. Dirty detection
+compares the work tree with `checkout_state`, so files that are merely stale
+after an external commit are updated instead of being reported as local
+changes. A working copy with no recorded checkout must use `pull --force`.
 
 ### Copy, not move, and never hardlink
 
@@ -96,9 +104,9 @@ rollback; the cost is roughly twice the disk space for checked-out files.
 ### Dirty work tree
 
 `switch` and `pull` refuse to overwrite tracked files that have local
-modifications unless `--force` is given. Untracked files are ignored. The exact
-confirmation flow is an open UX detail, but the default is to refuse rather
-than discard work.
+modifications unless `--force` is given. Untracked files count as additions
+today, so they also block switching or pulling until `.tomeignore` lands. The
+default is to refuse rather than discard work.
 
 ### Restoring file times
 

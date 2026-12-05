@@ -26,15 +26,21 @@ manual and can be rewritten as items land.
   cross-check refs, commits, manifests and file metadata.
 - `export`: materialize a branch or commit prefix into a plain directory,
   refusing non-empty targets unless `--force`.
+- Checkout state (`checkout_state`) recorded after `commit`, `switch` and
+  `pull`; dirty detection diffs against it instead of the branch head.
+- `pull`: fast-forward the work tree to the branch head with a dirty guard
+  (`--force` overrides).
 
 ## Known gaps
 
-- `switch` has no checkout journal; an interrupted switch leaves a partially
-  materialized tree (`checkouts` and `checkout_ops` are unused).
+- Checkout has no resumable journal; an interrupted `switch` or `pull` leaves
+  a partially materialized tree (`checkouts` and `checkout_ops` are unused).
+- A working copy with no recorded checkout (never committed, switched or
+  pulled) cannot fast-forward; `pull --force` populates it.
 - `export --force` overwrites tracked paths but leaves unrelated files in the
   target directory.
-- Untracked files count as pending additions, so `switch` refuses unless
-  `--force`. `.tomeignore` will relax this.
+- Untracked files count as pending additions, so `switch` and `pull` refuse
+  unless `--force`. `.tomeignore` will relax this.
 - `branch` cannot delete, rename or move a branch yet.
 - `.tomeignore` is not implemented; every regular file outside `.tome` is
   tracked.
@@ -43,13 +49,12 @@ manual and can be rewritten as items land.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
   still needs a transfer representation.
 - Local mode writes the authoritative `repo.db` directly, so `fetch` and
-  `push` are inert there; `pull` needs a recorded checkout target first.
+  `push` are inert there; they belong to server mode.
 - Server mode, unified server API, and S3/COS/OSS adapters are not implemented.
 
 ## Next milestones
 
-1. Checkout state (`checkouts` / `checkout_ops`) and `pull` as a
-   fast-forward of the work tree.
-2. `gc`: reachable-object sweep with a dry-run mode.
-3. `fetch` / `push` against the server API.
-4. Object storage adapters and server mode.
+1. `gc`: reachable-object sweep with a dry-run mode.
+2. `fetch` / `push` against the server API.
+3. Object storage adapters and server mode.
+4. `.tomeignore` and branch deletion/rename.
