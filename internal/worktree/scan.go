@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/abrooka/tome/internal/fsinfo"
+	"github.com/abrooka/tome/internal/ignore"
 	"github.com/abrooka/tome/internal/meta"
 )
 
@@ -26,9 +27,9 @@ type File struct {
 }
 
 // Scan walks root and returns its regular files sorted by path. The root
-// .tome directory is skipped. Symlinks and other non-regular files are
-// reported as errors instead of being followed.
-func Scan(root string) ([]File, error) {
+// .tome directory is skipped, as are paths matched by ign. Symlinks and other
+// non-regular files are reported as errors instead of being followed.
+func Scan(root string, ign *ignore.Matcher) ([]File, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -46,6 +47,15 @@ func Scan(root string) ([]File, error) {
 			if p == tomeDir {
 				return fs.SkipDir
 			}
+			if p != abs && ign != nil {
+				rel, err := filepath.Rel(abs, p)
+				if err != nil {
+					return err
+				}
+				if ign.Match(filepath.ToSlash(rel), true) {
+					return fs.SkipDir
+				}
+			}
 			return nil
 		}
 
@@ -54,6 +64,9 @@ func Scan(root string) ([]File, error) {
 			return err
 		}
 		path := NormalizePath(filepath.ToSlash(rel))
+		if ign != nil && ign.Match(path, false) {
+			return nil
+		}
 		if !meta.ValidPath(path) {
 			return fmt.Errorf("invalid path %q", path)
 		}

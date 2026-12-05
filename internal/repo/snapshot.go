@@ -12,6 +12,7 @@ import (
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/fsinfo"
 	"github.com/abrooka/tome/internal/hash"
+	"github.com/abrooka/tome/internal/ignore"
 	"github.com/abrooka/tome/internal/meta"
 	"github.com/abrooka/tome/internal/worktree"
 )
@@ -19,7 +20,11 @@ import (
 // snapshot hashes the work tree as needed, refreshes the stat index and
 // returns the manifest entries for the current state.
 func (r *Repo) snapshot(ctx context.Context, deep bool) ([]meta.Entry, error) {
-	files, err := worktree.Scan(r.Worktree)
+	matcher, err := ignore.Load(filepath.Join(r.Worktree, ".tomeignore"))
+	if err != nil {
+		return nil, err
+	}
+	files, err := worktree.Scan(r.Worktree, matcher)
 	if err != nil {
 		return nil, err
 	}

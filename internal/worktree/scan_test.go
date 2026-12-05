@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/abrooka/tome/internal/ignore"
 )
 
 func write(t *testing.T, path, content string) {
@@ -27,7 +29,7 @@ func TestScan(t *testing.T) {
 	write(t, filepath.Join(root, ".tome", "objects", "aa", "bb"), "ignored")
 	write(t, filepath.Join(root, "sub", ".tome", "kept.txt"), "kept")
 
-	files, err := Scan(root)
+	files, err := Scan(root, nil)
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -64,7 +66,7 @@ func TestScanNormalizesToNFC(t *testing.T) {
 	decomposed := "e\u0301.txt"
 	write(t, filepath.Join(root, decomposed), "x")
 
-	files, err := Scan(root)
+	files, err := Scan(root, nil)
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
@@ -93,7 +95,7 @@ func TestScanRejectsCaseCollisions(t *testing.T) {
 		t.Skip("filesystem is case-insensitive")
 	}
 
-	if _, err := Scan(root); err == nil {
+	if _, err := Scan(root, nil); err == nil {
 		t.Fatal("expected a case collision error")
 	}
 }
@@ -132,7 +134,34 @@ func TestScanRejectsSymlink(t *testing.T) {
 	if err := os.Symlink("target.txt", filepath.Join(root, "link.txt")); err != nil {
 		t.Skipf("cannot create symlink: %v", err)
 	}
-	if _, err := Scan(root); err == nil {
+	if _, err := Scan(root, nil); err == nil {
 		t.Fatal("expected a symlink error")
+	}
+}
+
+func TestScanHonorsIgnoreMatcher(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, ".tomeignore"), "*.tmp\nbuild/\n")
+	write(t, filepath.Join(root, "keep.txt"), "k")
+	write(t, filepath.Join(root, "scratch.tmp"), "s")
+	write(t, filepath.Join(root, "build", "cache.bin"), "c")
+
+	matcher, err := ignore.Load(filepath.Join(root, ".tomeignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Scan(root, matcher)
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+
+	want := []string{".tomeignore", "keep.txt"}
+	if len(files) != len(want) {
+		t.Fatalf("got %d files: %+v", len(files), files)
+	}
+	for i, path := range want {
+		if files[i].Path != path {
+			t.Errorf("file %d = %q, want %q", i, files[i].Path, path)
+		}
 	}
 }
