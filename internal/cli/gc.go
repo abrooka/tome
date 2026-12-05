@@ -1,0 +1,49 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/abrooka/tome/internal/repo"
+)
+
+func newGCCmd() *cobra.Command {
+	var dryRun bool
+
+	cmd := &cobra.Command{
+		Use:   "gc",
+		Short: "Remove unreachable objects",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			worktree, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			r, err := repo.Open(worktree)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = r.Close() }()
+
+			result, err := r.GC(cmd.Context(), repo.GCOptions{DryRun: dryRun})
+			if err != nil {
+				return err
+			}
+
+			out := cmd.OutOrStdout()
+			verb := "removed"
+			if result.DryRun {
+				verb = "would remove"
+			}
+			fmt.Fprintf(out, "%s %d objects (%d bytes)\n", verb, result.Objects, result.ObjectBytes)
+			fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
+				result.Commits, result.Manifests, result.Files)
+			return nil
+		},
+	}
+
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be removed")
+	return cmd
+}

@@ -31,6 +31,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newExportCmd())
 	cmd.AddCommand(newVerifyCmd())
 	cmd.AddCommand(newPullCmd())
+	cmd.AddCommand(newGCCmd())
 	addStubCommands(cmd)
 
 	return cmd
