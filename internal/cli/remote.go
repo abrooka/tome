@@ -95,8 +95,8 @@ func runRemoteList(ctx context.Context, out io.Writer, worktree string) error {
 	}
 	suffix := quotaSuffix(list.Limits)
 	for _, repo := range list.Repos {
-		fmt.Fprintf(out, "%s: %d object%s, %d bytes%s\n",
-			repo.Name, repo.Objects, plural(int(repo.Objects)), repo.Bytes, suffix)
+		fmt.Fprintf(out, "%s: %d object%s, %d bytes + %d metadata bytes%s\n",
+			repo.Name, repo.Objects, plural(int(repo.Objects)), repo.Bytes, repo.MetaBytes, suffix)
 	}
 	return nil
 }

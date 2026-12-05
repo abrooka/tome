@@ -69,6 +69,9 @@ func TestAdminListAndDeleteRepo(t *testing.T) {
 	if list.Repos[0].Objects != 1 || list.Repos[0].Bytes != int64(len(payload)) {
 		t.Errorf("usage = %+v, want one object of %d bytes", list.Repos[0], len(payload))
 	}
+	if list.Repos[0].MetaBytes == 0 {
+		t.Errorf("metadata usage = %+v, want a positive byte count", list.Repos[0])
+	}
 
 	dir := filepath.Join(f.srv.repos.root, "demo")
 	f.expect(f.do(http.MethodDelete, "/v1/repos/demo", nil), http.StatusOK)

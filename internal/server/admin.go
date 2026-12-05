@@ -24,9 +24,10 @@ func (s *Server) adminAllowed(token string) bool {
 }
 
 type repoStatus struct {
-	Name    string `json:"name"`
-	Objects int64  `json:"objects"`
-	Bytes   int64  `json:"bytes"`
+	Name      string `json:"name"`
+	Objects   int64  `json:"objects"`
+	Bytes     int64  `json:"bytes"`
+	MetaBytes int64  `json:"metadata_bytes"`
 }
 
 func (s *Server) listRepos(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +56,10 @@ func (s *Server) listRepos(w http.ResponseWriter, r *http.Request) {
 		status := repoStatus{Name: name, Objects: int64(len(objects))}
 		for _, obj := range objects {
 			status.Bytes += obj.Size
+		}
+		if status.MetaBytes, err = handle.metadataBytes(); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
 		}
 		statuses = append(statuses, status)
 	}

@@ -308,9 +308,10 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 
 // RepoInfo describes one repository and the objects it stores.
 type RepoInfo struct {
-	Name    string `json:"name"`
-	Objects int64  `json:"objects"`
-	Bytes   int64  `json:"bytes"`
+	Name      string `json:"name"`
+	Objects   int64  `json:"objects"`
+	Bytes     int64  `json:"bytes"`
+	MetaBytes int64  `json:"metadata_bytes"`
 }
 
 // RepoLimits is the server's per-repository quota. Zero means unlimited.

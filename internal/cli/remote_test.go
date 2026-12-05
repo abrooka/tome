@@ -55,8 +55,10 @@ func TestRemoteListAndRemove(t *testing.T) {
 	if err := runRemoteList(ctx, &out, src); err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if !strings.Contains(out.String(), "demo: 1 object, 7 bytes (limit 10 objects, 1024 bytes)") {
-		t.Errorf("list output = %q", out.String())
+	line := out.String()
+	if !strings.Contains(line, "demo: 1 object, 7 bytes + ") ||
+		!strings.Contains(line, "metadata bytes (limit 10 objects, 1024 bytes)") {
+		t.Errorf("list output = %q", line)
 	}
 
 	out.Reset()

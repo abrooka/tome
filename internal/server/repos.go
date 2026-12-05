@@ -256,3 +256,27 @@ func validRepoID(id string) bool {
 func (h *repoHandle) objectKey(hash string) string {
 	return fmt.Sprintf("objects/%s/%s", hash[:2], hash)
 }
+
+// metadataBytes returns the size of the files in the repository's _meta
+// directory, including the SQLite database and its WAL.
+func (h *repoHandle) metadataBytes() (int64, error) {
+	entries, err := os.ReadDir(filepath.Join(h.dir, "_meta"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return 0, err
+		}
+		total += info.Size()
+	}
+	return total, nil
+}
