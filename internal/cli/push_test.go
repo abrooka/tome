@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -49,7 +50,7 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runPush(ctx, &out, src, true); err != nil {
+	if err := runPush(ctx, &out, src, true, false); err != nil {
 		t.Fatalf("push dry-run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would upload 1 object (7 bytes)") ||
@@ -58,7 +59,26 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, false); err != nil {
+	if err := runPush(ctx, &out, src, true, true); err != nil {
+		t.Fatalf("push dry-run --json: %v", err)
+	}
+	var plan struct {
+		UpToDate    bool   `json:"up_to_date"`
+		Commits     int    `json:"commits"`
+		Objects     int    `json:"objects"`
+		ObjectBytes int64  `json:"object_bytes"`
+		Commit      string `json:"commit"`
+	}
+	if err := json.NewDecoder(&out).Decode(&plan); err != nil {
+		t.Fatalf("decode push JSON: %v", err)
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Objects != 1 || plan.ObjectBytes != 7 ||
+		len(plan.Commit) != 64 {
+		t.Errorf("JSON plan = %+v", plan)
+	}
+
+	out.Reset()
+	if err := runPush(ctx, &out, src, false, false); err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	if !strings.Contains(out.String(), "uploaded 1 object") ||
@@ -67,10 +87,33 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, true); err != nil {
+	if err := runPush(ctx, &out, src, true, false); err != nil {
 		t.Fatalf("push dry-run after push: %v", err)
 	}
 	if !strings.Contains(out.String(), "already up to date") {
 		t.Errorf("dry-run after push = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runPush(ctx, &out, src, true, true); err != nil {
+		t.Fatalf("push dry-run --json after push: %v", err)
+	}
+	var done struct {
+		UpToDate    bool   `json:"up_to_date"`
+		Commits     int    `json:"commits"`
+		Objects     int    `json:"objects"`
+		ObjectBytes int64  `json:"object_bytes"`
+		Commit      string `json:"commit"`
+	}
+	if err := json.NewDecoder(&out).Decode(&done); err != nil {
+		t.Fatalf("decode push JSON: %v", err)
+	}
+	if !done.UpToDate || done.Commits != 0 || done.Objects != 0 || done.Commit == "" {
+		t.Errorf("JSON after push = %+v", done)
+	}
+
+	if err := runPush(ctx, &out, src, false, true); err == nil ||
+		!strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("push --json error = %v", err)
 	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,7 +13,7 @@ import (
 )
 
 func newPushCmd() *cobra.Command {
-	var dryRun bool
+	var dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "push",
@@ -23,15 +24,27 @@ func newPushCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runPush(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun)
+			return runPush(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun, asJSON)
 		},
 	}
 
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what a push would send without uploading")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the preview as JSON (requires --dry-run)")
 	return cmd
 }
 
-func runPush(ctx context.Context, out io.Writer, worktree string, dryRun bool) error {
+type pushPlanJSON struct {
+	UpToDate    bool   `json:"up_to_date"`
+	Commits     int    `json:"commits"`
+	Objects     int    `json:"objects"`
+	ObjectBytes int64  `json:"object_bytes"`
+	Commit      string `json:"commit"`
+}
+
+func runPush(ctx context.Context, out io.Writer, worktree string, dryRun, asJSON bool) error {
+	if asJSON && !dryRun {
+		return errors.New("--json applies to --dry-run previews only")
+	}
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -42,6 +55,15 @@ func runPush(ctx context.Context, out io.Writer, worktree string, dryRun bool) e
 		plan, err := r.PushDryRun(ctx)
 		if err != nil {
 			return err
+		}
+		if asJSON {
+			return writeJSON(out, pushPlanJSON{
+				UpToDate:    plan.UpToDate,
+				Commits:     plan.Commits,
+				Objects:     plan.Objects,
+				ObjectBytes: plan.ObjectBytes,
+				Commit:      plan.CommitHash,
+			})
 		}
 		if plan.UpToDate {
 			fmt.Fprintln(out, "already up to date")
