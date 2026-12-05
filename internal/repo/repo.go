@@ -32,6 +32,10 @@ type Repo struct {
 	// leaves reporting off.
 	UploadProgress UploadProgressFunc
 
+	// FetchProgress receives commit download updates while fetch runs. Nil
+	// leaves reporting off.
+	FetchProgress FetchProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

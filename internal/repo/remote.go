@@ -87,6 +87,9 @@ func (r *Repo) fetchBranch(ctx context.Context, branch string) (FetchResult, err
 			return FetchResult{}, err
 		}
 		fetched++
+		if r.FetchProgress != nil {
+			r.FetchProgress(FetchProgress{Commit: hash, Commits: fetched})
+		}
 		if metadata.ParentHash == "" {
 			break
 		}

@@ -25,6 +25,8 @@ func newFetchCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
+			r.FetchProgress = newFetchReporter(cmd.ErrOrStderr())
+
 			result, err := r.Fetch(cmd.Context())
 			if err != nil {
 				return err

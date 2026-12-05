@@ -121,3 +121,73 @@ func TestRunPushDryRun(t *testing.T) {
 		t.Errorf("push --json error = %v", err)
 	}
 }
+
+func TestFetchPrintsProgress(t *testing.T) {
+	root := t.TempDir()
+	srv, err := server.New("test", filepath.Join(root, "storage"), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, src, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	r, err := repo.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a.txt"), []byte("beta"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "second", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := filepath.Join(root, "dst")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, dst, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init dst: %v", err)
+	}
+
+	t.Chdir(dst)
+	var out, progress bytes.Buffer
+	cmd := newFetchCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(&progress)
+	cmd.SetArgs(nil)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if !strings.Contains(out.String(), "fetched ") {
+		t.Errorf("fetch output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "fetched 1 commit") {
+		t.Errorf("fetch progress = %q", progress.String())
+	}
+}

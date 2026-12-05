@@ -108,3 +108,13 @@ func (t *uploadTracker) done(object string, size int64) {
 		t.fn(UploadProgress{Object: object, Objects: t.objects, Bytes: t.bytes})
 	}
 }
+
+// FetchProgress reports commit metadata downloads finished so far. Commit
+// names the commit just stored and Commits counts them.
+type FetchProgress struct {
+	Commit  string
+	Commits int
+}
+
+// FetchProgressFunc receives fetch updates. A nil func disables them.
+type FetchProgressFunc func(FetchProgress)

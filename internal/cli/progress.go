@@ -67,3 +67,19 @@ func newUploadReporter(w io.Writer) repo.UploadProgressFunc {
 			p.Objects, plural(p.Objects), p.Bytes)
 	}
 }
+
+// newFetchReporter adapts fetch callbacks to one throttled line each.
+func newFetchReporter(w io.Writer) repo.FetchProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.FetchProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "fetched %d commit%s\n", p.Commits, plural(p.Commits))
+	}
+}

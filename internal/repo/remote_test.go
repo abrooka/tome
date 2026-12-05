@@ -458,3 +458,45 @@ func TestPushDryRunReportsWithoutUploading(t *testing.T) {
 		t.Fatalf("second plan = %+v", plan)
 	}
 }
+
+func TestFetchReportsProgress(t *testing.T) {
+	storageRoot := t.TempDir()
+	srv, err := server.New("test", storageRoot, "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	first, err := a.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	serverWriteFile(t, aDir, "a.txt", "beta")
+	second, err := a.Commit(ctx, "second", CommitOptions{})
+	if err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := a.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	b, _ := newServerWorktree(t, ts.URL, "demo", "")
+	var updates []FetchProgress
+	b.FetchProgress = func(p FetchProgress) { updates = append(updates, p) }
+	result, err := b.Fetch(ctx)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if result.UpToDate {
+		t.Fatal("fresh fetch reported up to date")
+	}
+	if len(updates) != 2 || updates[0].Commit != second || updates[0].Commits != 1 ||
+		updates[1].Commit != first || updates[1].Commits != 2 {
+		t.Fatalf("fetch progress = %+v", updates)
+	}
+}
