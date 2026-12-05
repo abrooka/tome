@@ -112,6 +112,18 @@ func (r *Repo) fetchForLookup(ctx context.Context, ref string) error {
 	return err
 }
 
+// resolveCommitForRead resolves a branch or commit prefix and, in server mode,
+// fetches a missing ref once before giving up.
+func (r *Repo) resolveCommitForRead(ctx context.Context, ref string) (string, error) {
+	hash, err := r.resolveCommit(ctx, ref)
+	if err != nil && r.Config.Mode == config.ModeServer {
+		if fetchErr := r.fetchForLookup(ctx, ref); fetchErr == nil {
+			hash, err = r.resolveCommit(ctx, ref)
+		}
+	}
+	return hash, err
+}
+
 type PushResult struct {
 	UpToDate   bool
 	Uploaded   int

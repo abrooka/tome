@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/repo"
 )
 
@@ -15,49 +18,64 @@ func newLogCmd() *cobra.Command {
 	var limit int
 
 	cmd := &cobra.Command{
-		Use:   "log",
+		Use:   "log [<commit>]",
 		Short: "Show commit history",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		Long: "Show commits newest first, starting at the current branch or at\n" +
+			"<commit>, a branch name or commit hash prefix. In server mode a ref\n" +
+			"missing locally is fetched first.",
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
 			worktree, err := os.Getwd()
 			if err != nil {
 				return err
 			}
-			r, err := repo.Open(worktree)
-			if err != nil {
-				return err
+			ref := ""
+			if len(args) == 1 {
+				ref = args[0]
 			}
-			defer func() { _ = r.Close() }()
-
-			commits, err := r.Log(cmd.Context(), limit)
-			if err != nil {
-				return err
-			}
-
-			out := cmd.OutOrStdout()
-			if len(commits) == 0 {
-				fmt.Fprintln(out, "no commits yet")
-				return nil
-			}
-			for i, c := range commits {
-				if i > 0 {
-					fmt.Fprintln(out)
-				}
-				fmt.Fprintf(out, "commit %s\n", c.Hash)
-				fmt.Fprintf(out, "Author: %s", c.AuthorName)
-				if c.AuthorEmail != "" {
-					fmt.Fprintf(out, " <%s>", c.AuthorEmail)
-				}
-				fmt.Fprintln(out)
-				fmt.Fprintf(out, "Date:   %s\n\n", time.Unix(0, c.CreatedAtNS).UTC().Format(time.RFC3339))
-				for _, line := range strings.Split(c.Message, "\n") {
-					fmt.Fprintf(out, "    %s\n", line)
-				}
-			}
-			return nil
+			return runLog(cmd.Context(), cmd.OutOrStdout(), worktree, ref, limit)
 		},
 	}
 
 	cmd.Flags().IntVarP(&limit, "max-count", "n", 0, "limit the number of commits")
 	return cmd
+}
+
+func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int) error {
+	r, err := repo.Open(worktree)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+
+	var commits []db.CommitRecord
+	if ref == "" {
+		commits, err = r.Log(ctx, limit)
+	} else {
+		commits, err = r.LogAt(ctx, ref, limit)
+	}
+	if err != nil {
+		return err
+	}
+
+	if len(commits) == 0 {
+		fmt.Fprintln(out, "no commits yet")
+		return nil
+	}
+	for i, c := range commits {
+		if i > 0 {
+			fmt.Fprintln(out)
+		}
+		fmt.Fprintf(out, "commit %s\n", c.Hash)
+		fmt.Fprintf(out, "Author: %s", c.AuthorName)
+		if c.AuthorEmail != "" {
+			fmt.Fprintf(out, " <%s>", c.AuthorEmail)
+		}
+		fmt.Fprintln(out)
+		fmt.Fprintf(out, "Date:   %s\n\n", time.Unix(0, c.CreatedAtNS).UTC().Format(time.RFC3339))
+		for _, line := range strings.Split(c.Message, "\n") {
+			fmt.Fprintf(out, "    %s\n", line)
+		}
+	}
+	return nil
 }

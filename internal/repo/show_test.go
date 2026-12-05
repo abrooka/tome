@@ -161,6 +161,14 @@ func TestShowFetchesMissingBranchFromServer(t *testing.T) {
 		t.Errorf("alt content = %q", buf.String())
 	}
 
+	altCommits, err := reader.LogAt(ctx, "alt", 0)
+	if err != nil {
+		t.Fatalf("LogAt alt: %v", err)
+	}
+	if len(altCommits) != 2 || altCommits[0].Message != "alt commit" {
+		t.Errorf("alt log = %+v", altCommits)
+	}
+
 	buf.Reset()
 	if err := reader.Show(ctx, mainHash[:8], "asset.bin", &buf); err != nil {
 		t.Fatalf("Show prefix: %v", err)
