@@ -177,6 +177,9 @@ manual and can be rewritten as items land.
 - History and branch listings as JSON: `tome log --json` prints commits with
   author, date, message and an `unpushed` flag; `tome branch --json` prints
   each ref with its commit, update time and whether it is checked out.
+- Administration output as JSON: `tome remote list --json` returns repository
+  usage and limits, and `tome verify --json` returns the verification counts,
+  repairs and issues for local and server modes.
 
 ## Known gaps
 
@@ -186,5 +189,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Administration output as JSON: `tome remote list --json` and `tome verify
-   --json` report repository usage and verification results for scripts.
+1. Remote branch listing as JSON: `tome remote branches --json` returns each
+   branch with its full commit hash.
