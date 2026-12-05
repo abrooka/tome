@@ -98,7 +98,7 @@ func (s *Store) Stat(ctx context.Context, key string) (storage.ObjectInfo, error
 	if fi.IsDir() {
 		return storage.ObjectInfo{}, fmt.Errorf("key %q is a directory", key)
 	}
-	return storage.ObjectInfo{Key: key, Size: fi.Size()}, nil
+	return storage.ObjectInfo{Key: key, Size: fi.Size(), ModTime: fi.ModTime()}, nil
 }
 
 func (s *Store) Delete(ctx context.Context, key string) error {
@@ -142,7 +142,7 @@ func (s *Store) List(ctx context.Context, prefix string) ([]storage.ObjectInfo, 
 		if err != nil {
 			return err
 		}
-		out = append(out, storage.ObjectInfo{Key: key, Size: info.Size()})
+		out = append(out, storage.ObjectInfo{Key: key, Size: info.Size(), ModTime: info.ModTime()})
 		return nil
 	})
 	if err != nil {

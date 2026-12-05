@@ -42,6 +42,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/repos/{repo}/commits/{hash}", s.getCommit)
 	mux.HandleFunc("PUT /v1/repos/{repo}/commits/{hash}", s.putCommit)
 
+	mux.HandleFunc("POST /v1/repos/{repo}/gc", s.gcRepo)
+
 	return s.authorized(mux)
 }
 

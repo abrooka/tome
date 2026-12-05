@@ -208,6 +208,15 @@ func (r *Repo) setLocalRef(ctx context.Context, commit string) error {
 	return err
 }
 
+// RemoteGC asks the server to remove objects no commit references. The local
+// object cache is not pruned.
+func (r *Repo) RemoteGC(ctx context.Context, dryRun bool) (remote.GCResult, error) {
+	if err := r.requireServerMode("gc"); err != nil {
+		return remote.GCResult{}, err
+	}
+	return r.remoteClient().GC(ctx, dryRun, nil)
+}
+
 func (r *Repo) remoteClient() *remote.Client {
 	return remote.New(r.Config.Remote.Endpoint, r.Config.Remote.Repo, r.Config.Remote.Token)
 }

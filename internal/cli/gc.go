@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/repo"
 )
 
@@ -27,12 +28,26 @@ func newGCCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
+			out := cmd.OutOrStdout()
+			if r.Config.Mode == config.ModeServer {
+				result, err := r.RemoteGC(cmd.Context(), dryRun)
+				if err != nil {
+					return err
+				}
+				verb := "removed"
+				if result.DryRun {
+					verb = "would remove"
+				}
+				fmt.Fprintf(out, "%s %d objects (%d bytes) on the server\n",
+					verb, result.Objects, result.ObjectBytes)
+				return nil
+			}
+
 			result, err := r.GC(cmd.Context(), repo.GCOptions{DryRun: dryRun})
 			if err != nil {
 				return err
 			}
 
-			out := cmd.OutOrStdout()
 			verb := "removed"
 			if result.DryRun {
 				verb = "would remove"

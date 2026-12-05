@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 // Capabilities describes what a storage backend can do.
@@ -16,10 +17,12 @@ type Capabilities struct {
 	MaxObjectSize  int64 // 0 means unlimited
 }
 
-// ObjectInfo describes a stored object.
+// ObjectInfo describes a stored object. ModTime is zero when the backend does
+// not report it.
 type ObjectInfo struct {
-	Key  string
-	Size int64
+	Key     string
+	Size    int64
+	ModTime time.Time
 }
 
 // Store is an immutable object store. Keys use forward slashes.

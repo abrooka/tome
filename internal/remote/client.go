@@ -220,6 +220,39 @@ func (c *Client) PutObject(ctx context.Context, hash string, r io.Reader, size i
 	return checkStatus(resp)
 }
 
+// GCObjects asks the server to remove objects no commit references. GraceNS
+// overrides the server's default grace period when non-nil.
+type GCResult struct {
+	DryRun      bool  `json:"dry_run"`
+	Objects     int   `json:"objects"`
+	ObjectBytes int64 `json:"object_bytes"`
+	GraceNS     int64 `json:"grace_ns"`
+}
+
+func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult, error) {
+	payload := map[string]any{"dry_run": dryRun}
+	if graceNS != nil {
+		payload["grace_ns"] = *graceNS
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return GCResult{}, err
+	}
+	resp, err := c.do(ctx, http.MethodPost, c.repoURL("/gc"), bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		return GCResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := checkStatus(resp); err != nil {
+		return GCResult{}, err
+	}
+	var result GCResult
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return GCResult{}, err
+	}
+	return result, nil
+}
+
 func checkStatus(resp *http.Response) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
