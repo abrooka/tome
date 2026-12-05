@@ -353,3 +353,60 @@ func TestVerifyRemoteUsesServerAudit(t *testing.T) {
 		t.Errorf("client downloaded %d objects during verify, want none", getPeak)
 	}
 }
+
+func TestPushDryRunReportsWithoutUploading(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "token", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "token")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	if _, err := a.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	plan, err := a.PushDryRun(ctx)
+	if err != nil {
+		t.Fatalf("push dry-run: %v", err)
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Objects != 1 || plan.ObjectBytes != 5 ||
+		len(plan.CommitHash) != 64 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if _, err := a.Fetch(ctx); !errors.Is(err, ErrRemoteBranchMissing) {
+		t.Fatalf("fetch after dry run = %v, want the branch to be absent", err)
+	}
+
+	result, err := a.Push(ctx)
+	if err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if result.Uploaded != 1 || result.Pushed != 1 {
+		t.Fatalf("push = %+v, want the dry run to have uploaded nothing", result)
+	}
+
+	plan, err = a.PushDryRun(ctx)
+	if err != nil {
+		t.Fatalf("push dry-run after push: %v", err)
+	}
+	if !plan.UpToDate || plan.Commits != 0 || plan.Objects != 0 {
+		t.Fatalf("plan after push = %+v", plan)
+	}
+
+	serverWriteFile(t, aDir, "b.txt", "beta")
+	if _, err := a.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	plan, err = a.PushDryRun(ctx)
+	if err != nil {
+		t.Fatalf("push dry-run for second commit: %v", err)
+	}
+	if plan.Commits != 1 || plan.Objects != 1 || plan.ObjectBytes != 4 {
+		t.Fatalf("second plan = %+v", plan)
+	}
+}

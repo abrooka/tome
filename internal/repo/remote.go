@@ -156,28 +156,43 @@ type PushResult struct {
 	CommitHash string
 }
 
-// Push uploads objects the server is missing, then the commits between the
-// server head and the local branch, then advances the server branch with
-// compare-and-swap.
-func (r *Repo) Push(ctx context.Context) (PushResult, error) {
+// PushPlan reports what a push would send.
+type PushPlan struct {
+	UpToDate    bool
+	Commits     int
+	Objects     int
+	ObjectBytes int64
+	CommitHash  string
+}
+
+type pushTarget struct {
+	client      *remote.Client
+	localHash   string
+	expectedRev int64
+	chain       []string
+}
+
+// pushTarget resolves the local head, the server head and the commits between
+// them. It contacts the server but changes nothing.
+func (r *Repo) pushTarget(ctx context.Context) (pushTarget, error) {
 	if err := r.requireServerMode("push"); err != nil {
-		return PushResult{}, err
+		return pushTarget{}, err
 	}
 	if err := r.checkServerFormat(ctx); err != nil {
-		return PushResult{}, err
+		return pushTarget{}, err
 	}
 
 	local, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
-		return PushResult{}, fmt.Errorf("branch %q has no commits", r.Config.Branch)
+		return pushTarget{}, fmt.Errorf("branch %q has no commits", r.Config.Branch)
 	}
 	if err != nil {
-		return PushResult{}, err
+		return pushTarget{}, err
 	}
 
 	client := r.remoteClient()
 	remoteRef, err := client.GetRef(ctx, r.Config.Branch)
-	base := ""
+	var base string
 	var expectedRev int64
 	switch {
 	case err == nil:
@@ -185,33 +200,49 @@ func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 		expectedRev = remoteRef.Rev
 	case errors.Is(err, remote.ErrRefNotFound):
 	default:
-		return PushResult{}, err
+		return pushTarget{}, err
 	}
 
 	chain, err := r.localChain(ctx, local.CommitHash, base)
 	if err != nil {
+		return pushTarget{}, err
+	}
+	return pushTarget{
+		client:      client,
+		localHash:   local.CommitHash,
+		expectedRev: expectedRev,
+		chain:       chain,
+	}, nil
+}
+
+// Push uploads objects the server is missing, then the commits between the
+// server head and the local branch, then advances the server branch with
+// compare-and-swap.
+func (r *Repo) Push(ctx context.Context) (PushResult, error) {
+	target, err := r.pushTarget(ctx)
+	if err != nil {
 		return PushResult{}, err
 	}
-	if len(chain) == 0 {
-		return PushResult{UpToDate: true, CommitHash: local.CommitHash}, nil
+	if len(target.chain) == 0 {
+		return PushResult{UpToDate: true, CommitHash: target.localHash}, nil
 	}
 
-	uploaded, err := r.uploadObjects(ctx, chain)
+	uploaded, err := r.uploadObjects(ctx, target.chain)
 	if err != nil {
 		return PushResult{}, err
 	}
 
-	for _, hash := range chain {
+	for _, hash := range target.chain {
 		bundle, err := wire.FromCommit(ctx, r.repoDB, hash)
 		if err != nil {
 			return PushResult{}, fmt.Errorf("commit %s: %w", hash, err)
 		}
-		if err := client.PutCommit(ctx, hash, bundle); err != nil {
+		if err := target.client.PutCommit(ctx, hash, bundle); err != nil {
 			return PushResult{}, fmt.Errorf("upload commit %s: %w", hash, err)
 		}
 	}
 
-	ref, err := client.PutRef(ctx, r.Config.Branch, local.CommitHash, expectedRev)
+	ref, err := target.client.PutRef(ctx, r.Config.Branch, target.localHash, target.expectedRev)
 	if errors.Is(err, remote.ErrConflict) {
 		return PushResult{}, fmt.Errorf("branch %q moved on the server; pull and try again", r.Config.Branch)
 	}
@@ -223,20 +254,45 @@ func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 	if err := db.SetUpstreamRef(ctx, r.repoDB, r.Config.Branch, ref.Commit, ref.Rev, now); err != nil {
 		return PushResult{}, err
 	}
-	return PushResult{Uploaded: uploaded, Pushed: len(chain), CommitHash: local.CommitHash}, nil
+	return PushResult{Uploaded: uploaded, Pushed: len(target.chain), CommitHash: target.localHash}, nil
+}
+
+// PushDryRun reports the objects and commits a push would send without
+// uploading anything or moving the branch ref.
+func (r *Repo) PushDryRun(ctx context.Context) (PushPlan, error) {
+	target, err := r.pushTarget(ctx)
+	if err != nil {
+		return PushPlan{}, err
+	}
+	plan := PushPlan{Commits: len(target.chain), CommitHash: target.localHash}
+	if len(target.chain) == 0 {
+		plan.UpToDate = true
+		return plan, nil
+	}
+
+	err = r.walkPushObjects(ctx, target.chain, func(sum string, size int64) error {
+		info, err := r.store.Stat(ctx, objectKey(sum))
+		if err == nil {
+			if info.Size != size {
+				return fmt.Errorf("object %s has size %d on the server, want %d", sum, info.Size, size)
+			}
+			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		plan.Objects++
+		plan.ObjectBytes += size
+		return nil
+	})
+	return plan, err
 }
 
 // uploadObjects makes sure every object referenced by the commits in chain
 // exists on the server, reading missing ones from the local cache.
 func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
 	uploaded := 0
-	seen := make(map[string]bool)
-
-	upload := func(sum string, size int64) error {
-		if seen[sum] {
-			return nil
-		}
-		seen[sum] = true
+	err := r.walkPushObjects(ctx, chain, func(sum string, size int64) error {
 		key := objectKey(sum)
 		info, err := r.store.Stat(ctx, key)
 		if err == nil {
@@ -253,19 +309,32 @@ func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
 			uploaded++
 		}
 		return err
+	})
+	return uploaded, err
+}
+
+// walkPushObjects visits every object the commits in chain reference, once.
+func (r *Repo) walkPushObjects(ctx context.Context, chain []string, visit func(sum string, size int64) error) error {
+	seen := make(map[string]bool)
+	visitOnce := func(sum string, size int64) error {
+		if seen[sum] {
+			return nil
+		}
+		seen[sum] = true
+		return visit(sum, size)
 	}
 
 	for _, hash := range chain {
 		bundle, err := wire.FromCommit(ctx, r.repoDB, hash)
 		if err != nil {
-			return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+			return fmt.Errorf("commit %s: %w", hash, err)
 		}
 		indexed := make(map[string]bool, len(bundle.Files))
 		for _, idx := range bundle.Files {
 			indexed[idx.File] = true
 			for _, chunk := range idx.Chunks {
-				if err := upload(chunk.Hash, chunk.Size); err != nil {
-					return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+				if err := visitOnce(chunk.Hash, chunk.Size); err != nil {
+					return fmt.Errorf("commit %s: %w", hash, err)
 				}
 			}
 		}
@@ -273,12 +342,12 @@ func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
 			if indexed[entry.File] {
 				continue
 			}
-			if err := upload(entry.File, entry.Size); err != nil {
-				return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+			if err := visitOnce(entry.File, entry.Size); err != nil {
+				return fmt.Errorf("commit %s: %w", hash, err)
 			}
 		}
 	}
-	return uploaded, nil
+	return nil
 }
 
 func (r *Repo) uploadCachedObject(ctx context.Context, key, sum string, size int64) (bool, error) {

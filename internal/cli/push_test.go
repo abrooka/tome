@@ -1,0 +1,76 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/abrooka/tome/internal/repo"
+	"github.com/abrooka/tome/internal/server"
+)
+
+func TestRunPushDryRun(t *testing.T) {
+	root := t.TempDir()
+	srv, err := server.New("test", filepath.Join(root, "storage"), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, src, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "asset.bin"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := runPush(ctx, &out, src, true); err != nil {
+		t.Fatalf("push dry-run: %v", err)
+	}
+	if !strings.Contains(out.String(), "would upload 1 object (7 bytes)") ||
+		!strings.Contains(out.String(), "would push 1 commit; branch would move to ") {
+		t.Errorf("dry-run output = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runPush(ctx, &out, src, false); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if !strings.Contains(out.String(), "uploaded 1 object") ||
+		!strings.Contains(out.String(), "pushed 1 commit; branch is at ") {
+		t.Errorf("push output = %q, want the dry run to have uploaded nothing", out.String())
+	}
+
+	out.Reset()
+	if err := runPush(ctx, &out, src, true); err != nil {
+		t.Fatalf("push dry-run after push: %v", err)
+	}
+	if !strings.Contains(out.String(), "already up to date") {
+		t.Errorf("dry-run after push = %q", out.String())
+	}
+}
