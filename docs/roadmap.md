@@ -150,9 +150,11 @@ manual and can be rewritten as items land.
 - Lookup fetches on demand: `show`, `ls`, `diff` and `log` resolve a branch or
   commit prefix against upstream refs, and in server mode fetch the missing
   branch (or the current branch for a bare prefix) before failing.
-- `restore`: `tome restore <commit>:<path>` writes one file back into the work
-  tree and refreshes its stat entry without switching branches; differing
-  content needs `--force`, and matching files are accepted as is.
+- `restore`: `tome restore <commit>:<path>` writes one file, or every file
+  below a directory, back into the work tree and refreshes the stat entries
+  without switching branches; differing content needs `--force`, every target
+  is validated before anything is written, and matching files are accepted as
+  is.
 
 ## Known gaps
 
@@ -162,5 +164,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome restore <commit>:<path>` should accept a directory prefix and restore
-   every file below it.
+1. `tome switch <branch>` should check out a branch that exists only upstream:
+   when the local ref is missing in server mode, fetch it and create the local
+   ref at the fetched commit.
