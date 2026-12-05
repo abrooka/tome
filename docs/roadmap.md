@@ -199,6 +199,8 @@ manual and can be rewritten as items land.
   `commits`, `files`, `conflicts` and `commit` for scripts.
 - Push preview as JSON: `tome push --dry-run --json` returns `up_to_date`,
   `commits`, `objects`, `object_bytes` and `commit`.
+- Garbage collection as JSON: `tome gc --json` returns the pruned counts, the
+  server pass in server mode, and the cache trim totals.
 
 ## Known gaps
 
@@ -208,5 +210,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Garbage collection as JSON: `tome gc --json` returns the removed objects,
-   freed bytes and cache trim counts.
+1. Recount quota usage when the server starts, so limits are accurate after a
+   restart instead of waiting for the next upload or gc.

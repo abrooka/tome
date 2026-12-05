@@ -162,7 +162,8 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 - `tome gc [--grace 1h]` prunes commits, manifests and files unreachable from
   local branches, then removes objects nothing references. Objects newer than
   the grace period are kept, so a concurrent commit that has uploaded objects
-  but not written its ref yet is safe. `--dry-run` reports counts.
+  but not written its ref yet is safe. `--dry-run` reports counts; `--json`
+  returns the same counts plus the cache trim totals.
 - `tome verify [--local] [--remote] [--repair]`:
   - default or `--remote`: in server mode the server rehashes its stored
     objects and cross-checks refs, commits, manifests and file metadata, so

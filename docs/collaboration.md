@@ -191,7 +191,8 @@ keep their local data, and a later push recreates it.
    ref reaches are removed, while ref-reachable content stays for checkout and
    push. `--max-size` bounds the cache instead of removing every unreferenced
    entry.
-5. `--dry-run` reports what would be pruned and removed.
+5. `--dry-run` reports what would be pruned and removed; `--json` returns the
+   server pass and cache trim counts as data.
 
 ## Authentication and trust
 
