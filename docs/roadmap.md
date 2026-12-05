@@ -293,7 +293,25 @@ manual and can be rewritten as items land.
   branch at the current head or at the given commit. The VS Code graph exposes
   it through "Create Branch Here\u2026", and its commit and branch context menus
   also switch, rename, delete and copy hashes.
+- Server configuration file: `tome serve --config <file>` reads listener,
+  storage, token, ACL, audit, quota and S3 settings from TOML; explicit flags
+  override the file.
+- Server service management: `tome service install`, `uninstall`, `start`,
+  `stop`, `restart`, `status` and `token` register a hardened systemd unit on
+  Linux (dedicated user, `/etc/tome`, `/var/lib/tome`) or a Windows service,
+  generating a random token when a configuration does not exist yet.
+- Self-update: `tome self-update` reads GitHub releases, verifies the archive
+  against `checksums.txt` and replaces the binary; `--check` previews,
+  `--prerelease` follows alpha/beta/rc releases, and Debian installs are
+  protected from accidental binary replacement.
+- Release packaging: the tag workflow produces Debian packages, Windows Inno
+  Setup installers and macOS packages, publishes them beside the archives, and
+  can push a GPG-signed apt repository to S3-compatible object storage.
 
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
+- Service registration covers systemd on Linux and the Windows SCM; other
+  init systems need manual supervision.
+- Windows installers and macOS packages are not code-signed, so SmartScreen
+  and Gatekeeper show their default warnings.

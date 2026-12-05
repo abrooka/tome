@@ -24,6 +24,11 @@ content is stored once by SHA-256 and never rewritten.
 
 ## Install
 
+Prebuilt archives, a Debian package, a Windows installer and a macOS package
+are on the [releases page](https://github.com/abrooka/tome/releases). The
+[deployment guide](docs/deployment.md) covers apt sources, system services and
+self-update.
+
 ```sh
 go install github.com/abrooka/tome/cmd/tome@latest
 ```
@@ -140,6 +145,8 @@ in an S3-compatible store.
 | `clone` | Initialize and check out a server repository |
 | `remote` | List repositories/branches, migrate, remove |
 | `serve` | Run the coordination server |
+| `service` | Install and control the server system service |
+| `self-update` | Replace the binary from a GitHub release |
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
@@ -166,6 +173,7 @@ on use. See the design docs for the full model.
 - [Storage layer and object design](docs/storage.md)
 - [Work tree, stat index and checkout](docs/worktree.md)
 - [Collaboration, server mode and quotas](docs/collaboration.md)
+- [Deployment and packaging](docs/deployment.md)
 - [Metadata schema](docs/schema.md)
 - [Roadmap and open work](docs/roadmap.md)
 

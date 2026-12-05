@@ -18,6 +18,10 @@ TOME（读作 /toʊm/，与英文 home 押韵，末尾的 e 不发音）为大�
 
 ## 安装
 
+预编译压缩包、Debian 安装包、Windows 安装程序和 macOS 安装包都在
+[releases 页面](https://github.com/abrooka/tome/releases)。apt 源、系统服务和自动更新
+见[部署指南](docs/deployment.zh-CN.md)。
+
 ```sh
 go install github.com/abrooka/tome/cmd/tome@latest
 ```
@@ -129,6 +133,8 @@ tome log           # 未推送的提交会被标记
 | `clone` | 初始化并检出服务端仓库 |
 | `remote` | 列出仓库/分支、迁移、删除 |
 | `serve` | 运行协调服务端 |
+| `service` | 安装并控制系统服务 |
+| `self-update` | 从 GitHub Release 替换当前二进制 |
 
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
 `log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`branch --delete
@@ -151,6 +157,7 @@ tome log           # 未推送的提交会被标记
 - [存储层与对象设计](docs/storage.zh-CN.md)
 - [工作树、状态索引与检出](docs/worktree.zh-CN.md)
 - [协作、服务端模式与配额](docs/collaboration.zh-CN.md)
+- [部署与打包](docs/deployment.zh-CN.md)
 - [元数据 schema](docs/schema.zh-CN.md)
 - [路线图与待办](docs/roadmap.md)
 

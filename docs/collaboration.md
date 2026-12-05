@@ -256,3 +256,6 @@ keep their local data, and a later push recreates it.
 - Local mode relies on SQLite transactions and a single writer. A metadata
   database on an unreliable network share is not supported; use server mode
   there.
+
+Packaging, the apt repository, system services and self-update are covered in
+the [deployment guide](deployment.md).
