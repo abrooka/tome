@@ -161,9 +161,10 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   the grace period are kept, so a concurrent commit that has uploaded objects
   but not written its ref yet is safe. `--dry-run` reports counts.
 - `tome verify [--local] [--remote] [--repair]`:
-  - default or `--remote`: re-hash every stored whole file and reassemble
-    chunked files through the backend, then cross-check refs, commits,
-    manifests and file metadata. This downloads all content.
+  - default or `--remote`: in server mode the server rehashes its stored
+    objects and cross-checks refs, commits, manifests and file metadata, so
+    nothing is downloaded; in local mode the backend directory is read
+    directly.
   - `--local`: re-hash only the objects present in the local cache;
     `--repair` evicts corrupt entries and downloads fresh copies.
 

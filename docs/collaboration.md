@@ -118,6 +118,9 @@ coordination layer:
   repository or to `*` for repositories without their own entry;
 - remote garbage collection;
 - an optional append-only audit log of requests;
+- server-side verification: `POST /v1/repos/{repo}/verify` rehashes the stored
+  objects and cross-checks refs and metadata, returning the file, chunk and
+  object counts plus any issues; `tome verify` uses it in server mode;
 - repository administration for the server token: list repositories and delete
   one with all its objects;
 - per-repository object and byte quotas on uploads.

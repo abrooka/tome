@@ -114,6 +114,9 @@ manual and can be rewritten as items land.
 - Usage reporting covers metadata: `GET /v1/repos` returns `metadata_bytes`
   for the `_meta` database and `tome remote list` prints it alongside object
   bytes.
+- Server-side verification: `POST /v1/repos/{repo}/verify` rehashes the
+  server's objects and cross-checks refs and metadata; `tome verify` uses it
+  in server mode instead of downloading every object.
 
 ## Known gaps
 
@@ -123,14 +126,11 @@ manual and can be rewritten as items land.
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
 - Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
-- Remote verification re-downloads all content; backend size or checksum
-  shortcuts are not used yet.
 - Byte quotas bound objects only; metadata counts toward reported usage but
   not the limit, and usage is counted per server process.
 
 ## Next milestones
 
-1. Verify server repositories server-side: a new authenticated endpoint
-   rehashes the server's objects and cross-checks refs and metadata, and
-   `tome verify --remote` uses it instead of downloading every object to the
-   client.
+1. Untracked files should not block `switch` and `pull`: refuse only when an
+   untracked path collides with a path the target snapshot writes, and leave
+   other untracked files in place.
