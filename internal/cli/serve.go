@@ -16,30 +16,38 @@ import (
 )
 
 func newServeCmd() *cobra.Command {
-	var listen string
+	var listen, storageRoot, token string
 
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the coordination server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runServe(cmd.Context(), listen, cmd.OutOrStdout())
+			if storageRoot == "" {
+				return errors.New("--storage is required")
+			}
+			return runServe(cmd.Context(), listen, storageRoot, token, cmd.OutOrStdout())
 		},
 	}
 
 	cmd.Flags().StringVar(&listen, "listen", "127.0.0.1:8080", "listen address")
+	cmd.Flags().StringVar(&storageRoot, "storage", "", "directory holding server repositories (required)")
+	cmd.Flags().StringVar(&token, "token", "", "bearer token required on every request except health")
 
 	return cmd
 }
 
-func runServe(ctx context.Context, listen string, out io.Writer) error {
+func runServe(ctx context.Context, listen, storageRoot, token string, out io.Writer) error {
 	ln, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err
 	}
 
-	srv := &http.Server{
-		Handler:           server.New(version.Version).Handler(),
+	srv := server.New(version.Version, storageRoot, token)
+	defer func() { _ = srv.Close() }()
+
+	httpSrv := &http.Server{
+		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -49,13 +57,13 @@ func runServe(ctx context.Context, listen string, out io.Writer) error {
 	}
 
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.Serve(ln) }()
+	go func() { errCh <- httpSrv.Serve(ln) }()
 
 	select {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		return httpSrv.Shutdown(shutdownCtx)
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil

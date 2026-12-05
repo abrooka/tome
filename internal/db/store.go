@@ -10,6 +10,9 @@ import (
 // ErrNotFound reports a missing row.
 var ErrNotFound = errors.New("not found")
 
+// ErrConflict reports a ref update whose expected revision does not match.
+var ErrConflict = errors.New("ref conflict")
+
 // ErrAmbiguousCommit reports a commit prefix matching more than one commit.
 var ErrAmbiguousCommit = errors.New("ambiguous commit prefix")
 

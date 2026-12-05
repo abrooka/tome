@@ -48,20 +48,8 @@ func WriteCommit(ctx context.Context, d *sql.DB, w CommitWrite) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := writeFiles(ctx, tx, w.Files); err != nil {
+	if err := writeMetadata(ctx, tx, w); err != nil {
 		return err
-	}
-	if err := writeManifest(ctx, tx, w.ManifestHash, w.Entries); err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx, `
-		INSERT OR IGNORE INTO commits
-			(hash, parent_hash, manifest_hash, author_name, author_email, message, created_at_ns)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		w.Hash, nullableString(w.ParentHash), w.ManifestHash,
-		w.AuthorName, nullableString(w.AuthorEmail), w.Message, w.CreatedAtNS); err != nil {
-		return fmt.Errorf("insert commit: %w", err)
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -77,6 +65,39 @@ func WriteCommit(ctx context.Context, d *sql.DB, w CommitWrite) error {
 	}
 
 	return tx.Commit()
+}
+
+// WriteCommitMetadata stores file metadata, the manifest and the commit without
+// touching any ref. It is used by the server and by fetch.
+func WriteCommitMetadata(ctx context.Context, d *sql.DB, w CommitWrite) error {
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := writeMetadata(ctx, tx, w); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func writeMetadata(ctx context.Context, tx *sql.Tx, w CommitWrite) error {
+	if err := writeFiles(ctx, tx, w.Files); err != nil {
+		return err
+	}
+	if err := writeManifest(ctx, tx, w.ManifestHash, w.Entries); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO commits
+			(hash, parent_hash, manifest_hash, author_name, author_email, message, created_at_ns)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		w.Hash, nullableString(w.ParentHash), w.ManifestHash,
+		w.AuthorName, nullableString(w.AuthorEmail), w.Message, w.CreatedAtNS); err != nil {
+		return fmt.Errorf("insert commit: %w", err)
+	}
+	return nil
 }
 
 func writeFiles(ctx context.Context, tx *sql.Tx, files []FileRecord) error {

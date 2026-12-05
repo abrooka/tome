@@ -8,7 +8,9 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	ts := httptest.NewServer(New("test-version").Handler())
+	srv := New("test-version", t.TempDir(), "")
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
 	resp, err := http.Get(ts.URL + "/v1/health")
