@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 
 const github = 'https://github.com/abrooka/tome'
+const base = process.env.DOCS_BASE ?? '/'
 
 const enSidebar = [
   {
@@ -67,9 +68,9 @@ const zhSidebar = [
 ]
 
 export default defineConfig({
+  base,
   title: 'TOME',
   description: 'Version large binary assets with Git-like branches and history.',
-  cleanUrls: true,
   lastUpdated: true,
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
   themeConfig: {
