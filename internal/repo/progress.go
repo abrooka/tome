@@ -225,12 +225,13 @@ func (t *migrateTracker) done(object string, copied int64) {
 	}
 }
 
-// GCProgress reports local garbage collection work finished. Stage is
-// "metadata" after the unreachable commits, manifests and files are pruned,
-// "objects" after each storage object is deleted, or "cache" after each
-// unreferenced cached object is evicted. Commits, Manifests and Files count
-// pruned metadata; Objects counts deleted or evicted objects, Total is how
-// many that stage will process and Bytes counts the bytes removed.
+// GCProgress reports garbage collection work finished. Stage is "metadata"
+// after the unreachable commits, manifests and files are pruned, "objects"
+// after each storage object is deleted, or "cache" after each unreferenced
+// cached object is evicted. Server-mode gc reports the first two stages from
+// the server's stream. Commits, Manifests and Files count pruned metadata;
+// Objects counts deleted or evicted objects, Total is how many that stage will
+// process and Bytes counts the bytes removed.
 type GCProgress struct {
 	Stage     string
 	Commits   int
@@ -241,7 +242,7 @@ type GCProgress struct {
 	Bytes     int64
 }
 
-// GCProgressFunc receives local gc updates. A nil func disables them.
+// GCProgressFunc receives gc updates. A nil func disables them.
 type GCProgressFunc func(GCProgress)
 
 // gcTracker counts pruned metadata and deleted objects.

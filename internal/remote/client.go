@@ -246,8 +246,7 @@ func (c *Client) PutObject(ctx context.Context, hash string, r io.Reader, size i
 	return checkStatus(resp)
 }
 
-// GCObjects asks the server to remove objects no commit references. GraceNS
-// overrides the server's default grace period when non-nil.
+// GCResult is the summary of a server gc run.
 type GCResult struct {
 	DryRun      bool  `json:"dry_run"`
 	Objects     int   `json:"objects"`
@@ -258,7 +257,23 @@ type GCResult struct {
 	GraceNS     int64 `json:"grace_ns"`
 }
 
-func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult, error) {
+// GCProgress is one progress line from a streaming gc request. Stage is
+// "objects" after each deleted object or "metadata" after the prune.
+type GCProgress struct {
+	Stage     string `json:"stage"`
+	Objects   int    `json:"objects"`
+	Total     int    `json:"total"`
+	Bytes     int64  `json:"bytes"`
+	Commits   int    `json:"commits"`
+	Manifests int    `json:"manifests"`
+	Files     int    `json:"files"`
+}
+
+// GC asks the server to remove objects no commit references. GraceNS overrides
+// the server's default grace period when non-nil. A non-nil progress function
+// requests the server's streaming response and receives each progress line;
+// servers that ignore the request still return a plain result.
+func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64, progress func(GCProgress)) (GCResult, error) {
 	payload := map[string]any{"dry_run": dryRun}
 	if graceNS != nil {
 		payload["grace_ns"] = *graceNS
@@ -267,7 +282,11 @@ func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult,
 	if err != nil {
 		return GCResult{}, err
 	}
-	resp, err := c.do(ctx, http.MethodPost, c.repoURL("/gc"), bytes.NewReader(body), int64(len(body)))
+	target := c.repoURL("/gc")
+	if progress != nil {
+		target += "?progress=1"
+	}
+	resp, err := c.do(ctx, http.MethodPost, target, bytes.NewReader(body), int64(len(body)))
 	if err != nil {
 		return GCResult{}, err
 	}
@@ -275,9 +294,59 @@ func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult,
 	if err := checkStatus(resp); err != nil {
 		return GCResult{}, err
 	}
+
+	decoder := json.NewDecoder(resp.Body)
 	var result GCResult
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return GCResult{}, err
+	gotResult := false
+	for {
+		var doc struct {
+			Stage       string `json:"stage"`
+			Error       string `json:"error"`
+			Objects     int    `json:"objects"`
+			Total       int    `json:"total"`
+			Bytes       int64  `json:"bytes"`
+			Commits     int    `json:"commits"`
+			Manifests   int    `json:"manifests"`
+			Files       int    `json:"files"`
+			DryRun      bool   `json:"dry_run"`
+			ObjectBytes int64  `json:"object_bytes"`
+			GraceNS     int64  `json:"grace_ns"`
+		}
+		if err := decoder.Decode(&doc); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return GCResult{}, err
+		}
+		if doc.Error != "" {
+			return GCResult{}, errors.New(doc.Error)
+		}
+		if doc.Stage != "" {
+			if progress != nil {
+				progress(GCProgress{
+					Stage:     doc.Stage,
+					Objects:   doc.Objects,
+					Total:     doc.Total,
+					Bytes:     doc.Bytes,
+					Commits:   doc.Commits,
+					Manifests: doc.Manifests,
+					Files:     doc.Files,
+				})
+			}
+			continue
+		}
+		result = GCResult{
+			DryRun:      doc.DryRun,
+			Objects:     doc.Objects,
+			ObjectBytes: doc.ObjectBytes,
+			Commits:     doc.Commits,
+			Manifests:   doc.Manifests,
+			Files:       doc.Files,
+			GraceNS:     doc.GraceNS,
+		}
+		gotResult = true
+	}
+	if !gotResult {
+		return GCResult{}, errors.New("server returned no gc result")
 	}
 	return result, nil
 }

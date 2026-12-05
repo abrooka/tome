@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -67,6 +68,98 @@ func TestGCRemovesUnreachableObjects(t *testing.T) {
 	f.expect(f.do("GET", "/v1/repos/demo/objects/"+orphanHash, nil), http.StatusNotFound)
 	f.expect(f.do("GET", "/v1/repos/demo/objects/"+trackedHash, nil), http.StatusOK)
 	f.expect(f.do("GET", "/v1/repos/demo/refs/main", nil), http.StatusOK)
+}
+
+// gcStreamDoc is one line of the opt-in progress stream: a progress document
+// when Stage is set, otherwise the final result.
+type gcStreamDoc struct {
+	Stage       string `json:"stage"`
+	Objects     int    `json:"objects"`
+	Total       int    `json:"total"`
+	Bytes       int64  `json:"bytes"`
+	Commits     int    `json:"commits"`
+	Manifests   int    `json:"manifests"`
+	Files       int    `json:"files"`
+	DryRun      bool   `json:"dry_run"`
+	ObjectBytes int64  `json:"object_bytes"`
+	Error       string `json:"error"`
+	GraceNS     int64  `json:"grace_ns"`
+}
+
+func TestGCStreamsProgress(t *testing.T) {
+	f := newFixture(t, "")
+	tracked := []byte("tracked")
+	f.publish(t, "", map[string][]byte{"a.txt": tracked}, 0)
+
+	orphan := []byte("orphan")
+	f.expect(f.putObject(hashOf(orphan), orphan), http.StatusOK)
+
+	payload := map[string]any{"dry_run": false, "grace_ns": int64(0)}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	data := f.expect(f.do("POST", "/v1/repos/demo/gc?progress=1", body), http.StatusOK)
+
+	lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+	if len(lines) < 2 {
+		t.Fatalf("stream = %q, want progress lines plus a result", data)
+	}
+	var sawObjects, sawMetadata bool
+	for i, line := range lines {
+		var doc gcStreamDoc
+		if err := json.Unmarshal(line, &doc); err != nil {
+			t.Fatalf("decode line %d: %v", i, err)
+		}
+		if doc.Error != "" {
+			t.Fatalf("stream error: %s", doc.Error)
+		}
+		switch doc.Stage {
+		case "objects":
+			sawObjects = true
+			if doc.Objects != 1 || doc.Total != 1 || doc.Bytes != int64(len(orphan)) {
+				t.Errorf("objects progress = %+v", doc)
+			}
+		case "metadata":
+			sawMetadata = true
+		case "":
+			if i != len(lines)-1 {
+				t.Errorf("result line at %d of %d", i, len(lines))
+			}
+			if doc.DryRun || doc.Objects != 1 || doc.ObjectBytes != int64(len(orphan)) {
+				t.Errorf("result = %+v", doc)
+			}
+		default:
+			t.Errorf("unknown stage %q", doc.Stage)
+		}
+	}
+	if !sawObjects || !sawMetadata {
+		t.Errorf("stream saw objects=%v metadata=%v", sawObjects, sawMetadata)
+	}
+	f.expect(f.do("GET", "/v1/repos/demo/objects/"+hashOf(orphan), nil), http.StatusNotFound)
+}
+
+func TestGCDryRunDoesNotStream(t *testing.T) {
+	f := newFixture(t, "")
+	orphan := []byte("orphan")
+	f.expect(f.putObject(hashOf(orphan), orphan), http.StatusOK)
+
+	payload := map[string]any{"dry_run": true, "grace_ns": int64(0)}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	data := f.expect(f.do("POST", "/v1/repos/demo/gc?progress=1", body), http.StatusOK)
+	if bytes.Contains(data, []byte(`"stage"`)) {
+		t.Fatalf("dry run streamed progress: %q", data)
+	}
+	var result gcResponse
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !result.DryRun || result.Objects != 1 {
+		t.Fatalf("dry run = %+v", result)
+	}
 }
 
 func TestGCGraceKeepsFreshObjects(t *testing.T) {

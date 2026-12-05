@@ -429,12 +429,28 @@ func (r *Repo) setLocalRef(ctx context.Context, commit string) error {
 }
 
 // RemoteGC asks the server to prune unreachable metadata and objects. The
-// local object cache is not pruned.
+// local object cache is not pruned. When GCProgress is set, the server streams
+// its own progress and each line is forwarded with the same stage names as the
+// local pass.
 func (r *Repo) RemoteGC(ctx context.Context, dryRun bool) (remote.GCResult, error) {
 	if err := r.requireServerMode("gc"); err != nil {
 		return remote.GCResult{}, err
 	}
-	return r.remoteClient().GC(ctx, dryRun, nil)
+	var progress func(remote.GCProgress)
+	if r.GCProgress != nil {
+		progress = func(p remote.GCProgress) {
+			r.GCProgress(GCProgress{
+				Stage:     p.Stage,
+				Commits:   p.Commits,
+				Manifests: p.Manifests,
+				Files:     p.Files,
+				Objects:   p.Objects,
+				Total:     p.Total,
+				Bytes:     p.Bytes,
+			})
+		}
+	}
+	return r.remoteClient().GC(ctx, dryRun, nil, progress)
 }
 
 // ListRemoteRepos returns every repository on the server with its usage. It

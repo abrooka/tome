@@ -2,6 +2,8 @@ package repo
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/hash"
@@ -498,5 +501,72 @@ func TestFetchReportsProgress(t *testing.T) {
 	if len(updates) != 2 || updates[0].Commit != second || updates[0].Commits != 1 ||
 		updates[1].Commit != first || updates[1].Commits != 2 {
 		t.Fatalf("fetch progress = %+v", updates)
+	}
+}
+
+func TestRemoteGCReportsProgress(t *testing.T) {
+	storageRoot := t.TempDir()
+	srv, err := server.New("test", storageRoot, "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	r, dir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, dir, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	// An old object no commit references is garbage the server may delete.
+	orphan := []byte("orphan")
+	sum := sha256.Sum256(orphan)
+	hash := hex.EncodeToString(sum[:])
+	path := filepath.Join(storageRoot, "demo", "objects", hash[:2], hash)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, orphan, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	var events []GCProgress
+	r.GCProgress = func(p GCProgress) { events = append(events, p) }
+	result, err := r.RemoteGC(ctx, false)
+	if err != nil {
+		t.Fatalf("remote gc: %v", err)
+	}
+	if result.Objects != 1 || result.ObjectBytes != int64(len(orphan)) {
+		t.Fatalf("remote gc = %+v", result)
+	}
+	var sawObjects, sawMetadata bool
+	for _, event := range events {
+		switch event.Stage {
+		case "objects":
+			sawObjects = true
+			if event.Objects != 1 || event.Total != 1 || event.Bytes != int64(len(orphan)) {
+				t.Errorf("objects progress = %+v", event)
+			}
+		case "metadata":
+			sawMetadata = true
+		default:
+			t.Errorf("unexpected stage %q", event.Stage)
+		}
+	}
+	if !sawObjects || !sawMetadata {
+		t.Fatalf("gc progress = %+v", events)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("orphan object still exists")
 	}
 }

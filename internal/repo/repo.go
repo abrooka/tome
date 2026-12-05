@@ -52,8 +52,8 @@ type Repo struct {
 	// Nil leaves reporting off.
 	MigrateProgress MigrateProgressFunc
 
-	// GCProgress receives pruning updates while a local gc runs. Nil leaves
-	// reporting off and previews never report.
+	// GCProgress receives pruning updates while a local or server-mode gc
+	// runs. Nil leaves reporting off and previews never report.
 	GCProgress GCProgressFunc
 
 	// RebaseProgress receives commit replay updates while a rebase runs. Nil

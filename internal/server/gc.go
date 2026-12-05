@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/storage"
 )
 
 const defaultObjectGrace = 24 * time.Hour
@@ -28,6 +29,19 @@ type sweepResult struct {
 	prune       db.PruneSet
 	objects     int
 	objectBytes int64
+}
+
+// gcProgress is one line of the opt-in gc progress stream. Stage is "objects"
+// after each deleted object and "metadata" after the metadata prune; the other
+// fields are zero for the stage that does not use them.
+type gcProgress struct {
+	Stage     string `json:"stage"`
+	Objects   int    `json:"objects,omitempty"`
+	Total     int    `json:"total,omitempty"`
+	Bytes     int64  `json:"bytes,omitempty"`
+	Commits   int    `json:"commits,omitempty"`
+	Manifests int    `json:"manifests,omitempty"`
+	Files     int    `json:"files,omitempty"`
 }
 
 // gcRepo removes metadata no ref reaches once it is older than the grace
@@ -58,12 +72,32 @@ func (s *Server) gcRepo(w http.ResponseWriter, r *http.Request) {
 		grace = time.Duration(*req.GraceNS)
 	}
 
-	result, err := collectGarbage(r.Context(), handle, req.DryRun, grace)
+	// ?progress=1 asks for newline-delimited progress documents followed by
+	// the usual result. Dry runs never stream because they delete nothing.
+	streaming := r.URL.Query().Get("progress") == "1" && !req.DryRun
+	var progress func(gcProgress)
+	if streaming {
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.WriteHeader(http.StatusOK)
+		flusher, _ := w.(http.Flusher)
+		progress = func(p gcProgress) {
+			_ = json.NewEncoder(w).Encode(p)
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+	}
+
+	result, err := collectGarbage(r.Context(), handle, req.DryRun, grace, progress)
 	if err != nil {
+		if streaming {
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, gcResponse{
+	response := gcResponse{
 		DryRun:      req.DryRun,
 		Objects:     result.objects,
 		ObjectBytes: result.objectBytes,
@@ -71,10 +105,18 @@ func (s *Server) gcRepo(w http.ResponseWriter, r *http.Request) {
 		Manifests:   len(result.prune.Manifests),
 		Files:       len(result.prune.Files),
 		GraceNS:     int64(grace),
-	})
+	}
+	if streaming {
+		_ = json.NewEncoder(w).Encode(response)
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
-func collectGarbage(ctx context.Context, handle *repoHandle, dryRun bool, grace time.Duration) (sweepResult, error) {
+// collectGarbage sweeps the handle's storage and metadata. progress may be nil;
+// when set it receives one event per deleted object and one after the metadata
+// prune. Dry runs never call it.
+func collectGarbage(ctx context.Context, handle *repoHandle, dryRun bool, grace time.Duration, progress func(gcProgress)) (sweepResult, error) {
 	var result sweepResult
 	if !dryRun {
 		// Objects are deleted outside quota accounting; recount on next upload.
@@ -99,6 +141,7 @@ func collectGarbage(ctx context.Context, handle *repoHandle, dryRun bool, grace 
 	}
 
 	cutoffTime := time.Unix(0, cutoff)
+	var garbage []storage.ObjectInfo
 	for _, obj := range objects {
 		if reachable[obj.Key] {
 			continue
@@ -106,23 +149,41 @@ func collectGarbage(ctx context.Context, handle *repoHandle, dryRun bool, grace 
 		if !obj.ModTime.IsZero() && obj.ModTime.After(cutoffTime) {
 			continue
 		}
+		garbage = append(garbage, obj)
 		result.objects++
 		result.objectBytes += obj.Size
-		if dryRun {
-			continue
-		}
-		if err := handle.store.Delete(ctx, obj.Key); err != nil {
-			return result, err
-		}
 	}
 
 	if dryRun {
 		return result, nil
 	}
-	// Metadata goes first: a crash leaves unreferenced objects, which the next
-	// sweep can delete, instead of metadata that points at missing objects.
+	var deleted int
+	var deletedBytes int64
+	for _, obj := range garbage {
+		if err := handle.store.Delete(ctx, obj.Key); err != nil {
+			return result, err
+		}
+		deleted++
+		deletedBytes += obj.Size
+		if progress != nil {
+			progress(gcProgress{
+				Stage:   "objects",
+				Objects: deleted,
+				Total:   len(garbage),
+				Bytes:   deletedBytes,
+			})
+		}
+	}
 	if err := db.PruneMetadata(ctx, handle.db, prune); err != nil {
 		return result, err
+	}
+	if progress != nil {
+		progress(gcProgress{
+			Stage:     "metadata",
+			Commits:   len(result.prune.Commits),
+			Manifests: len(result.prune.Manifests),
+			Files:     len(result.prune.Files),
+		})
 	}
 	return result, nil
 }
