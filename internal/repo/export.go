@@ -16,6 +16,9 @@ var ErrExportDirNotEmpty = errors.New("export directory is not empty")
 
 type ExportOptions struct {
 	Force bool
+	// Clean removes everything in the target that the snapshot does not
+	// contain. It implies Force.
+	Clean bool
 }
 
 // Export materializes a branch or commit into a plain directory.
@@ -55,8 +58,14 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 		if err != nil {
 			return 0, err
 		}
-		if len(names) > 0 && !opts.Force {
+		if len(names) > 0 && !opts.Force && !opts.Clean {
 			return 0, ErrExportDirNotEmpty
+		}
+	}
+
+	if opts.Clean {
+		if err := cleanExportDir(absDir, entries); err != nil {
+			return 0, err
 		}
 	}
 
@@ -70,6 +79,42 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 		count++
 	}
 	return count, nil
+}
+
+// cleanExportDir removes everything under dir that the manifest does not
+// contain, including directories that hold no exported file.
+func cleanExportDir(dir string, entries []db.ManifestEntry) error {
+	keep := make(map[string]bool, len(entries))
+	needed := make(map[string]bool)
+	for _, e := range entries {
+		rel := filepath.FromSlash(e.Path)
+		keep[filepath.Join(dir, rel)] = true
+		for parent := filepath.Dir(rel); parent != "."; parent = filepath.Dir(parent) {
+			needed[filepath.Join(dir, parent)] = true
+		}
+	}
+
+	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == dir {
+			return nil
+		}
+		if entry.IsDir() {
+			if needed[path] {
+				return nil
+			}
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+			return filepath.SkipDir
+		}
+		if keep[path] {
+			return nil
+		}
+		return os.Remove(path)
+	})
 }
 
 // resolveCommit accepts a branch name or a commit hash prefix.

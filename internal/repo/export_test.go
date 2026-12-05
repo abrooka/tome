@@ -61,6 +61,49 @@ func TestExportMaterializesCommit(t *testing.T) {
 	}
 }
 
+func TestExportCleanRemovesExtraEntries(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "dir/keep.txt", "kept")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "out")
+	if _, err := r.Export(ctx, BranchMain, out, ExportOptions{}); err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "extra.txt"), []byte("extra"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(out, "dir", "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "dir", "nested", "junk.bin"), []byte("junk"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(out, "unrelated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := r.Export(ctx, BranchMain, out, ExportOptions{Clean: true}); err != nil {
+		t.Fatalf("clean export: %v", err)
+	}
+	for _, removed := range []string{"extra.txt", "dir/nested", "unrelated"} {
+		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(removed))); !os.IsNotExist(err) {
+			t.Errorf("%s survived clean export: %v", removed, err)
+		}
+	}
+	if got := readDirFile(t, out, "a.txt"); got != "alpha" {
+		t.Errorf("a.txt = %q", got)
+	}
+	if got := readDirFile(t, out, "dir/keep.txt"); got != "kept" {
+		t.Errorf("dir/keep.txt = %q", got)
+	}
+}
+
 func readDirFile(t *testing.T, dir, rel string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))

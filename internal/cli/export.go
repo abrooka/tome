@@ -11,7 +11,7 @@ import (
 )
 
 func newExportCmd() *cobra.Command {
-	var force bool
+	var force, clean bool
 
 	cmd := &cobra.Command{
 		Use:   "export <commit|branch> <dir>",
@@ -28,9 +28,12 @@ func newExportCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
-			count, err := r.Export(cmd.Context(), args[0], args[1], repo.ExportOptions{Force: force})
+			count, err := r.Export(cmd.Context(), args[0], args[1], repo.ExportOptions{
+				Force: force,
+				Clean: clean,
+			})
 			if errors.Is(err, repo.ErrExportDirNotEmpty) {
-				return errors.New("export directory is not empty; use --force to overwrite")
+				return errors.New("export directory is not empty; use --force to overwrite or --clean to mirror the snapshot")
 			}
 			if err != nil {
 				return err
@@ -41,5 +44,6 @@ func newExportCmd() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "export into a non-empty directory")
+	cmd.Flags().BoolVar(&clean, "clean", false, "remove entries not in the snapshot (implies --force)")
 	return cmd
 }
