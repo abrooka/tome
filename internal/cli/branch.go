@@ -15,7 +15,7 @@ import (
 )
 
 func newBranchCmd() *cobra.Command {
-	var deleteFlag, moveFlag, asJSON bool
+	var deleteFlag, moveFlag, force, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "branch [name]",
@@ -24,6 +24,9 @@ func newBranchCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if deleteFlag && moveFlag {
 				return errors.New("--delete and --move are mutually exclusive")
+			}
+			if force && !deleteFlag {
+				return errors.New("--force requires --delete")
 			}
 			if deleteFlag && len(args) != 1 {
 				return errors.New("usage: tome branch --delete <name>")
@@ -51,7 +54,7 @@ func newBranchCmd() *cobra.Command {
 			out := cmd.OutOrStdout()
 			switch {
 			case deleteFlag:
-				if err := r.DeleteBranch(cmd.Context(), args[0]); err != nil {
+				if err := r.DeleteBranch(cmd.Context(), args[0], force); err != nil {
 					return err
 				}
 				fmt.Fprintf(out, "deleted branch %s\n", args[0])
@@ -76,6 +79,7 @@ func newBranchCmd() *cobra.Command {
 
 	cmd.Flags().BoolVarP(&deleteFlag, "delete", "d", false, "delete a branch")
 	cmd.Flags().BoolVarP(&moveFlag, "move", "m", false, "rename a branch")
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "delete a branch whose commits no other branch reaches")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the branch listing as JSON")
 	return cmd
 }

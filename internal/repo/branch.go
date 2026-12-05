@@ -39,17 +39,59 @@ func (r *Repo) CreateBranch(ctx context.Context, name string) error {
 	return db.CreateRef(ctx, r.repoDB, name, head.CommitHash, time.Now().UnixNano(), r.Config.Author.Name)
 }
 
-// DeleteBranch removes a branch ref. The current branch cannot be deleted.
-func (r *Repo) DeleteBranch(ctx context.Context, name string) error {
+// DeleteBranch removes a branch ref. The current branch cannot be deleted, and
+// unless force is set the head must be reachable from another local ref or the
+// branch's fetched upstream, so deleting the ref cannot orphan commits.
+func (r *Repo) DeleteBranch(ctx context.Context, name string, force bool) error {
 	if name == r.Config.Branch {
 		return fmt.Errorf("cannot delete the current branch %q; switch first", name)
 	}
-	if err := db.DeleteRef(ctx, r.repoDB, name); errors.Is(err, db.ErrNotFound) {
+	ref, err := db.GetRef(ctx, r.repoDB, name)
+	if errors.Is(err, db.ErrNotFound) {
 		return fmt.Errorf("branch %q does not exist", name)
-	} else if err != nil {
+	}
+	if err != nil {
 		return err
 	}
-	return nil
+	if !force {
+		safe, err := r.branchKeptElsewhere(ctx, name, ref.CommitHash)
+		if err != nil {
+			return err
+		}
+		if !safe {
+			return fmt.Errorf("branch %q has commits no other branch reaches; use --force to delete it", name)
+		}
+	}
+	return db.DeleteRef(ctx, r.repoDB, name)
+}
+
+// branchKeptElsewhere reports whether commit is reachable from another local
+// ref or from the branch's fetched upstream.
+func (r *Repo) branchKeptElsewhere(ctx context.Context, name, commit string) (bool, error) {
+	refs, err := db.ListRefs(ctx, r.repoDB)
+	if err != nil {
+		return false, err
+	}
+	for _, ref := range refs {
+		if ref.Name == name {
+			continue
+		}
+		ok, err := r.isAncestor(ctx, commit, ref.CommitHash)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	upstream, err := db.GetUpstreamRef(ctx, r.repoDB, name)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return r.isAncestor(ctx, commit, upstream.CommitHash)
 }
 
 // RenameBranch renames a branch ref. When the current branch is renamed, the

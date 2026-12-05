@@ -60,6 +60,9 @@ tome restore --dry-run main:asset.psd # report what a restore would write
 tome restore --force main:asset.psd   # one file back into the work tree
 ```
 
+`tome branch --delete` refuses to remove a branch whose commits no other
+branch or fetched upstream reaches; add `--force` to delete it anyway.
+
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.
 

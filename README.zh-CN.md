@@ -55,6 +55,9 @@ tome restore --dry-run main:asset.psd # 预览还原会写入哪些文件
 tome restore --force main:asset.psd   # 把一个文件写回工作树
 ```
 
+`tome branch --delete` 拒绝删除提交未被其他分支或已获取的上游引用的分支；加 `--force`
+可以强制删除。
+
 初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
 去重依然有效。
 

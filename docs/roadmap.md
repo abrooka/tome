@@ -230,6 +230,12 @@ manual and can be rewritten as items land.
 - Export preflight: `tome export` checks every target, and every entry
   `--clean` would remove, for exclusive access before deleting or writing
   anything, so an open file stops the export instead of failing halfway.
+- Open-file previews: `tome pull --dry-run` and `tome switch --dry-run` list
+  the target paths another program holds open (`locked` in JSON), matching
+  the checkout preflight.
+- Branch delete guard: `tome branch --delete` refuses to remove a branch
+  whose head no other local ref or fetched upstream reaches; `--force`
+  overrides.
 
 ## Known gaps
 
@@ -237,6 +243,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Export preflight: `tome export` checks every target for exclusive access
-   before removing or writing anything, so an open file stops the export
-   instead of failing halfway.
+1. Branch delete preview: `tome branch --delete <name> --dry-run` reports
+   whether the branch can be removed or needs `--force`.

@@ -3,11 +3,14 @@ package repo
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/server"
 )
 
 func TestDeleteBranch(t *testing.T) {
@@ -22,14 +25,14 @@ func TestDeleteBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := r.DeleteBranch(ctx, BranchMain); err == nil {
+	if err := r.DeleteBranch(ctx, BranchMain, false); err == nil {
 		t.Fatal("expected error deleting the current branch")
 	}
-	if err := r.DeleteBranch(ctx, "missing"); err == nil {
+	if err := r.DeleteBranch(ctx, "missing", false); err == nil {
 		t.Fatal("expected error deleting a missing branch")
 	}
 
-	if err := r.DeleteBranch(ctx, "alt"); err != nil {
+	if err := r.DeleteBranch(ctx, "alt", false); err != nil {
 		t.Fatalf("DeleteBranch: %v", err)
 	}
 	if _, err := db.GetRef(ctx, r.repoDB, "alt"); !errors.Is(err, db.ErrNotFound) {
@@ -135,5 +138,79 @@ func TestRenameNonCurrentBranch(t *testing.T) {
 		if names[i] != want[i] {
 			t.Fatalf("branches = %v, want %v", names, want)
 		}
+	}
+}
+
+func TestDeleteBranchRequiresForceForUniqueCommits(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "v1")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "a.txt", "v2")
+	if _, err := r.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "main", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.DeleteBranch(ctx, "alt", false); err == nil ||
+		!strings.Contains(err.Error(), "use --force") {
+		t.Fatalf("delete error = %v", err)
+	}
+	if _, err := db.GetRef(ctx, r.repoDB, "alt"); err != nil {
+		t.Fatalf("ref removed without force: %v", err)
+	}
+	if err := r.DeleteBranch(ctx, "alt", true); err != nil {
+		t.Fatalf("forced delete: %v", err)
+	}
+}
+
+func TestDeleteBranchKeptByUpstream(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	r, _ := newServerWorktree(t, ts.URL, "demo", "")
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "v1")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push main: %v", err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "a.txt", "v2")
+	if _, err := r.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push alt: %v", err)
+	}
+	if err := r.Switch(ctx, "main", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.DeleteBranch(ctx, "alt", false); err != nil {
+		t.Fatalf("delete pushed branch: %v", err)
 	}
 }
