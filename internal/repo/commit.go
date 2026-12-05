@@ -1,0 +1,268 @@
+package repo
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"hash"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/abrooka/tome/internal/db"
+	tomehash "github.com/abrooka/tome/internal/hash"
+	"github.com/abrooka/tome/internal/meta"
+	"github.com/abrooka/tome/internal/worktree"
+)
+
+var (
+	ErrNothingToCommit = errors.New("nothing to commit")
+	ErrEmptyMessage    = errors.New("commit message is required")
+)
+
+type CommitOptions struct {
+	Deep bool
+}
+
+// Commit uploads missing objects and records a snapshot of the work tree.
+func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (string, error) {
+	message = strings.TrimSpace(message)
+	if message == "" {
+		return "", ErrEmptyMessage
+	}
+	if strings.TrimSpace(r.Config.Author.Name) == "" {
+		return "", errors.New("author name is not configured")
+	}
+
+	entries, err := r.snapshot(ctx, opts.Deep)
+	if err != nil {
+		return "", err
+	}
+	head, err := r.headEntries(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !hasChanges(entries, head) {
+		return "", ErrNothingToCommit
+	}
+
+	parent := ""
+	ref, err := db.GetRef(ctx, r.repoDB, BranchMain)
+	switch {
+	case err == nil:
+		parent = ref.CommitHash
+	case !errors.Is(err, db.ErrNotFound):
+		return "", err
+	}
+
+	files := make([]db.FileRecord, 0, len(entries))
+	manifestEntries := make([]db.ManifestEntry, 0, len(entries))
+	for _, e := range entries {
+		record, err := r.storeFile(ctx, e)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", e.Path, err)
+		}
+		files = append(files, record)
+		manifestEntries = append(manifestEntries, db.ManifestEntry{
+			Path:     e.Path,
+			PathFold: worktree.FoldPath(e.Path),
+			FileHash: e.File,
+			Size:     e.Size,
+			MTimeNS:  timeNS(e.MTime),
+			Mode:     e.Mode,
+		})
+	}
+
+	manifest := meta.Manifest{Entries: entries, Schema: meta.SchemaVersion}
+	_, manifestHash, err := manifest.Encode()
+	if err != nil {
+		return "", err
+	}
+
+	now := time.Now().UTC()
+	commit := meta.Commit{
+		Author:    meta.Author{Name: r.Config.Author.Name, Email: r.Config.Author.Email},
+		CreatedAt: now,
+		Manifest:  manifestHash,
+		Message:   message,
+		Parent:    parent,
+		Schema:    meta.SchemaVersion,
+	}
+	_, commitHash, err := commit.Encode()
+	if err != nil {
+		return "", err
+	}
+
+	if err := db.WriteCommit(ctx, r.repoDB, db.CommitWrite{
+		Hash:         commitHash,
+		ParentHash:   parent,
+		ManifestHash: manifestHash,
+		AuthorName:   commit.Author.Name,
+		AuthorEmail:  commit.Author.Email,
+		Message:      message,
+		CreatedAtNS:  now.UnixNano(),
+		Entries:      manifestEntries,
+		Files:        files,
+		RefName:      BranchMain,
+		UpdatedBy:    commit.Author.Name,
+		UpdatedAtNS:  now.UnixNano(),
+	}); err != nil {
+		return "", err
+	}
+
+	return commitHash, nil
+}
+
+func hasChanges(entries []meta.Entry, head map[string]db.ManifestEntry) bool {
+	if len(entries) != len(head) {
+		return true
+	}
+	for _, e := range entries {
+		h, ok := head[e.Path]
+		if !ok || h.FileHash != e.File || h.Mode != e.Mode {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Repo) storeFile(ctx context.Context, e meta.Entry) (db.FileRecord, error) {
+	path := filepath.Join(r.Worktree, filepath.FromSlash(e.Path))
+	if e.Size <= r.Config.Chunk.Threshold {
+		if err := r.ensureFileObject(ctx, e.File, path, e.Size); err != nil {
+			return db.FileRecord{}, err
+		}
+		return db.FileRecord{Hash: e.File, Size: e.Size, Layout: "whole"}, nil
+	}
+	return r.storeChunkedFile(ctx, e, path)
+}
+
+func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) (db.FileRecord, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return db.FileRecord{}, err
+	}
+	defer func() { _ = f.Close() }()
+
+	chunkSize := r.Config.Chunk.Size
+	buf := make([]byte, chunkSize)
+	total := sha256.New()
+	var records []db.ChunkRecord
+	var indexChunks []meta.Chunk
+
+	for seq := 0; ; seq++ {
+		n, err := io.ReadFull(f, buf)
+		if n > 0 {
+			total.Write(buf[:n])
+			sum := tomehash.Bytes(buf[:n])
+			if err := r.ensureObject(ctx, objectKey(sum), bytes.NewReader(buf[:n]), int64(n)); err != nil {
+				return db.FileRecord{}, err
+			}
+			records = append(records, db.ChunkRecord{Seq: seq, Hash: sum, Size: int64(n)})
+			indexChunks = append(indexChunks, meta.Chunk{Hash: sum, Size: int64(n)})
+		}
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			break
+		}
+		if err != nil {
+			return db.FileRecord{}, err
+		}
+	}
+
+	if got := hex.EncodeToString(total.Sum(nil)); got != e.File {
+		return db.FileRecord{}, fmt.Errorf("content changed during commit: hash %s, want %s", got, e.File)
+	}
+
+	index := meta.FileIndex{
+		ChunkSize: chunkSize,
+		Chunker:   "fixed",
+		Chunks:    indexChunks,
+		File:      e.File,
+		Schema:    meta.SchemaVersion,
+		Size:      e.Size,
+	}
+	if _, _, err := index.Encode(); err != nil {
+		return db.FileRecord{}, err
+	}
+
+	return db.FileRecord{
+		Hash:      e.File,
+		Size:      e.Size,
+		Layout:    "chunked",
+		Chunker:   "fixed",
+		ChunkSize: chunkSize,
+		Chunks:    records,
+	}, nil
+}
+
+func (r *Repo) ensureFileObject(ctx context.Context, sum, path string, size int64) error {
+	key := objectKey(sum)
+	info, err := r.store.Stat(ctx, key)
+	if err == nil {
+		if info.Size != size {
+			return fmt.Errorf("object %s has size %d, want %d", key, info.Size, size)
+		}
+		return nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+
+	return r.store.Put(ctx, key, &verifyReader{r: f, h: sha256.New(), want: sum}, size)
+}
+
+func (r *Repo) ensureObject(ctx context.Context, key string, body io.Reader, size int64) error {
+	info, err := r.store.Stat(ctx, key)
+	if err == nil {
+		if info.Size != size {
+			return fmt.Errorf("object %s has size %d, want %d", key, info.Size, size)
+		}
+		return nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return r.store.Put(ctx, key, body, size)
+}
+
+func objectKey(sum string) string {
+	return "objects/" + sum[:2] + "/" + sum
+}
+
+type verifyReader struct {
+	r    io.Reader
+	h    hash.Hash
+	want string
+}
+
+func (v *verifyReader) Read(p []byte) (int, error) {
+	n, err := v.r.Read(p)
+	if n > 0 {
+		_, _ = v.h.Write(p[:n])
+	}
+	if errors.Is(err, io.EOF) {
+		if got := hex.EncodeToString(v.h.Sum(nil)); got != v.want {
+			return n, fmt.Errorf("content changed during upload: hash %s, want %s", got, v.want)
+		}
+	}
+	return n, err
+}
+
+func timeNS(t *time.Time) int64 {
+	if t == nil {
+		return 0
+	}
+	return t.UnixNano()
+}
