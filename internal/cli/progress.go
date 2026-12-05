@@ -99,3 +99,20 @@ func newVerifyReporter(w io.Writer) repo.VerifyProgressFunc {
 		fmt.Fprintf(w, "verified %d cached object%s\n", p.Objects, plural(p.Objects))
 	}
 }
+
+// newCommitReporter adapts commit callbacks to throttled progress lines.
+func newCommitReporter(w io.Writer) repo.CommitProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.CommitProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval && p.Files < p.Total {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "commit %s: %d/%d files, %d bytes staged\n",
+			p.Path, p.Files, p.Total, p.Bytes)
+	}
+}

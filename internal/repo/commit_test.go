@@ -229,3 +229,26 @@ func TestCommitFastCDCChunks(t *testing.T) {
 		t.Fatalf("issues = %v", report.Issues)
 	}
 }
+
+func TestCommitReportsProgress(t *testing.T) {
+	r := newTestRepo(t)
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "b.txt", "beta!")
+
+	var updates []CommitProgress
+	r.CommitProgress = func(p CommitProgress) { updates = append(updates, p) }
+	if _, err := r.Commit(context.Background(), "first", CommitOptions{}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if len(updates) != 2 {
+		t.Fatalf("updates = %+v, want one per file", updates)
+	}
+	last := updates[len(updates)-1]
+	if updates[0].Files != 1 || last.Files != 2 || last.Total != 2 || last.Bytes != 10 {
+		t.Errorf("updates = %+v, want two files and 10 staged bytes", updates)
+	}
+	seen := map[string]bool{updates[0].Path: true, last.Path: true}
+	if !seen["a.txt"] || !seen["b.txt"] {
+		t.Errorf("updates = %+v, want both paths", updates)
+	}
+}

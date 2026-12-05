@@ -30,6 +30,7 @@ func newCommitCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
+			r.CommitProgress = newCommitReporter(cmd.ErrOrStderr())
 			commitHash, err := r.Commit(cmd.Context(), message, repo.CommitOptions{Deep: deep})
 			switch {
 			case errors.Is(err, repo.ErrNothingToCommit):

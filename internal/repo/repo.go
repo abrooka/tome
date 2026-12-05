@@ -40,6 +40,10 @@ type Repo struct {
 	// runs. Nil leaves reporting off.
 	VerifyProgress VerifyProgressFunc
 
+	// CommitProgress receives snapshot staging updates while commit runs. Nil
+	// leaves reporting off.
+	CommitProgress CommitProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"testing"
+
+	"github.com/abrooka/tome/internal/repo"
 )
 
 func TestShowProgress(t *testing.T) {
@@ -23,5 +26,19 @@ func TestShowProgress(t *testing.T) {
 	}
 	if newProgressReporter(f, "checkout") != nil {
 		t.Error("a regular file should not get a reporter")
+	}
+}
+
+func TestCommitReporter(t *testing.T) {
+	var out bytes.Buffer
+	report := newCommitReporter(&out)
+	if report == nil {
+		t.Fatal("buffer writer should get a reporter")
+	}
+	report(repo.CommitProgress{Path: "a.txt", Files: 1, Total: 2, Bytes: 5})
+	report(repo.CommitProgress{Path: "b.txt", Files: 2, Total: 2, Bytes: 10})
+	want := "commit a.txt: 1/2 files, 5 bytes staged\ncommit b.txt: 2/2 files, 10 bytes staged\n"
+	if out.String() != want {
+		t.Errorf("progress = %q, want %q", out.String(), want)
 	}
 }

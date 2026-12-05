@@ -128,3 +128,39 @@ type VerifyProgress struct {
 
 // VerifyProgressFunc receives local verify updates. A nil func disables them.
 type VerifyProgressFunc func(VerifyProgress)
+
+// CommitProgress reports snapshot files stored so far. Path names the file
+// just stored, Files counts the files stored, Total is how many files the
+// snapshot holds, and Bytes counts the file bytes staged.
+type CommitProgress struct {
+	Path  string
+	Files int
+	Total int
+	Bytes int64
+}
+
+// CommitProgressFunc receives commit updates. A nil func disables them.
+type CommitProgressFunc func(CommitProgress)
+
+// commitTracker counts staged files and reports each finished file.
+type commitTracker struct {
+	fn    CommitProgressFunc
+	files int
+	total int
+	bytes int64
+}
+
+func newCommitTracker(fn CommitProgressFunc, total int) *commitTracker {
+	return &commitTracker{fn: fn, total: total}
+}
+
+func (t *commitTracker) done(path string, size int64) {
+	if t == nil {
+		return
+	}
+	t.files++
+	t.bytes += size
+	if t.fn != nil {
+		t.fn(CommitProgress{Path: path, Files: t.files, Total: t.total, Bytes: t.bytes})
+	}
+}

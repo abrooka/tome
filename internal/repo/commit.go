@@ -73,6 +73,7 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 
 	files := make([]db.FileRecord, 0, len(entries))
 	manifestEntries := make([]db.ManifestEntry, 0, len(entries))
+	progress := newCommitTracker(r.CommitProgress, len(entries))
 	for _, e := range entries {
 		record, err := r.storeFile(ctx, e)
 		if err != nil {
@@ -87,6 +88,7 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 			MTimeNS:  timeNS(e.MTime),
 			Mode:     e.Mode,
 		})
+		progress.done(e.Path, e.Size)
 	}
 
 	manifest := meta.Manifest{Entries: entries, Schema: meta.SchemaVersion}
