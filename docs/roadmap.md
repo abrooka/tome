@@ -227,6 +227,9 @@ manual and can be rewritten as items land.
   directory that would block the export, without touching the directory.
 - Export preview as JSON: `tome export <commit> <dir> --dry-run --json`
   returns `commit`, `files`, `unchanged`, `removed` and `blocked`.
+- Export preflight: `tome export` checks every target, and every entry
+  `--clean` would remove, for exclusive access before deleting or writing
+  anything, so an open file stops the export instead of failing halfway.
 
 ## Known gaps
 

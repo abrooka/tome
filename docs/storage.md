@@ -197,7 +197,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   target directory -- files to write, files already matching, entries `--clean`
   would remove -- and reports a non-empty directory that would block the
   export, without touching the directory. `--json` prints the same plan as
-  `commit`, `files`, `unchanged`, `removed` and `blocked`.
+  `commit`, `files`, `unchanged`, `removed` and `blocked`. Before removing or
+  writing anything, `tome export` checks every target for exclusive access, so
+  an open file stops the export with an error naming it.
 - `tome remote migrate <path>` copies every object and the repository metadata
   to a new local remote, hashing each object as it goes. Objects already
   present at the destination are re-hashed instead of copied, so an interrupted
