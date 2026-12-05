@@ -170,7 +170,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 ## Export and migration
 
 - `tome export` materializes a branch or commit into a plain directory without
-  `.tome/`.
+  `.tome/`. `--force` writes into a non-empty directory; `--clean` also removes
+  tracked and untracked entries that the snapshot does not contain, so the
+  directory mirrors it exactly.
 - `tome remote migrate <path>` copies every object and the repository metadata
   to a new local remote, hashing each object as it goes. Objects already
   present at the destination are re-hashed instead of copied, so an interrupted

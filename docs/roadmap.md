@@ -108,13 +108,14 @@ manual and can be rewritten as items land.
 - Scripted rebase conflicts: `tome rebase --ours` and `--theirs` resolve every
   conflict with the local commit's file or the remote head's file, reporting
   each path, instead of prompting; the flags are mutually exclusive.
+- Mirroring export: `tome export --clean` removes tracked and untracked entries
+  that the exported snapshot does not contain, so the target directory matches
+  it exactly; `--force` still only overwrites tracked paths.
 
 ## Known gaps
 
 - A working copy with no recorded checkout (never committed, switched or
   pulled) cannot fast-forward; `pull --force` populates it.
-- `export --force` overwrites tracked paths but leaves unrelated files in the
-  target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
 - Replays written before an aborted rebase stay in local metadata until gc.
@@ -126,6 +127,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Add an opt-in `tome export --clean` that removes tracked and untracked
-   entries in the target directory that the exported snapshot does not
-   contain, while `--force` keeps only overwriting tracked paths.
+1. Count repository metadata toward byte quotas: include the size of
+   `_meta/repo.db` and its WAL in usage, so `tome remote list` and upload
+   admission cover everything stored for a repository, not just objects.
