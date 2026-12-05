@@ -30,9 +30,13 @@ manual and can be rewritten as items land.
   `pull`; dirty detection diffs against it instead of the branch head.
 - `pull`: fast-forward the work tree to the branch head with a dirty guard
   (`--force` overrides).
+- `gc`: prune commits, manifests and files unreachable from refs, then delete
+  their storage objects; `--dry-run` reports counts without changes.
 
 ## Known gaps
 
+- `gc` has no lock against a concurrent commit that has uploaded objects but
+  not yet updated its ref.
 - Checkout has no resumable journal; an interrupted `switch` or `pull` leaves
   a partially materialized tree (`checkouts` and `checkout_ops` are unused).
 - A working copy with no recorded checkout (never committed, switched or
@@ -54,7 +58,7 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `gc`: reachable-object sweep with a dry-run mode.
-2. `fetch` / `push` against the server API.
-3. Object storage adapters and server mode.
-4. `.tomeignore` and branch deletion/rename.
+1. `fetch` / `push` against the server API.
+2. Object storage adapters and server mode.
+3. `.tomeignore` and branch deletion/rename.
+4. Resumable checkout journal.

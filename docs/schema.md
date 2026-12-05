@@ -241,8 +241,10 @@ VALUES (1, lower(hex(randomblob(16))), 67108864, 8388608, 1, unixepoch() * 10000
   are not written yet.
 - `upstream_refs` is what push uses for compare-and-swap; local `refs` remain
   the user's branch heads and may be ahead of the server.
-- `gc` refuses to run while a checkout is in `running` state, because the
-  journal may reference objects not yet reachable from a ref.
+- `gc` walks refs through their commit parents and manifests, prunes
+  unreachable commits, manifests, files and chunks, then deletes their storage
+  objects. Once the checkout journal lands, `gc` must also refuse while a
+  checkout is running.
 
 ## Example queries
 
