@@ -245,6 +245,8 @@ manual and can be rewritten as items land.
   standard error while they write files (throttled to five per second, every
   64 MiB for a large file, and always on the last file), naming the file and
   reporting files finished against the total and bytes written so far.
+- Terminal-aware progress: progress lines appear only when standard error is
+  a terminal, so redirected logs and pipes stay clean.
 
 ## Known gaps
 
@@ -252,5 +254,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Terminal-aware progress: keep the progress lines quiet when standard error
-   is not a terminal, so redirected logs stay clean.
+1. Clone progress: `tome clone` shows the same checkout progress while it
+   materializes the working copy.

@@ -122,8 +122,9 @@ be snapshotted as a mixed tree.
 write files, so a slow large asset does not look hung. Each line names the
 file being written, the files finished against the total and the bytes written
 so far. Lines are throttled to five per second, the last file always reports,
-and a file larger than 64 MiB reports every 64 MiB as it streams. Results stay
-on standard output, so scripts that read it are unaffected.
+and a file larger than 64 MiB reports every 64 MiB as it streams. Progress is
+silent when standard error is not a terminal, so redirected logs stay clean.
+Results stay on standard output, so scripts that read it are unaffected.
 
 ### Pull
 
