@@ -42,3 +42,22 @@ func TestCommitReporter(t *testing.T) {
 		t.Errorf("progress = %q, want %q", out.String(), want)
 	}
 }
+
+func TestStreamReporter(t *testing.T) {
+	old := streamStep
+	streamStep = 4
+	defer func() { streamStep = old }()
+
+	var out, progress bytes.Buffer
+	w := newStreamReporter(&out, &progress, "show a.bin")
+	if _, err := w.Write([]byte("abcdefghij")); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "abcdefghij" {
+		t.Errorf("output = %q", out.String())
+	}
+	want := "show a.bin: 4 bytes streamed\nshow a.bin: 8 bytes streamed\n"
+	if progress.String() != want {
+		t.Errorf("progress = %q, want %q", progress.String(), want)
+	}
+}

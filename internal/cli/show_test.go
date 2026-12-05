@@ -38,7 +38,7 @@ func TestRunShow(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runShow(ctx, &out, work, "main:asset.bin"); err != nil {
+	if err := runShow(ctx, &out, io.Discard, work, "main:asset.bin"); err != nil {
 		t.Fatalf("show: %v", err)
 	}
 	if out.String() != "payload" {
@@ -46,7 +46,7 @@ func TestRunShow(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runShow(ctx, &out, work, "main"); err == nil ||
+	if err := runShow(ctx, &out, io.Discard, work, "main"); err == nil ||
 		!strings.Contains(err.Error(), "expected <commit>:<path>") {
 		t.Errorf("bad spec error = %v", err)
 	}

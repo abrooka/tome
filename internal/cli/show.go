@@ -24,12 +24,12 @@ func newShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runShow(cmd.Context(), cmd.OutOrStdout(), worktree, args[0])
+			return runShow(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, args[0])
 		},
 	}
 }
 
-func runShow(ctx context.Context, out io.Writer, worktree, spec string) error {
+func runShow(ctx context.Context, out, progress io.Writer, worktree, spec string) error {
 	ref, filePath, ok := strings.Cut(spec, ":")
 	if !ok || ref == "" || filePath == "" {
 		return errors.New("expected <commit>:<path>")
@@ -39,5 +39,5 @@ func runShow(ctx context.Context, out io.Writer, worktree, spec string) error {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	return r.Show(ctx, ref, filePath, out)
+	return r.Show(ctx, ref, filePath, newStreamReporter(out, progress, "show "+spec))
 }

@@ -117,6 +117,38 @@ func newCommitReporter(w io.Writer) repo.CommitProgressFunc {
 	}
 }
 
+// streamStep is how many bytes separate two reports while a command streams
+// one large object to its output.
+var streamStep int64 = 64 << 20
+
+// newStreamReporter wraps w so that every streamStep bytes written report the
+// bytes streamed so far to progress. Progress is emitted only when progress is
+// a terminal; otherwise w is returned unchanged.
+func newStreamReporter(w, progress io.Writer, label string) io.Writer {
+	if !showProgress(progress) {
+		return w
+	}
+	return &streamReporter{w: w, progress: progress, label: label, next: streamStep}
+}
+
+type streamReporter struct {
+	w        io.Writer
+	progress io.Writer
+	label    string
+	n        int64
+	next     int64
+}
+
+func (s *streamReporter) Write(p []byte) (int, error) {
+	n, err := s.w.Write(p)
+	s.n += int64(n)
+	for s.n >= s.next {
+		fmt.Fprintf(s.progress, "%s: %d bytes streamed\n", s.label, s.next)
+		s.next += streamStep
+	}
+	return n, err
+}
+
 // newMigrateReporter adapts migration callbacks to throttled progress lines.
 func newMigrateReporter(w io.Writer) repo.MigrateProgressFunc {
 	if !showProgress(w) {
