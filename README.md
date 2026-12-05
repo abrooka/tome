@@ -2,8 +2,9 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-TOME versions large binary assets -- design files, video, archives, game
-assets -- with Git-like branches and history. Commits are full snapshots;
+TOME (pronounced /toʊm/, like "home" with a T) versions large binary
+assets -- design files, video, archives, game assets -- with Git-like
+branches and history. Commits are full snapshots;
 content is stored once by SHA-256 and never rewritten.
 
 - **Content-addressed storage.** Every file is hashed with SHA-256. Identical
