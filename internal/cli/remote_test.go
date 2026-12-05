@@ -60,6 +60,14 @@ func TestRemoteListAndRemove(t *testing.T) {
 	}
 
 	out.Reset()
+	if err := runRemoteBranches(ctx, &out, src, ""); err != nil {
+		t.Fatalf("branches: %v", err)
+	}
+	if !strings.Contains(out.String(), "main ") {
+		t.Errorf("branches output = %q", out.String())
+	}
+
+	out.Reset()
 	if err := runRemoteRemove(ctx, &out, src, "demo"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}

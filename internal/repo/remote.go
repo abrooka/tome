@@ -318,6 +318,19 @@ func (r *Repo) ListRemoteRepos(ctx context.Context) (remote.RepoList, error) {
 	return r.remoteClient().ListRepos(ctx)
 }
 
+// ListRemoteBranches returns every branch of repo on the server, defaulting
+// to this working copy's repository when repo is empty.
+func (r *Repo) ListRemoteBranches(ctx context.Context, repo string) ([]remote.Branch, error) {
+	if err := r.requireServerMode("remote branches"); err != nil {
+		return nil, err
+	}
+	if repo == "" {
+		repo = r.Config.Remote.Repo
+	}
+	client := remote.New(r.Config.Remote.Endpoint, repo, r.Config.Remote.Token)
+	return client.ListBranches(ctx)
+}
+
 // DeleteRemoteRepo removes a repository's objects and metadata from the
 // server. It requires the server token.
 func (r *Repo) DeleteRemoteRepo(ctx context.Context, name string) error {

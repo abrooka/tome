@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -8,7 +9,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/abrooka/tome/internal/db"
 )
 
 func (f *fixture) tokenRequest(method, path, token string) *http.Response {
@@ -83,6 +88,41 @@ func TestRepoListReportsQuota(t *testing.T) {
 	list := f.repoList()
 	if list.Limits.Objects != 3 || list.Limits.Bytes != 100 {
 		t.Errorf("limits = %+v, want 3 objects and 100 bytes", list.Limits)
+	}
+}
+
+func TestListRefs(t *testing.T) {
+	f := newFixture(t, "token")
+	ctx := context.Background()
+	handle, err := f.srv.repos.get(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit := strings.Repeat("a", 64)
+	now := time.Now().UnixNano()
+	if _, err := db.SetRef(ctx, handle.db, "topic", commit, now, "tester"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.SetRef(ctx, handle.db, "main", commit, now, "tester"); err != nil {
+		t.Fatal(err)
+	}
+
+	data := f.expect(f.do(http.MethodGet, "/v1/repos/demo/refs", nil), http.StatusOK)
+	var body struct {
+		Branches []struct {
+			Name   string `json:"name"`
+			Commit string `json:"commit"`
+			Rev    int64  `json:"rev"`
+		} `json:"branches"`
+	}
+	if err := json.Unmarshal(data, &body); err != nil {
+		t.Fatalf("decode branches: %v", err)
+	}
+	if len(body.Branches) != 2 || body.Branches[0].Name != "main" || body.Branches[1].Name != "topic" {
+		t.Fatalf("branches = %+v, want main then topic", body.Branches)
+	}
+	if body.Branches[0].Commit != commit || body.Branches[0].Rev != 1 {
+		t.Errorf("main branch = %+v", body.Branches[0])
 	}
 }
 

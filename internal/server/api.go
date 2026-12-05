@@ -38,6 +38,24 @@ func toRefJSON(name string, ref db.Ref) refJSON {
 	}
 }
 
+// listRefs returns every branch of a repository, sorted by name.
+func (s *Server) listRefs(w http.ResponseWriter, r *http.Request) {
+	handle, ok := s.repoHandle(w, r)
+	if !ok {
+		return
+	}
+	refs, err := db.ListRefs(r.Context(), handle.db)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	branches := make([]refJSON, 0, len(refs))
+	for _, ref := range refs {
+		branches = append(branches, toRefJSON(ref.Name, ref))
+	}
+	writeJSON(w, http.StatusOK, map[string][]refJSON{"branches": branches})
+}
+
 func (s *Server) getRef(w http.ResponseWriter, r *http.Request) {
 	handle, branch, ok := s.repoAndBranch(w, r)
 	if !ok {

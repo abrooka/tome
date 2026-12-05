@@ -21,6 +21,7 @@ func newRemoteCmd() *cobra.Command {
 	}
 	cmd.AddCommand(newRemoteMigrateCmd())
 	cmd.AddCommand(newRemoteListCmd())
+	cmd.AddCommand(newRemoteBranchesCmd())
 	cmd.AddCommand(newRemoteRemoveCmd())
 	return cmd
 }
@@ -112,6 +113,46 @@ func quotaSuffix(limits remote.RepoLimits) string {
 		return ""
 	}
 	return " (limit " + strings.Join(parts, ", ") + ")"
+}
+
+func newRemoteBranchesCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "branches [repo]",
+		Short: "List branches on the server",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			worktree, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			name := ""
+			if len(args) == 1 {
+				name = args[0]
+			}
+			return runRemoteBranches(cmd.Context(), cmd.OutOrStdout(), worktree, name)
+		},
+	}
+}
+
+func runRemoteBranches(ctx context.Context, out io.Writer, worktree, repoName string) error {
+	r, err := repo.Open(worktree)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+
+	branches, err := r.ListRemoteBranches(ctx, repoName)
+	if err != nil {
+		return err
+	}
+	if len(branches) == 0 {
+		fmt.Fprintln(out, "no branches")
+		return nil
+	}
+	for _, branch := range branches {
+		fmt.Fprintf(out, "%s %s\n", branch.Name, shortHash(branch.Commit))
+	}
+	return nil
 }
 
 func newRemoteRemoveCmd() *cobra.Command {

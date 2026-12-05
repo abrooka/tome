@@ -95,6 +95,32 @@ func decodeRef(resp *http.Response) (Ref, error) {
 	return Ref{Name: body.Name, Commit: body.Commit, Rev: body.Rev}, nil
 }
 
+// Branch is a remote branch head.
+type Branch struct {
+	Name   string `json:"name"`
+	Commit string `json:"commit"`
+	Rev    int64  `json:"rev"`
+}
+
+// ListBranches returns every branch of the client's repository.
+func (c *Client) ListBranches(ctx context.Context) ([]Branch, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.repoURL("/refs"), nil, -1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := checkStatus(resp); err != nil {
+		return nil, err
+	}
+	var body struct {
+		Branches []Branch `json:"branches"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return nil, err
+	}
+	return body.Branches, nil
+}
+
 // GetRef returns the remote branch head. A missing branch yields
 // ErrRefNotFound.
 func (c *Client) GetRef(ctx context.Context, branch string) (Ref, error) {

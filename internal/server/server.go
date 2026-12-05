@@ -66,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/repos", s.listRepos)
 	mux.HandleFunc("DELETE /v1/repos/{repo}", s.deleteRepo)
 
+	mux.HandleFunc("GET /v1/repos/{repo}/refs", s.listRefs)
 	mux.HandleFunc("GET /v1/repos/{repo}/refs/{branch...}", s.getRef)
 	mux.HandleFunc("PUT /v1/repos/{repo}/refs/{branch...}", s.putRef)
 
