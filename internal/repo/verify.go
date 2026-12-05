@@ -75,6 +75,9 @@ func (r *Repo) VerifyLocal(ctx context.Context, repair bool) (VerifyReport, erro
 				continue
 			}
 			report.Objects++
+			if r.VerifyProgress != nil {
+				r.VerifyProgress(VerifyProgress{Object: sum, Objects: report.Objects})
+			}
 
 			corrupt, problem, err := hashCachedObject(filepath.Join(root, bucket.Name(), sum), sum)
 			if err == nil && !corrupt {

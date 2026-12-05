@@ -118,3 +118,13 @@ type FetchProgress struct {
 
 // FetchProgressFunc receives fetch updates. A nil func disables them.
 type FetchProgressFunc func(FetchProgress)
+
+// VerifyProgress reports cached objects rehashed so far. Object names the
+// object just checked and Objects counts the objects checked.
+type VerifyProgress struct {
+	Object  string
+	Objects int
+}
+
+// VerifyProgressFunc receives local verify updates. A nil func disables them.
+type VerifyProgressFunc func(VerifyProgress)

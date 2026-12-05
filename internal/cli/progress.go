@@ -83,3 +83,19 @@ func newFetchReporter(w io.Writer) repo.FetchProgressFunc {
 		fmt.Fprintf(w, "fetched %d commit%s\n", p.Commits, plural(p.Commits))
 	}
 }
+
+// newVerifyReporter adapts local verify callbacks to one throttled line each.
+func newVerifyReporter(w io.Writer) repo.VerifyProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.VerifyProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "verified %d cached object%s\n", p.Objects, plural(p.Objects))
+	}
+}

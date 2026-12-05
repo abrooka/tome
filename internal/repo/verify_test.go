@@ -153,6 +153,36 @@ func TestVerifyLocalRepairsCorruptCache(t *testing.T) {
 	}
 }
 
+func TestVerifyLocalReportsProgress(t *testing.T) {
+	r := newTestRepo(t)
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "b.txt", "beta")
+	ctx := context.Background()
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.txt", "b.txt"} {
+		if err := r.Show(ctx, BranchMain, name, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var updates []VerifyProgress
+	r.VerifyProgress = func(p VerifyProgress) { updates = append(updates, p) }
+	if _, err := r.VerifyLocal(ctx, false); err != nil {
+		t.Fatalf("VerifyLocal: %v", err)
+	}
+	if len(updates) != 2 || updates[0].Objects != 1 || updates[1].Objects != 2 {
+		t.Fatalf("updates = %+v, want two objects counted in order", updates)
+	}
+	seen := map[string]bool{updates[0].Object: true, updates[1].Object: true}
+	for _, data := range []string{"alpha", "beta"} {
+		if !seen[hash.Bytes([]byte(data))] {
+			t.Errorf("updates = %+v, want object %s", updates, hash.Bytes([]byte(data)))
+		}
+	}
+}
+
 func hasIssue(issues []VerifyIssue, object, problem string) bool {
 	for _, issue := range issues {
 		if issue.Object == object && strings.Contains(issue.Problem, problem) {

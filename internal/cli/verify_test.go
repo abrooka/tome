@@ -42,7 +42,7 @@ func TestRunVerifyLocalJSON(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runVerify(ctx, &out, work, true, false, true); err != nil {
+	if err := runVerify(ctx, &out, io.Discard, work, true, false, true); err != nil {
 		t.Fatalf("verify json: %v", err)
 	}
 	var report verifyJSON
@@ -55,10 +55,14 @@ func TestRunVerifyLocalJSON(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runVerify(ctx, &out, work, true, false, false); err != nil {
+	var progress bytes.Buffer
+	if err := runVerify(ctx, &out, &progress, work, true, false, false); err != nil {
 		t.Fatalf("verify text: %v", err)
 	}
 	if !strings.Contains(out.String(), "verified 1 cached objects, repaired 0, 0 issue(s)") {
 		t.Errorf("verify output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "verified 1 cached object\n") {
+		t.Errorf("verify progress = %q", progress.String())
 	}
 }

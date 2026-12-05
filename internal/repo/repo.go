@@ -36,6 +36,10 @@ type Repo struct {
 	// leaves reporting off.
 	FetchProgress FetchProgressFunc
 
+	// VerifyProgress receives cached object rehash updates while a local verify
+	// runs. Nil leaves reporting off.
+	VerifyProgress VerifyProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

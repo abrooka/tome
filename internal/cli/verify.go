@@ -37,7 +37,7 @@ func newVerifyCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runVerify(cmd.Context(), cmd.OutOrStdout(), worktree, local, repair, asJSON)
+			return runVerify(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, local, repair, asJSON)
 		},
 	}
 
@@ -57,7 +57,7 @@ type verifyJSON struct {
 	Issues  []integrity.Issue `json:"issues"`
 }
 
-func runVerify(ctx context.Context, out io.Writer, worktree string, local, repair, asJSON bool) error {
+func runVerify(ctx context.Context, out, progress io.Writer, worktree string, local, repair, asJSON bool) error {
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -68,6 +68,7 @@ func runVerify(ctx context.Context, out io.Writer, worktree string, local, repai
 	mode := "remote"
 	if local {
 		mode = "local"
+		r.VerifyProgress = newVerifyReporter(progress)
 		report, err = r.VerifyLocal(ctx, repair)
 	} else {
 		report, err = r.VerifyRemote(ctx)
