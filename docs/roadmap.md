@@ -195,6 +195,8 @@ manual and can be rewritten as items land.
   commits it would fast-forward, the files it would change and the local
   paths that would block the update, without moving the branch ref or
   touching the work tree.
+- Pull preview as JSON: `tome pull --dry-run --json` returns `up_to_date`,
+  `commits`, `files`, `conflicts` and `commit` for scripts.
 
 ## Known gaps
 
@@ -204,5 +206,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Pull preview as JSON: `tome pull --dry-run --json` returns the planned
-   commits, changed files and blocking paths.
+1. Push preview as JSON: `tome push --dry-run --json` returns the planned
+   commits, missing objects, their bytes and the target commit.
