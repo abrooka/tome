@@ -65,7 +65,8 @@ The pattern is the same everywhere:
    `Progress ProgressFunc`, `UploadProgress UploadProgressFunc`,
    `FetchProgress FetchProgressFunc`, `VerifyProgress VerifyProgressFunc`,
    `CommitProgress CommitProgressFunc`, `MigrateProgress MigrateProgressFunc`,
-   `GCProgress GCProgressFunc` and `ScanProgress ProgressFunc`.
+   `GCProgress GCProgressFunc`, `RebaseProgress RebaseProgressFunc` and
+   `ScanProgress ProgressFunc`.
 3. The repository operation invokes the callback; it never formats output.
 4. `internal/cli/progress.go` adapts callbacks to throttled lines
    (`progressInterval` = 200 ms) and gates them through `showProgress`, which
@@ -84,6 +85,7 @@ Callbacks wired today:
 | `commit` (hashing) | `ScanProgress` | files hashed, total, bytes hashed (64 MiB steps) | `newScanReporter` |
 | `remote migrate` | `MigrateProgress` | objects processed, total, bytes copied | `newMigrateReporter` |
 | `gc` (local pass) | `GCProgress` | metadata pruned, then objects deleted (total, bytes); dry runs report nothing | `newGCReporter` |
+| `rebase` | `RebaseProgress` | commits replayed, total; the trailing checkout uses `Progress` | `newRebaseReporter`, `newProgressReporter` |
 | `show` | none | bytes streamed every 64 MiB | `newStreamReporter` (wraps stdout) |
 
 Checkout-style reporters always print the last file even inside the throttle
@@ -108,15 +110,15 @@ Implementation notes:
 
 Checkout/clone/export progress; terminal-aware output; upload, fetch, verify,
 commit staging, migration progress; migration `--dry-run` (text + JSON); show
-stream progress; commit scan progress; local gc progress. Each has a docs
-commit updating `README.md`, `README.zh-CN.md`, `docs/roadmap.md` and the
-relevant doc pair (`docs/worktree*.md`, `docs/storage*.md`,
-`docs/collaboration*.md`).
+stream progress; commit scan progress; local gc progress; rebase replay and
+checkout progress. Each has a docs commit updating `README.md`,
+`README.zh-CN.md`, `docs/roadmap.md` and the relevant doc pair
+(`docs/worktree*.md`, `docs/storage*.md`, `docs/collaboration*.md`).
 
 ## Next milestone
 
-No item is queued in `docs/roadmap.md` after gc progress. Pick the next one
-from the user's design document or ask.
+No item is queued in `docs/roadmap.md` after rebase progress. Pick the next
+one from the user's design document or ask.
 
 Server-mode gc runs in the server process, so client-side progress there is
 limited to the local cache trim unless the wire protocol is extended; the
@@ -125,7 +127,8 @@ current `GCProgress` callbacks cover the local pass only.
 ## Useful test anchors
 
 - Reporter unit tests: `internal/cli/progress_test.go` (`TestStreamReporter`,
-  `TestCommitReporter`, `TestGCReporter`, `TestShowProgress`).
+  `TestCommitReporter`, `TestGCReporter`, `TestRebaseReporter`,
+  `TestShowProgress`).
 - End-to-end CLI progress: `internal/cli/commit_test.go`,
   `internal/cli/show_test.go`, `internal/cli/remote_test.go`,
   `internal/cli/verify_test.go`, `internal/cli/push_test.go`.
@@ -134,6 +137,7 @@ current `GCProgress` callbacks cover the local pass only.
   (`TestMigrateReportsProgress`, `TestMigrateDryRun`),
   `internal/repo/verify_test.go` (`TestVerifyLocalReportsProgress`),
   `internal/repo/gc_test.go` (`TestGCReportsProgress`),
+  `internal/repo/rebase_test.go` (`TestRebaseReportsProgress`),
   `internal/repo/remote_test.go` (`TestFetchReportsProgress`).
 
 ## Environment quirks

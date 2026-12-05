@@ -125,9 +125,11 @@ extension (a counter is appended if that name is taken). `--ours` and
 file or the remote head's file, reporting each path; the two flags are
 mutually exclusive. Rebasing rewrites commit hashes, preserves author and
 timestamps, and never rewrites blobs. The work tree is updated to the new head
-after rebase, using the normal checkout rules. Aborting leaves the branch
-where it was; replay commits written before the abort are removed immediately,
-along with manifests only they referenced. `tome rebase --dry-run` fetches the
+after rebase, using the normal checkout rules. While it replays, rebase
+reports commits replayed against the total to a terminal's standard error,
+and the work tree update reports files and bytes like checkout. Aborting
+leaves the branch where it was; replay commits written before the abort are
+removed immediately, along with manifests only they referenced. `tome rebase --dry-run` fetches the
 server head and simulates the replay without writing commits, moving the
 branch or touching the work tree; it reports the commits to replay, the files
 the checkout would change, the paths that would need a conflict choice, and

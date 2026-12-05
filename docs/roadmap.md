@@ -272,6 +272,9 @@ manual and can be rewritten as items land.
   file reports every 64 MiB read.
 - GC progress: `tome gc` reports the metadata it prunes and the objects it
   deletes as the local pass runs, throttled like the other progress lines.
+- Rebase progress: `tome rebase` reports commits replayed against the total,
+  and the work tree update that follows reports files and bytes like a
+  checkout, both on a terminal's standard error.
 
 ## Known gaps
 

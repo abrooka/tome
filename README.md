@@ -69,8 +69,9 @@ deleting anything.
 terminal's standard error while they write files, `commit` for snapshot files
 hashed and staged, `push` for uploads, `fetch` for commits received,
 `verify --local` for cached objects rehashed, `remote migrate` for copied
-objects, `gc` for commits pruned and objects deleted, and `show` for bytes
-streamed; command results stay on standard output.
+objects, `gc` for commits pruned and objects deleted, `rebase` for commits
+replayed and the checkout that follows, and `show` for bytes streamed;
+command results stay on standard output.
 
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.
