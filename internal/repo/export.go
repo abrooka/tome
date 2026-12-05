@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/fsinfo"
 	"github.com/abrooka/tome/internal/hash"
 )
 
@@ -85,7 +86,21 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 		}
 	}
 
+	for _, e := range entries {
+		abs := filepath.Join(absDir, filepath.FromSlash(e.Path))
+		if fsinfo.Locked(abs) {
+			return 0, fmt.Errorf("close %s before exporting it", e.Path)
+		}
+	}
+
 	if opts.Clean {
+		_, locked, err := exportExtras(absDir, entries)
+		if err != nil {
+			return 0, err
+		}
+		if locked != "" {
+			return 0, fmt.Errorf("close %s before exporting it", locked)
+		}
 		if err := cleanExportDir(absDir, entries); err != nil {
 			return 0, err
 		}
@@ -136,9 +151,10 @@ func (r *Repo) ExportDryRun(ctx context.Context, target, dir string, opts Export
 	for _, e := range entries {
 		abs := filepath.Join(absDir, filepath.FromSlash(e.Path))
 		info, err := os.Stat(abs)
+		write := false
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			plan.Files++
+			write = true
 		case err != nil:
 			return ExportPlan{}, err
 		case info.IsDir():
@@ -151,28 +167,39 @@ func (r *Repo) ExportDryRun(ctx context.Context, target, dir string, opts Export
 			if sum == e.FileHash {
 				plan.Unchanged++
 			} else {
-				plan.Files++
+				write = true
 			}
+		}
+		if write {
+			plan.Files++
+		}
+		if !plan.Blocked && fsinfo.Locked(abs) {
+			return ExportPlan{}, fmt.Errorf("close %s before exporting it", e.Path)
 		}
 	}
 
 	if opts.Clean {
-		removed, err := exportExtras(absDir, entries)
+		removed, locked, err := exportExtras(absDir, entries)
 		if err != nil {
 			return ExportPlan{}, err
+		}
+		if locked != "" {
+			return ExportPlan{}, fmt.Errorf("close %s before exporting it", locked)
 		}
 		plan.Removed = removed
 	}
 	return plan, nil
 }
 
-// exportExtras counts files below dir that the manifest does not contain.
-func exportExtras(dir string, entries []db.ManifestEntry) (int, error) {
+// exportExtras counts files below dir that the manifest does not contain and
+// reports the first locked one.
+func exportExtras(dir string, entries []db.ManifestEntry) (int, string, error) {
 	keep := make(map[string]bool, len(entries))
 	for _, e := range entries {
 		keep[e.Path] = true
 	}
 	count := 0
+	locked := ""
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -184,12 +211,16 @@ func exportExtras(dir string, entries []db.ManifestEntry) (int, error) {
 		if err != nil {
 			return err
 		}
-		if !keep[filepath.ToSlash(rel)] {
-			count++
+		if keep[filepath.ToSlash(rel)] {
+			return nil
+		}
+		count++
+		if locked == "" && fsinfo.Locked(p) {
+			locked = filepath.ToSlash(rel)
 		}
 		return nil
 	})
-	return count, err
+	return count, locked, err
 }
 
 // cleanExportDir removes everything under dir that the manifest does not
