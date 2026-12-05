@@ -164,7 +164,10 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   the grace period are kept, so a concurrent commit that has uploaded objects
   but not written its ref yet is safe. A terminal's standard error reports the
   pruned metadata, the objects deleted and, with `--max-size`, the cached
-  objects evicted as the pass runs.
+  objects evicted as the pass runs. In server mode the client requests the
+  same reporting with `?progress=1`; the server streams newline-delimited
+  progress documents before its result, and servers that ignore the query
+  return the plain JSON result.
   `--dry-run` reports counts; `--json` returns the same counts plus the cache
   trim totals.
 - `tome verify [--local] [--remote] [--repair]`:

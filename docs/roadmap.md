@@ -273,6 +273,11 @@ manual and can be rewritten as items land.
 - GC progress: `tome gc` reports the metadata it prunes, the objects it
   deletes and the cached objects `--max-size` evicts as the local pass runs,
   throttled like the other progress lines.
+- Server-mode GC progress: in server mode the client asks the server for
+  progress with `?progress=1`. The server streams newline-delimited progress
+  documents before the usual result, so its metadata prune and object
+  deletions report through the same lines ahead of the local cache trim;
+  servers that ignore the query still return the plain JSON result.
 - Rebase progress: `tome rebase` reports commits replayed against the total,
   and the work tree update that follows reports files and bytes like a
   checkout, both on a terminal's standard error.

@@ -84,7 +84,7 @@ Callbacks wired today:
 | `commit` (staging) | `CommitProgress` | files stored, total, bytes staged | `newCommitReporter` |
 | `commit` (hashing) | `ScanProgress` | files hashed, total, bytes hashed (64 MiB steps) | `newScanReporter` |
 | `remote migrate` | `MigrateProgress` | objects processed, total, bytes copied | `newMigrateReporter` |
-| `gc` (local pass) | `GCProgress` | metadata pruned, objects deleted, then cached objects evicted (each with total and bytes); dry runs report nothing | `newGCReporter` |
+| `gc` (local and server pass) | `GCProgress` | metadata pruned, objects deleted, then cached objects evicted (each with total and bytes); dry runs report nothing | `newGCReporter` |
 | `rebase` | `RebaseProgress` | commits replayed, total; the trailing checkout uses `Progress` | `newRebaseReporter`, `newProgressReporter` |
 | `show` | none | bytes streamed every 64 MiB | `newStreamReporter` (wraps stdout) |
 
@@ -111,19 +111,22 @@ Implementation notes:
 Checkout/clone/export progress; terminal-aware output; upload, fetch, verify,
 commit staging, migration progress; migration `--dry-run` (text + JSON); show
 stream progress; commit scan progress; local gc and cache eviction progress;
-rebase replay and checkout progress. Each has a docs commit updating
-`README.md`, `README.zh-CN.md`, `docs/roadmap.md` and the relevant doc pair
+rebase replay and checkout progress; server-mode gc progress over the opt-in
+`?progress=1` NDJSON stream. Each has a docs commit updating `README.md`,
+`README.zh-CN.md`, `docs/roadmap.md` and the relevant doc pair
 (`docs/worktree*.md`, `docs/storage*.md`, `docs/collaboration*.md`).
 
 ## Next milestone
 
-No item is queued in `docs/roadmap.md` after rebase progress. Pick the next
-one from the user's design document or ask.
+No item is queued in `docs/roadmap.md` after server-mode gc progress. Pick the
+next one from the user's design document or ask.
 
-Server-mode gc runs in the server process, so client-side progress there is
-limited to the local cache trim, which reports each evicted entry. Server-pass
-counts would need a streaming wire protocol; the current `GCProgress`
-callbacks cover the local pass and the cache trim only.
+Server-mode gc now reports both passes. The client sends `?progress=1` when a
+`GCProgress` callback is set; the server answers with newline-delimited
+`{"stage":"objects",...}` documents after each delete, one
+`{"stage":"metadata",...}` document after the prune, then the ordinary
+`gcResponse` as the final line. Without the query, or on a dry run, the
+response is the plain JSON result, so older servers and clients still work.
 
 ## Useful test anchors
 

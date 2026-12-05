@@ -206,7 +206,12 @@ keep their local data, and a later push recreates it.
    ref reaches are removed, while ref-reachable content stays for checkout and
    push. `--max-size` bounds the cache instead of removing every unreferenced
    entry.
-5. `--dry-run` reports what would be pruned and removed; `--json` returns the
+5. When the client asks with `?progress=1` (the CLI does when progress goes to
+   a terminal), the server streams newline-delimited progress documents after
+   each deleted object and after the metadata prune, then the usual result as
+   the final line. A dry run never streams, and servers that ignore the query
+   return the plain JSON result.
+6. `--dry-run` reports what would be pruned and removed; `--json` returns the
    server pass and cache trim counts as data.
 
 ## Authentication and trust
