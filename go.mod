@@ -1,4 +1,4 @@
-module tome
+module github.com/abrooka/tome
 
 go 1.26.5
 

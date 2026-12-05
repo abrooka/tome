@@ -11,8 +11,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"tome/internal/server"
-	"tome/internal/version"
+	"github.com/abrooka/tome/internal/server"
+	"github.com/abrooka/tome/internal/version"
 )
 
 func newServeCmd() *cobra.Command {

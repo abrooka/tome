@@ -14,8 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"tome/internal/config"
-	"tome/internal/db"
+	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/db"
 )
 
 func newInitCmd() *cobra.Command {

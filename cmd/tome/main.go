@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"tome/internal/cli"
+	"github.com/abrooka/tome/internal/cli"
 )
 
 func main() {

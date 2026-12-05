@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"tome/internal/storage"
+	"github.com/abrooka/tome/internal/storage"
 )
 
 // Store is a folder-backed immutable object store.

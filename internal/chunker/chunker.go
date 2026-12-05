@@ -5,7 +5,7 @@ import (
 	"io"
 	"os"
 
-	"tome/internal/hash"
+	"github.com/abrooka/tome/internal/hash"
 )
 
 // Chunk is one piece of a chunked file.

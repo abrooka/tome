@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tome/internal/config"
-	"tome/internal/db"
+	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/db"
 )
 
 func TestRunInit(t *testing.T) {
