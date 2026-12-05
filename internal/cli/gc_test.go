@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/abrooka/tome/internal/repo"
+	"github.com/abrooka/tome/internal/server"
 )
 
 func TestRunGCBoundsCache(t *testing.T) {
@@ -69,4 +71,85 @@ func TestRunGCBoundsCache(t *testing.T) {
 		!strings.Contains(err.Error(), "must not be negative") {
 		t.Errorf("negative max-size error = %v", err)
 	}
+}
+
+func TestRunGCTrimsLocalCacheInServerMode(t *testing.T) {
+	root := t.TempDir()
+	srv, err := server.New("test", filepath.Join(root, "storage"), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, src, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "asset.bin"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	stale := strings.Repeat("b", 64)
+	staleDir := filepath.Join(src, ".tome", "objects", stale[:2])
+	if err := os.MkdirAll(staleDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stalePath := filepath.Join(staleDir, stale)
+	if err := os.WriteFile(stalePath, []byte("xyz"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := runGC(ctx, &out, src, false, time.Hour, 0); err != nil {
+		t.Fatalf("gc: %v", err)
+	}
+	if !strings.Contains(out.String(), "on the server") ||
+		!strings.Contains(out.String(), "removed 1 cached objects (3 bytes), 1 remain (7 bytes)") {
+		t.Errorf("gc output = %q", out.String())
+	}
+	if _, err := os.Stat(stalePath); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stale cache entry still exists")
+	}
+	if got := countCacheFiles(t, filepath.Join(src, ".tome", "objects")); got != 1 {
+		t.Errorf("cached files = %d, want the ref-reachable object kept", got)
+	}
+}
+
+func countCacheFiles(t *testing.T, root string) int {
+	t.Helper()
+	count := 0
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && len(d.Name()) == 64 {
+			count++
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
 }

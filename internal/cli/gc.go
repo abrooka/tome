@@ -65,13 +65,11 @@ func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, gra
 			verb, result.Objects, result.ObjectBytes)
 		fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
 			result.Commits, result.Manifests, result.Files)
-		if maxSize > 0 {
-			trim, err := r.TrimCache(ctx, maxSize, dryRun)
-			if err != nil {
-				return err
-			}
-			printCacheTrim(out, trim)
+		trim, err := r.TrimCache(ctx, maxSize, dryRun)
+		if err != nil {
+			return err
 		}
+		printCacheTrim(out, trim)
 		return nil
 	}
 
