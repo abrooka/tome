@@ -117,13 +117,15 @@ manual and can be rewritten as items land.
 - Server-side verification: `POST /v1/repos/{repo}/verify` rehashes the
   server's objects and cross-checks refs and metadata; `tome verify` uses it
   in server mode instead of downloading every object.
+- Untracked files no longer block `switch` and `pull` on their own: the dirty
+  guard refuses only when an untracked path collides with a path the target
+  snapshot writes, and leaves other untracked files in place. `rebase` keeps
+  the stricter all-untracked check.
 
 ## Known gaps
 
 - A working copy with no recorded checkout (never committed, switched or
   pulled) cannot fast-forward; `pull --force` populates it.
-- Untracked files count as pending additions, so `switch` and `pull` refuse
-  unless `--force`; `.tomeignore` is the way to exclude scratch files.
 - Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Byte quotas bound objects only; metadata counts toward reported usage but
@@ -131,6 +133,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Untracked files should not block `switch` and `pull`: refuse only when an
-   untracked path collides with a path the target snapshot writes, and leave
-   other untracked files in place.
+1. Untracked paths that already match the target content should not block
+   `switch` or `pull` either: compare the untracked file's hash with the
+   target manifest entry and refuse only when the bytes differ.
