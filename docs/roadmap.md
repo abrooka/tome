@@ -101,6 +101,10 @@ manual and can be rewritten as items land.
 - Read-only server routes open an existing repository only: a missing
   repository makes GET and HEAD fail with 404 instead of creating empty
   metadata, while object, commit and ref writes still create it on first use.
+- Cooperative repository deletion: `DELETE /v1/repos/{repo}` marks the
+  repository deleted first, so reads and listings stop seeing it immediately
+  and in-flight object readers can finish; object and file removal follows,
+  and cleanup blocked by open files is retried at server startup.
 
 ## Known gaps
 
@@ -115,14 +119,11 @@ manual and can be rewritten as items land.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Remote verification re-downloads all content; backend size or checksum
   shortcuts are not used yet.
-- Repository deletion is not coordinated with concurrent requests, and an
-  interrupted delete can leave metadata that points at removed objects.
 - Quota usage is counted per server process and covers objects only; metadata
   and in-flight uploads are not part of the count.
 
 ## Next milestones
 
-1. Make repository deletion safe against concurrent requests: move the
-   repository directory out of the serving root in one rename, close its
-   handle, then delete the moved tree, so readers holding the handle finish on
-   the moved files and new requests see a missing repository.
+1. Rebase gains a non-interactive conflict policy (`--ours` or `--theirs`) so
+   scripted rebases resolve every conflict the chosen way instead of blocking
+   on the terminal.

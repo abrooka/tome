@@ -143,9 +143,11 @@ From a server-mode working copy, `tome remote list` prints each repository's
 object count, byte count and limits; `tome remote branches [repo]` lists
 branches (of the configured repository by default); `tome remote remove
 <name> --yes` deletes a repository with the configured endpoint and token.
-Deletion is a hard delete and is not coordinated with concurrent requests;
-working copies that still point at the repository keep their local data, and a
-later push recreates it.
+Deletion first marks the repository as deleted, so reads and listings stop
+seeing it at once and requests already streaming objects can finish; objects
+and files are then removed and any cleanup blocked by open files is retried
+when the server next starts. Working copies that still point at the repository
+keep their local data, and a later push recreates it.
 
 ## Remote garbage collection
 
