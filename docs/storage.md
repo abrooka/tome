@@ -22,9 +22,15 @@ Initial adapters:
 - **HTTP (server mode)** — client-side adapter that streams objects to the
   coordination server, which verifies each upload against its hash. Listing
   and deletion are server-side operations and are not exposed to clients.
-- **S3 / COS / OSS** — object storage. Hashed keys, single PUT per object,
-  optional checksums, multipart for huge objects. Requires server mode
-  because the metadata database cannot live there.
+- **S3 / COS / OSS** — object storage through any S3-compatible service
+  (AWS S3, MinIO, Tencent COS, Alibaba OSS). Requires server mode because
+  the metadata database cannot live there: `tome serve --s3-bucket <bucket>`
+  keeps metadata under `--storage` and writes objects to
+  `<s3-prefix>/<repo>/objects/...`. Credentials come from
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`;
+  `--s3-endpoint`, `--s3-region`, `--s3-path-style` and `--s3-insecure`
+  select the service. Every object fits one PUT because the tool chunks
+  large files itself.
 - **Future adapters** — NAS/WebDAV/cloud drives. They may cap object size or
   lack multipart, which is why the tool chunks large files itself instead of
   relying on backend features.

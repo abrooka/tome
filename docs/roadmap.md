@@ -57,6 +57,9 @@ manual and can be rewritten as items land.
   one repository or to `*`, alongside the server-wide `--token`.
 - Audit log: `tome serve --audit <file>` appends one line per request with its
   status and duration; the health check and tokens are never logged.
+- S3/COS/OSS adapters: `tome serve --s3-bucket <bucket>` gives each repository
+  a key prefix in an S3-compatible bucket while metadata stays on disk;
+  endpoint, region, path-style and plain HTTP are configurable.
 - Server-side `gc`: `tome gc` in server mode marks objects referenced by any
   commit in the server database (so unpushed uploads are safe) and deletes
   unreferenced objects older than a 24h grace period; `--dry-run` reports
@@ -78,9 +81,11 @@ manual and can be rewritten as items land.
   terminal. Replays written before an abort stay in local metadata until gc.
 - Server `gc` only sweeps objects: commit, manifest and file metadata is never
   pruned, so deleted branches and abandoned pushes still cost metadata space.
-- S3/COS/OSS adapters are not implemented.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 
 ## Next milestones
 
-1. Object storage adapters (S3/COS/OSS).
+1. Prune server commit, manifest and file metadata unreachable from any
+   commit.
+2. Guard local `gc` against a commit that has uploaded objects but not yet
+   updated its ref.

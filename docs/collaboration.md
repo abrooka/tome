@@ -157,6 +157,9 @@ metadata is future work.
   file is read at startup.
 - `--audit <file>` appends one line per request (time, remote address, method,
   path, status, duration) except the health check. Tokens are never logged.
+- `--s3-bucket <bucket>` stores repository objects in an S3-compatible
+  service instead of the storage folder; metadata stays under `--storage`.
+  Credentials come from the `AWS_*` environment variables.
 - A server host can also act as a client of another remote (for example,
   cloning from a second server); that is just another repository endpoint.
 - The HTTP API is versioned (`/v1`) with a minimum supported client version.
