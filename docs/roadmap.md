@@ -121,6 +121,9 @@ manual and can be rewritten as items land.
   guard refuses only when an untracked path collides with a path the target
   snapshot writes, and leaves other untracked files in place. `rebase` keeps
   the stricter all-untracked check.
+- Untracked collisions compare content: a file whose hash and mode already
+  match the target manifest entry is accepted by `switch` and `pull` instead
+  of requiring `--force`.
 
 ## Known gaps
 
@@ -133,6 +136,7 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Untracked paths that already match the target content should not block
-   `switch` or `pull` either: compare the untracked file's hash with the
-   target manifest entry and refuse only when the bytes differ.
+1. `pull` on a working copy with no recorded checkout should fast-forward:
+   compare the work tree with an empty baseline so an empty or already
+   matching tree populates without `--force`, while differing untracked
+   content still blocks.

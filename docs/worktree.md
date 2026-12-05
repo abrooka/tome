@@ -139,10 +139,11 @@ rollback; the cost is roughly twice the disk space for checked-out files.
 `switch` and `pull` refuse to overwrite tracked files that have local
 modifications unless `--force` is given. Untracked files never block on their
 own: the command refuses only when an untracked path collides with a path the
-target snapshot writes, and leaves other untracked files in place. `rebase`
-keeps the stricter check and treats every untracked file as blocking, because
-replayed commits can write paths that are not yet known. The default is to
-refuse rather than discard work.
+target snapshot writes and its content or mode differs, and leaves other
+untracked files in place. An untracked file that already matches the target is
+accepted as is. `rebase` keeps the stricter check and treats every untracked
+file as blocking, because replayed commits can write paths that are not yet
+known. The default is to refuse rather than discard work.
 
 ### Restoring file times
 
