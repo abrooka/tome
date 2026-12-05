@@ -97,11 +97,14 @@ Conflict choices:
 Resolving a conflict completes the replay of that commit. `tome rebase`
 prompts per conflicting path with local, remote, both or abort; keeping both
 keeps the local file and adds the remote file with `.remote` before the
-extension (a counter is appended if that name is taken). Rebasing rewrites
-commit hashes, preserves author and timestamps, and never rewrites blobs. The
-work tree is updated to the new head after rebase, using the normal checkout
-rules. Aborting leaves the branch where it was; any replay commits written
-before the abort are unreachable and removed by garbage collection.
+extension (a counter is appended if that name is taken). `--ours` and
+`--theirs` skip the prompt and resolve every conflict with the local commit's
+file or the remote head's file, reporting each path; the two flags are
+mutually exclusive. Rebasing rewrites commit hashes, preserves author and
+timestamps, and never rewrites blobs. The work tree is updated to the new head
+after rebase, using the normal checkout rules. Aborting leaves the branch
+where it was; any replay commits written before the abort are unreachable and
+removed by garbage collection.
 
 ## Server responsibilities
 

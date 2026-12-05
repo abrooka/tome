@@ -105,6 +105,9 @@ manual and can be rewritten as items land.
   repository deleted first, so reads and listings stop seeing it immediately
   and in-flight object readers can finish; object and file removal follows,
   and cleanup blocked by open files is retried at server startup.
+- Scripted rebase conflicts: `tome rebase --ours` and `--theirs` resolve every
+  conflict with the local commit's file or the remote head's file, reporting
+  each path, instead of prompting; the flags are mutually exclusive.
 
 ## Known gaps
 
@@ -114,8 +117,7 @@ manual and can be rewritten as items land.
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
-- Rebase has no scripted conflict policy: every conflict is answered on the
-  terminal. Replays written before an abort stay in local metadata until gc.
+- Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Remote verification re-downloads all content; backend size or checksum
   shortcuts are not used yet.
@@ -124,6 +126,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Rebase gains a non-interactive conflict policy (`--ours` or `--theirs`) so
-   scripted rebases resolve every conflict the chosen way instead of blocking
-   on the terminal.
+1. Add an opt-in `tome export --clean` that removes tracked and untracked
+   entries in the target directory that the exported snapshot does not
+   contain, while `--force` keeps only overwriting tracked paths.
