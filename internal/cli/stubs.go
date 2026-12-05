@@ -11,7 +11,6 @@ var stubCommands = []struct {
 	use   string
 	short string
 }{
-	{"log", "Show commit history"},
 	{"branch", "List or create branches"},
 	{"switch", "Switch to another branch"},
 	{"fetch", "Update local metadata without touching the work tree"},
