@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/abrooka/tome/internal/storage"
 )
 
 type Server struct {
@@ -35,6 +37,13 @@ func New(version, root, token, aclPath string) (*Server, error) {
 		s.acl = a
 	}
 	return s, nil
+}
+
+// SetStoreFactory replaces the folder store that holds objects, so a server
+// can keep metadata under the storage root and objects in object storage. It
+// must be called before Handler.
+func (s *Server) SetStoreFactory(f func(repoID, dir string) (storage.Store, error)) {
+	s.repos.newStore = f
 }
 
 // Close releases the open repository databases.

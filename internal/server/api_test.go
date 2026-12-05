@@ -14,6 +14,7 @@ import (
 
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/meta"
+	"github.com/abrooka/tome/internal/storage"
 	"github.com/abrooka/tome/internal/wire"
 )
 
@@ -26,9 +27,19 @@ type fixture struct {
 
 func newFixture(t *testing.T, token string) *fixture {
 	t.Helper()
+	return newFixtureWith(t, token, nil)
+}
+
+func newFixtureWith(t *testing.T, token string,
+	storeFactory func(repoID, dir string) (storage.Store, error),
+) *fixture {
+	t.Helper()
 	srv, err := New("test", t.TempDir(), token, "")
 	if err != nil {
 		t.Fatalf("new server: %v", err)
+	}
+	if storeFactory != nil {
+		srv.SetStoreFactory(storeFactory)
 	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())

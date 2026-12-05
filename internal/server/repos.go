@@ -20,6 +20,10 @@ var errInvalidRepo = errors.New("invalid repository name")
 type repos struct {
 	root string
 
+	// newStore overrides the default folder store, for example to place
+	// objects in object storage while metadata stays on disk.
+	newStore func(repoID, dir string) (storage.Store, error)
+
 	mu   sync.Mutex
 	open map[string]*repoHandle
 }
@@ -59,7 +63,7 @@ func (rs *repos) get(ctx context.Context, id string) (*repoHandle, error) {
 		_ = d.Close()
 		return nil, err
 	}
-	store, err := folder.New(dir)
+	store, err := rs.newStoreFor(id, dir)
 	if err != nil {
 		_ = d.Close()
 		return nil, err
@@ -68,6 +72,13 @@ func (rs *repos) get(ctx context.Context, id string) (*repoHandle, error) {
 	h := &repoHandle{id: id, dir: dir, db: d, store: store}
 	rs.open[id] = h
 	return h, nil
+}
+
+func (rs *repos) newStoreFor(id, dir string) (storage.Store, error) {
+	if rs.newStore != nil {
+		return rs.newStore(id, dir)
+	}
+	return folder.New(dir)
 }
 
 func (rs *repos) close() error {
