@@ -168,6 +168,13 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   - `--local`: re-hash only the objects present in the local cache;
     `--repair` evicts corrupt entries and downloads fresh copies.
 
+## Reading stored content
+
+- `tome show <commit>:<path>` writes one file from a branch name or commit hash
+  prefix to stdout without touching the work tree. Content is read through the
+  local object cache (downloaded on demand in server mode) and its hash is
+  verified while streaming.
+
 ## Export and migration
 
 - `tome export` materializes a branch or commit into a plain directory without

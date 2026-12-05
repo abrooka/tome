@@ -137,6 +137,9 @@ manual and can be rewritten as items land.
 - Checkout preflight on Windows: before journalling, every planned write and
   delete is tried for exclusive access, and every locked path is reported
   before anything changes. POSIX needs no preflight and skips it.
+- `show`: `tome show <commit>:<path>` writes one file from a branch name or
+  commit hash prefix to stdout, reading through the object cache and verifying
+  the hash without touching the work tree.
 
 ## Known gaps
 
@@ -146,7 +149,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome show <commit>:<path>` should stream one file from a commit without
-   touching the work tree, verifying its hash, and read through the local
-   object cache so server-mode repositories work offline when the object is
-   already cached.
+1. `tome ls <commit>` should list the paths in a commit's manifest with their
+   sizes, using the same branch-or-prefix resolution as `show`, so users can
+   discover what to read.
