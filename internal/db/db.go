@@ -18,7 +18,7 @@ import (
 var schemaFS embed.FS
 
 // SchemaVersion is the latest embedded schema version.
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 // Open opens a SQLite database with the pragmas required by TOME.
 func Open(path string) (*sql.DB, error) {

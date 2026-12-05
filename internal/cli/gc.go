@@ -40,6 +40,8 @@ func newGCCmd() *cobra.Command {
 				}
 				fmt.Fprintf(out, "%s %d objects (%d bytes) on the server\n",
 					verb, result.Objects, result.ObjectBytes)
+				fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
+					result.Commits, result.Manifests, result.Files)
 				return nil
 			}
 

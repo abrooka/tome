@@ -11,6 +11,27 @@ func ListCommitHashes(ctx context.Context, d *sql.DB) ([]string, error) {
 	return listHashes(ctx, d, "SELECT hash FROM commits")
 }
 
+// ListCommitReceipts returns each commit hash with the time its metadata was
+// written to this database.
+func ListCommitReceipts(ctx context.Context, d *sql.DB) (map[string]int64, error) {
+	rows, err := d.QueryContext(ctx, "SELECT hash, received_at_ns FROM commits")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	receipts := make(map[string]int64)
+	for rows.Next() {
+		var hash string
+		var at int64
+		if err := rows.Scan(&hash, &at); err != nil {
+			return nil, err
+		}
+		receipts[hash] = at
+	}
+	return receipts, rows.Err()
+}
+
 func ListManifestHashes(ctx context.Context, d *sql.DB) ([]string, error) {
 	return listHashes(ctx, d, "SELECT hash FROM manifests")
 }

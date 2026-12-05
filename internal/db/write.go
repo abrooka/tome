@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 )
 
 type ChunkRecord struct {
@@ -90,11 +91,14 @@ func writeMetadata(ctx context.Context, tx *sql.Tx, w CommitWrite) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT OR IGNORE INTO commits
-			(hash, parent_hash, manifest_hash, author_name, author_email, message, created_at_ns)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO commits
+			(hash, parent_hash, manifest_hash, author_name, author_email, message,
+			 created_at_ns, received_at_ns)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(hash) DO UPDATE SET received_at_ns = excluded.received_at_ns`,
 		w.Hash, nullableString(w.ParentHash), w.ManifestHash,
-		w.AuthorName, nullableString(w.AuthorEmail), w.Message, w.CreatedAtNS); err != nil {
+		w.AuthorName, nullableString(w.AuthorEmail), w.Message, w.CreatedAtNS,
+		time.Now().UnixNano()); err != nil {
 		return fmt.Errorf("insert commit: %w", err)
 	}
 	return nil

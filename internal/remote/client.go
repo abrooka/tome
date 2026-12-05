@@ -226,6 +226,9 @@ type GCResult struct {
 	DryRun      bool  `json:"dry_run"`
 	Objects     int   `json:"objects"`
 	ObjectBytes int64 `json:"object_bytes"`
+	Commits     int   `json:"commits"`
+	Manifests   int   `json:"manifests"`
+	Files       int   `json:"files"`
 	GraceNS     int64 `json:"grace_ns"`
 }
 
