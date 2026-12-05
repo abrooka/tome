@@ -134,18 +134,19 @@ manual and can be rewritten as items land.
 - Aborted rebases discard written replays immediately: commits and manifests
   the stopped replay created are removed unless a branch reaches them, instead
   of waiting for gc.
+- Checkout preflight on Windows: before journalling, every planned write and
+  delete is tried for exclusive access, and every locked path is reported
+  before anything changes. POSIX needs no preflight and skips it.
 
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Byte quotas are checked on object and commit uploads; ref writes add a few
   bytes without a check, and usage is counted per server process.
-- Checkout does not preflight destination handles: a file open without delete
-  sharing makes its rename fail mid-journal, and the resumed run retries.
 
 ## Next milestones
 
-1. Checkout should preflight destination paths on Windows: try each planned
-   write and delete for exclusive access before journalling, and report every
-   locked path before changing anything, as the work tree documentation
-   already describes.
+1. `tome show <commit>:<path>` should stream one file from a commit without
+   touching the work tree, verifying its hash, and read through the local
+   object cache so server-mode repositories work offline when the object is
+   already cached.

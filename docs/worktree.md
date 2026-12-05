@@ -87,7 +87,9 @@ versioned with the content they describe.
 2. Ensure every required object and chunk is present in the local cache;
    download and verify the missing ones.
 3. Preflight the destination. All target paths must be writable and
-   replaceable; on Windows, detect open handles before touching anything.
+   replaceable; on Windows, detect open handles before touching anything,
+   report every locked path, and abort. POSIX systems replace open files and
+   skip this step.
 4. Write each file as a temporary file in its target directory, set its times,
    then rename it over the destination. On POSIX this is an atomic rename; on
    Windows use `MoveFileEx`/`ReplaceFile` with write-through.
