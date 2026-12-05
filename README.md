@@ -66,8 +66,8 @@ branch or fetched upstream reaches; add `--force` to delete it anyway.
 deleting anything.
 
 `switch`, `pull`, `restore`, `clone` and `export` print progress to a
-terminal's standard error while they write files, `commit` does the same for
-snapshot files, `push` for uploads, `fetch` for commits received,
+terminal's standard error while they write files, `commit` for snapshot files
+hashed and staged, `push` for uploads, `fetch` for commits received,
 `verify --local` for cached objects rehashed, `remote migrate` for copied
 objects, and `show` for bytes streamed; command results stay on standard
 output.

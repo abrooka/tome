@@ -126,7 +126,9 @@ and a file larger than 64 MiB reports every 64 MiB as it streams. Progress is
 silent when standard error is not a terminal, so redirected logs stay clean.
 Results stay on standard output, so scripts that read it are unaffected.
 `commit` reports in the same style while it stores snapshot files, naming the
-file, the files stored against the total and the bytes staged.
+file, the files stored against the total and the bytes staged. Before staging,
+it also reports the files hashed against the total and the bytes hashed, with
+a separate line every 64 MiB read from one file.
 
 ### Pull
 

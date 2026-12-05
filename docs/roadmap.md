@@ -267,6 +267,9 @@ manual and can be rewritten as items land.
   `--json` returns `destination`, `objects`, `present`, `bytes` and `metadata`.
 - Show progress: `tome show` reports the bytes streamed every 64 MiB, so a
   large asset does not look hung while it is written to stdout.
+- Scan progress: `tome commit` reports files hashed against the total and
+  bytes hashed while it builds the snapshot, before staging begins; a large
+  file reports every 64 MiB read.
 
 ## Known gaps
 
@@ -274,5 +277,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Scan progress: `tome commit` reports files hashed while it builds the
-   snapshot, before staging begins.
+1. GC progress: `tome gc` reports commits and objects pruned as the local
+   pass runs.
