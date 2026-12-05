@@ -65,6 +65,8 @@ Server-side validation before accepting a ref update:
 - `tome status` compares the local branch with the upstream ref and reports
   ahead, behind, diverged or up to date. It reads local metadata only and does
   not contact the server.
+- `tome log` marks commits the fetched upstream ref does not reach as
+  unpushed, so local work waiting for a push is visible in the history.
 - `tome push` requires the server head to be in the local history; otherwise
   it tells the user to pull first.
 

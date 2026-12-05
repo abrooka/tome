@@ -161,7 +161,8 @@ manual and can be rewritten as items land.
   created at that commit before checkout.
 - Upstream status: `tome status` compares the local branch with the fetched
   upstream ref and reports ahead, behind, diverged or up to date without
-  contacting the server.
+  contacting the server. `tome log` marks commits that ref does not reach as
+  unpushed.
 
 ## Known gaps
 
@@ -171,5 +172,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome log` should mark commits that the upstream ref does not reach, so
-   unpushed work is visible without running `tome status` first.
+1. Server ref writes should count against `--quota-bytes` instead of bypassing
+   the check, closing the last quota gap.
