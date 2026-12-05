@@ -46,6 +46,17 @@ type RebaseResult struct {
 	CommitHash string
 }
 
+// RebasePlan reports what a rebase would replay. Conflicts lists the paths
+// that would need a choice, and Blocked the work-tree changes that stop the
+// rebase unless it is forced.
+type RebasePlan struct {
+	UpToDate  bool
+	Commits   int
+	Files     int
+	Conflicts []string
+	Blocked   []string
+}
+
 // RebaseConflictError lists the paths that need a conflict choice.
 type RebaseConflictError struct {
 	Paths []string
@@ -155,6 +166,110 @@ func (r *Repo) Rebase(ctx context.Context, opts RebaseOptions) (RebaseResult, er
 		return RebaseResult{}, err
 	}
 	return RebaseResult{Replayed: len(replay), CommitHash: newBase}, nil
+}
+
+// RebaseDryRun fetches the server head and simulates the replay without
+// writing commits, moving the branch or touching the work tree. Conflicted
+// paths are reported regardless of how they would be resolved.
+func (r *Repo) RebaseDryRun(ctx context.Context, force bool) (RebasePlan, error) {
+	if err := r.requireServerMode("rebase"); err != nil {
+		return RebasePlan{}, err
+	}
+	if _, err := r.Fetch(ctx); err != nil {
+		if errors.Is(err, ErrRemoteBranchMissing) {
+			return RebasePlan{}, fmt.Errorf("the server has no branch %q; push first", r.Config.Branch)
+		}
+		return RebasePlan{}, err
+	}
+	upstream, err := db.GetUpstreamRef(ctx, r.repoDB, r.Config.Branch)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	target := upstream.CommitHash
+
+	local, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
+	if errors.Is(err, db.ErrNotFound) {
+		// Only fetched commits; a real rebase just advances the ref.
+		return RebasePlan{UpToDate: true}, nil
+	}
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	if local.CommitHash == target {
+		return RebasePlan{UpToDate: true}, nil
+	}
+	behind, err := r.isAncestor(ctx, local.CommitHash, target)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	if behind {
+		return RebasePlan{UpToDate: true}, nil
+	}
+	ahead, err := r.isAncestor(ctx, target, local.CommitHash)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	if ahead {
+		return RebasePlan{UpToDate: true}, nil
+	}
+
+	replay, err := r.localChainTo(ctx, local.CommitHash, target)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	plan := RebasePlan{Commits: len(replay)}
+	if !force {
+		baseline, err := r.baselineEntries(ctx)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		blocked, err := r.blockedPaths(ctx, baseline, nil)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		plan.Blocked = blocked
+	}
+
+	theirs, err := r.entriesOf(ctx, target)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	conflicts := make(map[string]bool)
+	resolve := func(c Conflict) (ConflictChoice, error) {
+		conflicts[c.Path] = true
+		return KeepLocal, nil
+	}
+	for _, hash := range replay {
+		commit, err := db.GetCommit(ctx, r.repoDB, hash)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		base, err := r.entriesOf(ctx, commit.ParentHash)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		ours, err := r.entriesOf(ctx, hash)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		merged, _, err := mergeManifests(base, ours, theirs, resolve)
+		if err != nil {
+			return RebasePlan{}, err
+		}
+		theirs = merged
+	}
+	plan.Conflicts = make([]string, 0, len(conflicts))
+	for path := range conflicts {
+		plan.Conflicts = append(plan.Conflicts, path)
+	}
+	sort.Strings(plan.Conflicts)
+
+	current, err := r.commitEntries(ctx, local.CommitHash)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+	plan.Files = countManifestChanges(current, manifestEntries(theirs))
+	return plan, nil
 }
 
 // replayOnto merges each local commit onto parent and records the result. It

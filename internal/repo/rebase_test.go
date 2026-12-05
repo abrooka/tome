@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/abrooka/tome/internal/db"
@@ -311,4 +312,89 @@ func readIfExists(dir, name string) (string, error) {
 		return "", err
 	}
 	return string(data), nil
+}
+
+func TestRebaseDryRunReportsReplay(t *testing.T) {
+	f := newRebaseFixture(t)
+	serverWriteFile(t, f.aDir, "a.txt", "remote")
+	if _, err := f.a.Commit(f.ctx, "remote change", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := f.a.Push(f.ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	serverWriteFile(t, f.bDir, "b.txt", "local")
+	if _, err := f.b.Commit(f.ctx, "local change", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	before, err := f.b.headHash(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := f.b.RebaseDryRun(f.ctx, false)
+	if err != nil {
+		t.Fatalf("RebaseDryRun: %v", err)
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Files != 1 {
+		t.Errorf("plan = %+v", plan)
+	}
+	if len(plan.Conflicts) != 0 || len(plan.Blocked) != 0 {
+		t.Errorf("conflicts = %v, blocked = %v", plan.Conflicts, plan.Blocked)
+	}
+	after, err := f.b.headHash(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after != before {
+		t.Errorf("dry run moved the branch from %s to %s", before, after)
+	}
+	if got := serverReadFile(t, f.bDir, "a.txt"); got != "base" {
+		t.Errorf("dry run changed a.txt to %q", got)
+	}
+	if got := serverReadFile(t, f.bDir, "b.txt"); got != "local" {
+		t.Errorf("dry run changed b.txt to %q", got)
+	}
+
+	if _, err := f.b.Rebase(f.ctx, RebaseOptions{}); err != nil {
+		t.Fatalf("rebase: %v", err)
+	}
+	plan, err = f.b.RebaseDryRun(f.ctx, false)
+	if err != nil {
+		t.Fatalf("RebaseDryRun after rebase: %v", err)
+	}
+	if !plan.UpToDate {
+		t.Errorf("plan after rebase = %+v", plan)
+	}
+}
+
+func TestRebaseDryRunReportsConflictsAndBlockers(t *testing.T) {
+	f := newRebaseFixture(t)
+	f.diverge(t, "remote", "local")
+	serverWriteFile(t, f.bDir, "a.txt", "dirty")
+
+	plan, err := f.b.RebaseDryRun(f.ctx, false)
+	if err != nil {
+		t.Fatalf("RebaseDryRun: %v", err)
+	}
+	if want := []string{"a.txt"}; !reflect.DeepEqual(plan.Conflicts, want) {
+		t.Errorf("conflicts = %v, want %v", plan.Conflicts, want)
+	}
+	if want := []string{"a.txt"}; !reflect.DeepEqual(plan.Blocked, want) {
+		t.Errorf("blocked = %v, want %v", plan.Blocked, want)
+	}
+
+	forced, err := f.b.RebaseDryRun(f.ctx, true)
+	if err != nil {
+		t.Fatalf("forced RebaseDryRun: %v", err)
+	}
+	if len(forced.Blocked) != 0 {
+		t.Errorf("forced blocked = %v", forced.Blocked)
+	}
+	if want := []string{"a.txt"}; !reflect.DeepEqual(forced.Conflicts, want) {
+		t.Errorf("forced conflicts = %v, want %v", forced.Conflicts, want)
+	}
+	if got := serverReadFile(t, f.bDir, "a.txt"); got != "dirty" {
+		t.Errorf("dry run changed a.txt to %q", got)
+	}
 }

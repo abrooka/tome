@@ -15,7 +15,7 @@ import (
 )
 
 func newRebaseCmd() *cobra.Command {
-	var force, ours, theirs bool
+	var force, ours, theirs, dryRun bool
 
 	cmd := &cobra.Command{
 		Use:   "rebase",
@@ -33,6 +33,38 @@ func newRebaseCmd() *cobra.Command {
 			defer func() { _ = r.Close() }()
 
 			out := cmd.OutOrStdout()
+			if dryRun {
+				plan, err := r.RebaseDryRun(cmd.Context(), force)
+				if err != nil {
+					return err
+				}
+				if plan.UpToDate {
+					fmt.Fprintln(out, "nothing to rebase")
+					return nil
+				}
+				fmt.Fprintf(out, "would replay %d commit%s onto the server head, change %d file%s\n",
+					plan.Commits, plural(plan.Commits), plan.Files, plural(plan.Files))
+				if len(plan.Conflicts) > 0 {
+					verb := "need"
+					if len(plan.Conflicts) == 1 {
+						verb = "needs"
+					}
+					fmt.Fprintf(out, "%d path%s %s a conflict choice:\n",
+						len(plan.Conflicts), plural(len(plan.Conflicts)), verb)
+					for _, p := range plan.Conflicts {
+						fmt.Fprintf(out, "  %s\n", p)
+					}
+				}
+				if len(plan.Blocked) > 0 {
+					fmt.Fprintf(out, "%d file%s blocked by local changes; use --force:\n",
+						len(plan.Blocked), plural(len(plan.Blocked)))
+					for _, p := range plan.Blocked {
+						fmt.Fprintf(out, "  %s\n", p)
+					}
+				}
+				return nil
+			}
+
 			var resolve func(repo.Conflict) (repo.ConflictChoice, error)
 			switch {
 			case ours:
@@ -68,6 +100,7 @@ func newRebaseCmd() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be replayed without rebasing")
 	cmd.Flags().BoolVar(&ours, "ours", false, "resolve every conflict with the local commit's file")
 	cmd.Flags().BoolVar(&theirs, "theirs", false, "resolve every conflict with the remote head's file")
 	cmd.MarkFlagsMutuallyExclusive("ours", "theirs")

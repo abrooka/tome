@@ -2,12 +2,17 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/repo"
+	"github.com/abrooka/tome/internal/server"
 )
 
 func TestAutoResolver(t *testing.T) {
@@ -77,5 +82,95 @@ func TestPromptResolver(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "please answer") {
 		t.Errorf("retry hint missing: %q", out.String())
+	}
+}
+
+func TestRebaseDryRun(t *testing.T) {
+	root := t.TempDir()
+	srv, err := server.New("test", filepath.Join(root, "storage"), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInit(ctx, io.Discard, src, initOptions{
+		mode: "server", endpoint: ts.URL, repo: "demo",
+	}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "base.txt"), []byte("base"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, err := repo.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Commit(ctx, "base", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := a.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	dst := filepath.Join(root, "clone")
+	if err := runClone(ctx, io.Discard, dst, ts.URL, "demo", "", ""); err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(src, "remote.txt"), []byte("remote"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Commit(ctx, "remote", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := a.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dst, "local.txt"), []byte("local"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := repo.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Commit(ctx, "local", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "dirty.txt"), []byte("dirty"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dst)
+	var out bytes.Buffer
+	cmd := newRebaseCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--dry-run"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("rebase dry-run: %v", err)
+	}
+	if !strings.Contains(out.String(), "would replay 1 commit onto the server head, change 1 file") {
+		t.Errorf("dry-run output = %q", out.String())
+	}
+	if !strings.Contains(out.String(), "1 file blocked by local changes; use --force:") ||
+		!strings.Contains(out.String(), "  dirty.txt\n") {
+		t.Errorf("blocked output = %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(dst, "remote.txt")); !os.IsNotExist(err) {
+		t.Errorf("dry run wrote remote.txt")
 	}
 }
