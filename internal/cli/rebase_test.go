@@ -2,12 +2,49 @@ package cli
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/repo"
 )
+
+func TestAutoResolver(t *testing.T) {
+	cases := []struct {
+		choice repo.ConflictChoice
+		side   string
+	}{
+		{repo.KeepLocal, "local"},
+		{repo.TakeRemote, "remote"},
+	}
+	for _, tc := range cases {
+		var out bytes.Buffer
+		got, err := autoResolver(tc.choice, tc.side, &out)(repo.Conflict{Path: "a.txt"})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.side, err)
+		}
+		if got != tc.choice {
+			t.Errorf("%s: choice = %d, want %d", tc.side, got, tc.choice)
+		}
+		want := "conflict: a.txt (kept " + tc.side + ")"
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%s: output = %q, want %q", tc.side, out.String(), want)
+		}
+	}
+}
+
+func TestRebaseRejectsConflictingPolicies(t *testing.T) {
+	cmd := newRebaseCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--ours", "--theirs"})
+	err := cmd.Execute()
+	if err == nil || !strings.Contains(err.Error(), "none of the others can be") &&
+		!strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("error = %v, want mutually exclusive flags", err)
+	}
+}
 
 func TestPromptResolver(t *testing.T) {
 	ours := &db.ManifestEntry{Path: "a.txt", FileHash: strings.Repeat("a", 64), Size: 3}

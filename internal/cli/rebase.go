@@ -15,7 +15,7 @@ import (
 )
 
 func newRebaseCmd() *cobra.Command {
-	var force bool
+	var force, ours, theirs bool
 
 	cmd := &cobra.Command{
 		Use:   "rebase",
@@ -32,9 +32,20 @@ func newRebaseCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
+			out := cmd.OutOrStdout()
+			var resolve func(repo.Conflict) (repo.ConflictChoice, error)
+			switch {
+			case ours:
+				resolve = autoResolver(repo.KeepLocal, "local", out)
+			case theirs:
+				resolve = autoResolver(repo.TakeRemote, "remote", out)
+			default:
+				resolve = promptResolver(cmd.InOrStdin(), out)
+			}
+
 			result, err := r.Rebase(cmd.Context(), repo.RebaseOptions{
 				Force:   force,
-				Resolve: promptResolver(cmd.InOrStdin(), cmd.OutOrStdout()),
+				Resolve: resolve,
 			})
 			if errors.Is(err, repo.ErrDirtyWorkTree) {
 				return errors.New("working tree has local changes; commit them or use --force")
@@ -46,7 +57,6 @@ func newRebaseCmd() *cobra.Command {
 				return err
 			}
 
-			out := cmd.OutOrStdout()
 			if result.UpToDate {
 				fmt.Fprintln(out, "nothing to rebase")
 				return nil
@@ -58,7 +68,18 @@ func newRebaseCmd() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
+	cmd.Flags().BoolVar(&ours, "ours", false, "resolve every conflict with the local commit's file")
+	cmd.Flags().BoolVar(&theirs, "theirs", false, "resolve every conflict with the remote head's file")
+	cmd.MarkFlagsMutuallyExclusive("ours", "theirs")
 	return cmd
+}
+
+// autoResolver resolves every conflict the same way and reports each path.
+func autoResolver(choice repo.ConflictChoice, side string, out io.Writer) func(repo.Conflict) (repo.ConflictChoice, error) {
+	return func(c repo.Conflict) (repo.ConflictChoice, error) {
+		fmt.Fprintf(out, "conflict: %s (kept %s)\n", c.Path, side)
+		return choice, nil
+	}
 }
 
 func promptResolver(in io.Reader, out io.Writer) func(repo.Conflict) (repo.ConflictChoice, error) {
