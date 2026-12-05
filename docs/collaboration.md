@@ -38,8 +38,8 @@ to descend from the current head; unrelated history is rejected with `422`.
 3. Push advances the branch ref with compare-and-swap.
 
 A push is refused when the server head is not in the local history; the client
-tells the user to pull first. Divergent local commits must be reconciled
-manually until `tome rebase` is implemented.
+tells the user to pull first. Divergent local commits are replayed with
+`tome rebase`.
 
 Server-side validation before accepting a ref update:
 
@@ -92,10 +92,14 @@ Conflict choices:
   deterministic name (append `.remote` before the extension; the replay keeps
   the local file under its original path).
 
-Resolving a conflict completes the replay of that commit. Rebasing rewrites
+Resolving a conflict completes the replay of that commit. `tome rebase`
+prompts per conflicting path with local, remote, both or abort; keeping both
+keeps the local file and adds the remote file with `.remote` before the
+extension (a counter is appended if that name is taken). Rebasing rewrites
 commit hashes, preserves author and timestamps, and never rewrites blobs. The
 work tree is updated to the new head after rebase, using the normal checkout
-rules.
+rules. Aborting leaves the branch where it was; any replay commits written
+before the abort are unreachable and removed by garbage collection.
 
 ## Server responsibilities
 

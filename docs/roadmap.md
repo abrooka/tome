@@ -50,6 +50,9 @@ manual and can be rewritten as items land.
   objects while commits are created. `fetch` downloads a branch's commit
   chain, `push` uploads bundles and advances the ref, and `pull` fast-forwards
   the local branch and work tree.
+- `rebase`: fetch the server head, replay divergent local commits with a
+  per-path three-way merge, and prompt for local/remote/both on conflicts.
+  Aborting leaves the branch unmoved.
 
 ## Known gaps
 
@@ -63,7 +66,8 @@ manual and can be rewritten as items land.
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
 - A commit in server mode uploads its objects immediately, so it fails while
   the server is unreachable; there is no offline queue.
-- `rebase` is not implemented; divergent branches must be reconciled manually.
+- Rebase has no scripted conflict policy: every conflict is answered on the
+  terminal. Replays written before an abort stay in local metadata until gc.
 - The server accepts one bearer token; per-repository authorization, an audit
   log and server-side `gc` are not implemented.
 - S3/COS/OSS adapters are not implemented.
@@ -71,6 +75,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `rebase`.
-2. Server-side garbage collection and per-repository authorization.
-3. Object storage adapters (S3/COS/OSS).
+1. Server-side garbage collection and per-repository authorization.
+2. Object storage adapters (S3/COS/OSS).
