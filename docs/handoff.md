@@ -1,0 +1,147 @@
+# Handoff Notes
+
+Session handoff for whoever continues this work. This file is internal
+tracking, like `docs/roadmap.md`; delete or rewrite it once it is stale.
+
+## State
+
+- Repository: `E:\Project\abrooka\tome`, module `github.com/abrooka/tome`,
+  branch `main`, Windows + Git Bash + Go 1.24+.
+- Remotes: `origin` = `git@git.only4.work:abrooka/tome.git`,
+  `github` = `git@github.com:abrooka/tome.git`. Both remotes had the same head
+  (`13d4dd8`, the LICENSE commit) when this note was written.
+- The local branch is four commits ahead of both remotes:
+  `fe38f9a`, `f3c670b`, `5f99255`, `ef5de88`. They are not pushed.
+- Working tree is clean except for two untracked paths owned by the user:
+  `.github/` (their release workflow) and `二进制文件版本管理 TOME.md` (their
+  external design document, read-only reference).
+
+## Rules the user has set
+
+- Commit messages must use Conventional Commits prefixes (`feat:`, `fix:`,
+  `docs:`, ...). Commits before `fe38f9a` predate this rule and are already
+  pushed; do not rewrite or force-push them.
+- Never edit, stage or commit `二进制文件版本管理 TOME.md`. Never stage
+  `.github/`; it is the user's parallel work.
+- The user may edit and commit files mid-session. Re-read a file before
+  editing it and check `git status` before staging.
+- No destructive git operations (reset --hard, force push, branch -D) without
+  an explicit request. No leftover dev or server processes.
+- Code, comments, commit messages and documentation are English;
+  `docs/*.zh-CN.md` and `README.zh-CN.md` mirror the English docs.
+
+## History note
+
+A `git reset --mixed` onto `13d4dd8` dropped two commits that had already been
+created (`b588aad` show progress, `881e903` its docs) while leaving their
+changes in the work tree. They were restored by cherry-pick as `fe38f9a`
+(`feat(cli): report show progress while streaming large files`) and
+`f3c670b` (`docs: document the migration preview and show progress`). If a
+commit ever looks missing again, check `git reflog` before rewriting
+anything.
+
+## Verification workflow
+
+Run before every commit:
+
+```text
+gofmt -l internal
+go vet ./...
+go test ./...
+```
+
+`PATH` already has Go. Tests create temp repositories; no network is needed
+except `httptest` servers inside tests. Each milestone is two commits: the
+feature, then its documentation update.
+
+## Progress subsystem (the most recently built area)
+
+The pattern is the same everywhere:
+
+1. `internal/repo/progress.go` defines an event struct plus a `...Func` type
+   and a small tracker. Trackers are nil-safe, so callers pass `nil` to turn
+   reporting off.
+2. `internal/repo/repo.go` exposes a `Repo` field, for example
+   `Progress ProgressFunc`, `UploadProgress UploadProgressFunc`,
+   `FetchProgress FetchProgressFunc`, `VerifyProgress VerifyProgressFunc`,
+   `CommitProgress CommitProgressFunc`, `MigrateProgress MigrateProgressFunc`
+   and `ScanProgress ProgressFunc`.
+3. The repository operation invokes the callback; it never formats output.
+4. `internal/cli/progress.go` adapts callbacks to throttled lines
+   (`progressInterval` = 200 ms) and gates them through `showProgress`, which
+   emits only when the writer is a terminal (`os.ModeCharDevice`). Progress
+   goes to `cmd.ErrOrStderr()`; results stay on stdout.
+
+Callbacks wired today:
+
+| Command | Repo field | Event | CLI reporter |
+| --- | --- | --- | --- |
+| `switch`/`pull`/`restore`/`clone`/`export` | `Progress` | files finished, total, bytes written; extra line every 64 MiB inside a file | `newProgressReporter` |
+| `push` | `UploadProgress` | objects uploaded, bytes sent | `newUploadReporter` |
+| `fetch` | `FetchProgress` | commits received | `newFetchReporter` |
+| `verify --local` | `VerifyProgress` | cached objects rehashed | `newVerifyReporter` |
+| `commit` (staging) | `CommitProgress` | files stored, total, bytes staged | `newCommitReporter` |
+| `commit` (hashing) | `ScanProgress` | files hashed, total, bytes hashed (64 MiB steps) | `newScanReporter` |
+| `remote migrate` | `MigrateProgress` | objects processed, total, bytes copied | `newMigrateReporter` |
+| `show` | none | bytes streamed every 64 MiB | `newStreamReporter` (wraps stdout) |
+
+Checkout-style reporters always print the last file even inside the throttle
+window, so short operations still get a final line. Other reporters are purely
+throttled. `streamStep` is a package variable so tests can shrink it.
+
+Implementation notes:
+
+- `progressTracker.written` reports mid-file work; `done` reports a finished
+  file. `writer` and `reader` wrap `io.Writer`/`io.Reader` for copies and for
+  `hashStable` in `internal/repo/snapshot.go`.
+- `snapshot` pre-counts files that need hashing (a cheap pass over the stat
+  index) so `ScanProgress` has a real total. Only hashed files advance the
+  counter; unchanged files are silent.
+- `MigrateDryRun` (`internal/repo/migrate.go`) shares `migrateDestination` with
+  `MigrateRemote`, validates an existing destination with
+  `checkDestination`, but writes nothing and never rebinds the config.
+  `--json` is gated to `--dry-run` with the house error message
+  `--json applies to --dry-run previews only`.
+
+## Recently implemented milestones
+
+Checkout/clone/export progress; terminal-aware output; upload, fetch, verify,
+commit staging, migration progress; migration `--dry-run` (text + JSON); show
+stream progress; commit scan progress. Each has a docs commit updating
+`README.md`, `README.zh-CN.md`, `docs/roadmap.md` and the relevant doc pair
+(`docs/worktree*.md`, `docs/storage*.md`, `docs/collaboration*.md`).
+
+## Next milestone
+
+From `docs/roadmap.md`:
+
+> GC progress: `tome gc` reports commits and objects pruned as the local pass
+> runs.
+
+`tome gc` already prints final counts (`--json` too). Follow the pattern
+above: add a repo callback for the local pruning pass, a throttled CLI
+reporter, tests, then the roadmap/README/doc updates. Server-mode gc runs in
+the server process, so client-side progress there is limited to the local
+cache trim unless the wire protocol is extended.
+
+## Useful test anchors
+
+- Reporter unit tests: `internal/cli/progress_test.go` (`TestStreamReporter`,
+  `TestCommitReporter`, `TestShowProgress`).
+- End-to-end CLI progress: `internal/cli/commit_test.go`,
+  `internal/cli/show_test.go`, `internal/cli/remote_test.go`,
+  `internal/cli/verify_test.go`, `internal/cli/push_test.go`.
+- Repo-level callbacks: `internal/repo/commit_test.go`
+  (`TestCommitReportsProgress`), `internal/repo/migrate_test.go`
+  (`TestMigrateReportsProgress`, `TestMigrateDryRun`),
+  `internal/repo/verify_test.go` (`TestVerifyLocalReportsProgress`),
+  `internal/repo/remote_test.go` (`TestFetchReportsProgress`).
+
+## Environment quirks
+
+- `core.autocrlf=true`. After a `git checkout` you may see CRLF warnings and
+  `gofmt -l` may flag files that are actually formatted; run `gofmt -w` on
+  them. Sometimes `git status` keeps showing a modified file whose blobs are
+  identical; `git add` on it clears the stale stat entry.
+- The LICENSE commit `13d4dd8` belongs to the user and is on both remotes; do
+  not delete or move it.
