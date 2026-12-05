@@ -27,7 +27,9 @@ func newRemoteCmd() *cobra.Command {
 }
 
 func newRemoteMigrateCmd() *cobra.Command {
-	return &cobra.Command{
+	var dryRun, asJSON bool
+
+	cmd := &cobra.Command{
 		Use:   "migrate <path>",
 		Short: "Copy objects and metadata to a new local remote",
 		Long: "Copy every object and the repository metadata to a new local remote, " +
@@ -35,6 +37,9 @@ func newRemoteMigrateCmd() *cobra.Command {
 			"The old remote is left untouched.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if asJSON && !dryRun {
+				return errors.New("--json applies to --dry-run previews only")
+			}
 			worktree, err := os.Getwd()
 			if err != nil {
 				return err
@@ -44,6 +49,31 @@ func newRemoteMigrateCmd() *cobra.Command {
 				return err
 			}
 			defer func() { _ = r.Close() }()
+
+			out := cmd.OutOrStdout()
+			if dryRun {
+				plan, err := r.MigrateDryRun(cmd.Context(), args[0])
+				if err != nil {
+					return err
+				}
+				metadata := "metadata: already present"
+				if plan.Metadata {
+					metadata = "metadata: would copy"
+				}
+				if asJSON {
+					return writeJSON(out, migratePlanJSON{
+						Destination: plan.Destination,
+						Objects:     plan.Objects,
+						Present:     plan.Present,
+						Bytes:       plan.Bytes,
+						Metadata:    plan.Metadata,
+					})
+				}
+				fmt.Fprintf(out, "would copy %d objects (%d bytes), %d already present\n",
+					plan.Objects, plan.Bytes, plan.Present)
+				fmt.Fprintf(out, "%s\nremote: %s\n", metadata, plan.Destination)
+				return nil
+			}
 
 			r.MigrateProgress = newMigrateReporter(cmd.ErrOrStderr())
 			result, err := r.MigrateRemote(cmd.Context(), args[0])
@@ -55,13 +85,24 @@ func newRemoteMigrateCmd() *cobra.Command {
 			if result.MetadataCopied {
 				metadata = "metadata: copied"
 			}
-			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "copied %d objects (%d bytes), %d already present\n",
 				result.Copied, result.Bytes, result.Skipped)
 			fmt.Fprintf(out, "%s\nremote: %s\n", metadata, r.RemotePath())
 			return nil
 		},
 	}
+
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what migration would copy without writing")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the migration preview as JSON")
+	return cmd
+}
+
+type migratePlanJSON struct {
+	Destination string `json:"destination"`
+	Objects     int    `json:"objects"`
+	Present     int    `json:"present"`
+	Bytes       int64  `json:"bytes"`
+	Metadata    bool   `json:"metadata"`
 }
 
 func newRemoteListCmd() *cobra.Command {

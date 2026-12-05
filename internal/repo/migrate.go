@@ -27,6 +27,67 @@ type MigrateResult struct {
 	MetadataCopied bool
 }
 
+// MigratePlan reports what a migration would copy.
+type MigratePlan struct {
+	Destination string
+	Objects     int
+	Present     int
+	Bytes       int64
+	Metadata    bool
+}
+
+// MigrateDryRun reports the objects a migration would copy and the objects the
+// destination already holds, without writing anything or moving the config.
+func (r *Repo) MigrateDryRun(ctx context.Context, dest string) (MigratePlan, error) {
+	var plan MigratePlan
+	if r.Config.Mode != config.ModeLocal {
+		return plan, errors.New("remote migrate requires local mode")
+	}
+	abs, err := r.migrateDestination(dest)
+	if err != nil {
+		return plan, err
+	}
+	plan.Destination = abs
+
+	destDBPath := filepath.Join(abs, "_meta", "repo.db")
+	if _, err := os.Stat(abs); err == nil {
+		if err := checkDestination(ctx, abs, destDBPath, r.repoDB); err != nil {
+			return plan, err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return plan, err
+	}
+	if _, err := os.Stat(destDBPath); errors.Is(err, fs.ErrNotExist) {
+		plan.Metadata = true
+	} else if err != nil {
+		return plan, err
+	}
+
+	objects, err := r.store.List(ctx, "objects/")
+	if err != nil {
+		return plan, err
+	}
+	for _, info := range objects {
+		if _, ok := objectSum(info.Key); !ok {
+			continue
+		}
+		existing, err := os.Stat(filepath.Join(abs, filepath.FromSlash(info.Key)))
+		if err == nil {
+			if existing.Size() != info.Size {
+				return plan, fmt.Errorf("%s: existing object has size %d, want %d", info.Key, existing.Size(), info.Size)
+			}
+			plan.Present++
+			continue
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return plan, err
+		}
+		plan.Objects++
+		plan.Bytes += info.Size
+	}
+	return plan, nil
+}
+
 // MigrateRemote copies every object and the repository metadata to a new local
 // remote, verifies object hashes, and points the working copy at it. The old
 // remote is left untouched.
@@ -35,21 +96,9 @@ func (r *Repo) MigrateRemote(ctx context.Context, dest string) (MigrateResult, e
 	if r.Config.Mode != config.ModeLocal {
 		return result, errors.New("remote migrate requires local mode")
 	}
-
-	src := r.RemotePath()
-	abs, err := filepath.Abs(dest)
+	abs, err := r.migrateDestination(dest)
 	if err != nil {
 		return result, err
-	}
-	switch {
-	case samePath(abs, src):
-		return result, errors.New("destination is the current remote")
-	case insidePath(r.Worktree, abs):
-		return result, errors.New("destination must be outside the work tree")
-	case insidePath(abs, src):
-		return result, errors.New("destination contains the current remote")
-	case insidePath(src, abs):
-		return result, errors.New("destination must not be inside the current remote")
 	}
 
 	if err := os.MkdirAll(abs, 0o755); err != nil {
@@ -133,6 +182,27 @@ func (r *Repo) MigrateRemote(ctx context.Context, dest string) (MigrateResult, e
 	r.store = dstStore
 	r.Config.Remote.Path = abs
 	return result, nil
+}
+
+// migrateDestination resolves dest and rejects paths that would overwrite the
+// current remote or nest inside the work tree.
+func (r *Repo) migrateDestination(dest string) (string, error) {
+	src := r.RemotePath()
+	abs, err := filepath.Abs(dest)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case samePath(abs, src):
+		return "", errors.New("destination is the current remote")
+	case insidePath(r.Worktree, abs):
+		return "", errors.New("destination must be outside the work tree")
+	case insidePath(abs, src):
+		return "", errors.New("destination contains the current remote")
+	case insidePath(src, abs):
+		return "", errors.New("destination must not be inside the current remote")
+	}
+	return abs, nil
 }
 
 // checkDestination rejects a directory that is neither empty nor a partial

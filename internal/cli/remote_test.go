@@ -167,3 +167,78 @@ func TestRemoteMigratePrintsProgress(t *testing.T) {
 		t.Errorf("migrate progress = %q", progress.String())
 	}
 }
+
+func TestRemoteMigrateDryRun(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	remote := filepath.Join(root, "remote")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := runInit(ctx, io.Discard, work, initOptions{mode: "local", remote: remote}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "a.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(work)
+	dest := filepath.Join(root, "new-remote")
+	var out bytes.Buffer
+	cmd := newRemoteMigrateCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--dry-run", dest})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("migrate --dry-run: %v", err)
+	}
+	if !strings.Contains(out.String(), "would copy 1 objects (5 bytes), 0 already present") ||
+		!strings.Contains(out.String(), "metadata: would copy") {
+		t.Errorf("dry-run output = %q", out.String())
+	}
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatalf("dry run touched the destination: %v", err)
+	}
+
+	out.Reset()
+	cmd = newRemoteMigrateCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--dry-run", "--json", dest})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("migrate --dry-run --json: %v", err)
+	}
+	var plan struct {
+		Destination string `json:"destination"`
+		Objects     int    `json:"objects"`
+		Present     int    `json:"present"`
+		Bytes       int64  `json:"bytes"`
+		Metadata    bool   `json:"metadata"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &plan); err != nil {
+		t.Fatalf("decode migrate JSON: %v", err)
+	}
+	if plan.Destination != dest || plan.Objects != 1 || plan.Present != 0 ||
+		plan.Bytes != 5 || !plan.Metadata {
+		t.Errorf("plan = %+v", plan)
+	}
+
+	cmd = newRemoteMigrateCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--json", dest})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("migrate --json error = %v", err)
+	}
+}

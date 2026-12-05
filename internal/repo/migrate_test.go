@@ -268,3 +268,38 @@ func TestMigrateReportsProgress(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrateDryRun(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	total := countObjects(t, r.RemotePath())
+
+	dest := filepath.Join(t.TempDir(), "new-remote")
+	plan, err := r.MigrateDryRun(ctx, dest)
+	if err != nil {
+		t.Fatalf("MigrateDryRun: %v", err)
+	}
+	if plan.Objects != total || plan.Present != 0 || plan.Bytes == 0 || !plan.Metadata {
+		t.Errorf("plan = %+v, want %d objects and metadata", plan, total)
+	}
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatalf("dry run touched the destination: %v", err)
+	}
+
+	key, data := firstObject(t, r.RemotePath())
+	writeObjectFile(t, dest, key, data)
+	plan, err = r.MigrateDryRun(ctx, dest)
+	if err != nil {
+		t.Fatalf("MigrateDryRun after partial copy: %v", err)
+	}
+	if plan.Present != 1 || plan.Objects != total-1 {
+		t.Errorf("plan = %+v, want 1 present and %d to copy", plan, total-1)
+	}
+	if r.RemotePath() == dest {
+		t.Error("dry run moved the working copy")
+	}
+}
