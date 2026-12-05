@@ -13,7 +13,7 @@ import (
 )
 
 func newPullCmd() *cobra.Command {
-	var force, dryRun bool
+	var force, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "pull",
@@ -24,16 +24,28 @@ func newPullCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runPull(cmd.Context(), cmd.OutOrStdout(), worktree, force, dryRun)
+			return runPull(cmd.Context(), cmd.OutOrStdout(), worktree, force, dryRun, asJSON)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without updating the work tree")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the preview as JSON (requires --dry-run)")
 	return cmd
 }
 
-func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun bool) error {
+type pullPlanJSON struct {
+	UpToDate  bool     `json:"up_to_date"`
+	Commits   int      `json:"commits"`
+	Files     int      `json:"files"`
+	Conflicts []string `json:"conflicts"`
+	Commit    string   `json:"commit"`
+}
+
+func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun, asJSON bool) error {
+	if asJSON && !dryRun {
+		return errors.New("--json applies to --dry-run previews only")
+	}
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -44,6 +56,19 @@ func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun 
 		plan, err := r.PullDryRun(ctx, force)
 		if err != nil {
 			return pullError(err)
+		}
+		if asJSON {
+			conflicts := plan.Conflicts
+			if conflicts == nil {
+				conflicts = []string{}
+			}
+			return writeJSON(out, pullPlanJSON{
+				UpToDate:  plan.UpToDate,
+				Commits:   plan.Commits,
+				Files:     plan.Files,
+				Conflicts: conflicts,
+				Commit:    plan.CommitHash,
+			})
 		}
 		if plan.UpToDate {
 			fmt.Fprintln(out, "already up to date")
