@@ -4,6 +4,7 @@ package server
 
 import (
 	"crypto/subtle"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -12,6 +13,7 @@ type Server struct {
 	version string
 	token   string
 	acl     acl
+	audit   io.Writer
 	repos   *repos
 }
 
@@ -55,7 +57,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("POST /v1/repos/{repo}/gc", s.gcRepo)
 
-	return s.authorized(mux)
+	return s.audited(s.authorized(mux))
 }
 
 func (s *Server) authorized(next http.Handler) http.Handler {

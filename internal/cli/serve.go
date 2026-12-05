@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -16,7 +17,7 @@ import (
 )
 
 func newServeCmd() *cobra.Command {
-	var listen, storageRoot, token, aclPath string
+	var listen, storageRoot, token, aclPath, auditPath string
 
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -26,7 +27,7 @@ func newServeCmd() *cobra.Command {
 			if storageRoot == "" {
 				return errors.New("--storage is required")
 			}
-			return runServe(cmd.Context(), listen, storageRoot, token, aclPath, cmd.OutOrStdout())
+			return runServe(cmd.Context(), listen, storageRoot, token, aclPath, auditPath, cmd.OutOrStdout())
 		},
 	}
 
@@ -34,11 +35,12 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&storageRoot, "storage", "", "directory holding server repositories (required)")
 	cmd.Flags().StringVar(&token, "token", "", "bearer token required on every request except health")
 	cmd.Flags().StringVar(&aclPath, "acl", "", "file mapping repository names to bearer tokens")
+	cmd.Flags().StringVar(&auditPath, "audit", "", "append a line per request to this file")
 
 	return cmd
 }
 
-func runServe(ctx context.Context, listen, storageRoot, token, aclPath string, out io.Writer) error {
+func runServe(ctx context.Context, listen, storageRoot, token, aclPath, auditPath string, out io.Writer) error {
 	ln, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err
@@ -50,6 +52,16 @@ func runServe(ctx context.Context, listen, storageRoot, token, aclPath string, o
 		return err
 	}
 	defer func() { _ = srv.Close() }()
+
+	if auditPath != "" {
+		audit, err := os.OpenFile(auditPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			_ = ln.Close()
+			return err
+		}
+		defer func() { _ = audit.Close() }()
+		srv.SetAudit(audit)
+	}
 
 	httpSrv := &http.Server{
 		Handler:           srv.Handler(),
