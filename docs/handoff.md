@@ -6,7 +6,7 @@ tracking, like `docs/roadmap.md`; delete or rewrite it once it is stale.
 ## State
 
 - Repository: `E:\Project\abrooka\tome`, module `github.com/abrooka/tome`,
-  branch `main`, Windows + Git Bash + Go 1.24+.
+  branch `main`, Windows + Git Bash + Go 1.26.
 - Remotes: `origin` = `git@git.only4.work:abrooka/tome.git`,
   `github` = `git@github.com:abrooka/tome.git`. Both remotes had the same head
   (`13d4dd8`, the LICENSE commit) when this note was written.
