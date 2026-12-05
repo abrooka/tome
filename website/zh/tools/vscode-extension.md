@@ -28,6 +28,10 @@ code --install-extension tome-graph-0.1.0.vsix
 
 如果要开发扩展本身，用 VS Code 打开 `editors/vscode` 并按 `F5`。请在随后弹出的“扩展开发主机”窗口中操作；源码窗口不会加载扩展。
 
+## 界面语言
+
+扩展会跟随 VS Code 的显示语言，目前内置英文和简体中文（`zh-cn`）。在命令面板中运行 **Configure Display Language** 切换语言，然后重新加载窗口。
+
 ## 打开仓库
 
 把工作目录作为文件夹打开。扩展会在工作区根目录及其上级目录中查找 `.tome/config.toml`。

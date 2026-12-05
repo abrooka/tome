@@ -28,6 +28,12 @@ Reload the window after installing.
 
 To work on the extension itself, open `editors/vscode` in VS Code and press `F5`. Use the Extension Development Host window that opens; the source window does not run the extension.
 
+## Language
+
+The extension follows the VS Code display language. English and Simplified
+Chinese (`zh-cn`) are included. Switch the language with **Configure Display
+Language** in the Command Palette, then reload the window.
+
 ## Open a repository
 
 Open the working copy as a folder. The extension looks for `.tome/config.toml` at the workspace root and in its ancestors.

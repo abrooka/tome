@@ -62,6 +62,17 @@ Right-click a branch in the Branches section to switch to it, rename it, delete
 it (with a confirmation and a force fallback when the CLI reports unreachable
 commits), or copy its head hash.
 
+## Localization
+
+The extension follows the VS Code display language. English is the source
+language and Simplified Chinese (`zh-cn`) translations are included for the
+extension manifest, extension-host messages and the graph webview.
+
+To add another language, add `package.nls.<locale>.json` for the strings
+referenced from `package.json` and `l10n/bundle.l10n.<locale>.json` for the
+strings passed to `vscode.l10n.t` and the webview message table. Restart VS
+Code with `--locale <locale>` to test it.
+
 ## Requirements
 
 - The `tome` CLI on `PATH`, or `tomeGraph.binaryPath` pointing at it.

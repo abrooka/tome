@@ -307,6 +307,10 @@ manual and can be rewritten as items land.
 - Release packaging: the tag workflow produces Debian packages, Windows Inno
   Setup installers and macOS packages, publishes them beside the archives, and
   can push a GPG-signed apt repository to S3-compatible object storage.
+- VS Code localization: the Tome Graph extension follows the display language.
+  Manifest strings use `package.nls.json`, extension-host messages and the
+  graph webview use `l10n/bundle.l10n.<locale>.json`, and Simplified Chinese
+  translations are included.
 
 ## Known gaps
 
