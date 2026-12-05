@@ -131,15 +131,21 @@ manual and can be rewritten as items land.
 - Byte quotas cover metadata: object reservations count the `_meta` directory
   and commit bundles are rejected with 413 when the bundle would push objects
   plus metadata past `--quota-bytes`.
+- Aborted rebases discard written replays immediately: commits and manifests
+  the stopped replay created are removed unless a branch reaches them, instead
+  of waiting for gc.
 
 ## Known gaps
 
-- Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Byte quotas are checked on object and commit uploads; ref writes add a few
   bytes without a check, and usage is counted per server process.
+- Checkout does not preflight destination handles: a file open without delete
+  sharing makes its rename fail mid-journal, and the resumed run retries.
 
 ## Next milestones
 
-1. A rebase that stops on a conflict or fails should delete the replay
-   commits it already wrote, so an aborted replay does not wait for gc.
+1. Checkout should preflight destination paths on Windows: try each planned
+   write and delete for exclusive access before journalling, and report every
+   locked path before changing anything, as the work tree documentation
+   already describes.

@@ -103,8 +103,8 @@ file or the remote head's file, reporting each path; the two flags are
 mutually exclusive. Rebasing rewrites commit hashes, preserves author and
 timestamps, and never rewrites blobs. The work tree is updated to the new head
 after rebase, using the normal checkout rules. Aborting leaves the branch
-where it was; any replay commits written before the abort are unreachable and
-removed by garbage collection.
+where it was; replay commits written before the abort are removed immediately,
+along with manifests only they referenced.
 
 ## Server responsibilities
 
