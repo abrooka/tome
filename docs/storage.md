@@ -174,6 +174,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   prefix to stdout without touching the work tree. Content is read through the
   local object cache (downloaded on demand in server mode) and its hash is
   verified while streaming.
+- `tome ls <commit>` prints each path a commit snapshot records, sorted by
+  path, as its size and path. `<commit>` accepts a branch name or commit hash
+  prefix, like `show`.
 
 ## Export and migration
 

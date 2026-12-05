@@ -140,6 +140,8 @@ manual and can be rewritten as items land.
 - `show`: `tome show <commit>:<path>` writes one file from a branch name or
   commit hash prefix to stdout, reading through the object cache and verifying
   the hash without touching the work tree.
+- `ls`: `tome ls <commit>` lists a snapshot's paths sorted by path as size and
+  path, with the same branch-or-prefix resolution as `show`.
 
 ## Known gaps
 
@@ -149,6 +151,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome ls <commit>` should list the paths in a commit's manifest with their
-   sizes, using the same branch-or-prefix resolution as `show`, so users can
-   discover what to read.
+1. `tome diff <commit> [<commit>]` should compare two snapshots (default: the
+   work tree against the branch head) and print added, modified and deleted
+   paths with sizes, reusing the branch-or-prefix resolution.
