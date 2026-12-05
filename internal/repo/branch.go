@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/abrooka/tome/internal/config"
@@ -36,4 +37,45 @@ func (r *Repo) CreateBranch(ctx context.Context, name string) error {
 	}
 
 	return db.CreateRef(ctx, r.repoDB, name, head.CommitHash, time.Now().UnixNano(), r.Config.Author.Name)
+}
+
+// DeleteBranch removes a branch ref. The current branch cannot be deleted.
+func (r *Repo) DeleteBranch(ctx context.Context, name string) error {
+	if name == r.Config.Branch {
+		return fmt.Errorf("cannot delete the current branch %q; switch first", name)
+	}
+	if err := db.DeleteRef(ctx, r.repoDB, name); errors.Is(err, db.ErrNotFound) {
+		return fmt.Errorf("branch %q does not exist", name)
+	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
+// RenameBranch renames a branch ref. When the current branch is renamed, the
+// persisted branch setting follows it.
+func (r *Repo) RenameBranch(ctx context.Context, oldName, newName string) error {
+	if !config.ValidBranchName(newName) {
+		return fmt.Errorf("invalid branch name %q", newName)
+	}
+	if oldName == newName {
+		return fmt.Errorf("new branch name %q is the same as the old name", newName)
+	}
+	if _, err := db.GetRef(ctx, r.repoDB, newName); err == nil {
+		return fmt.Errorf("branch %q already exists", newName)
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
+
+	if err := db.RenameRef(ctx, r.repoDB, oldName, newName); errors.Is(err, db.ErrNotFound) {
+		return fmt.Errorf("branch %q does not exist", oldName)
+	} else if err != nil {
+		return err
+	}
+
+	if oldName == r.Config.Branch {
+		r.Config.Branch = newName
+		return config.Save(filepath.Join(r.Worktree, ".tome", "config.toml"), r.Config)
+	}
+	return nil
 }

@@ -34,6 +34,39 @@ func CreateRef(ctx context.Context, d *sql.DB, name, commitHash string, updatedA
 	return err
 }
 
+// DeleteRef removes a branch ref, returning ErrNotFound when it does not exist.
+func DeleteRef(ctx context.Context, d *sql.DB, name string) error {
+	res, err := d.ExecContext(ctx, `DELETE FROM refs WHERE name = ?`, name)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RenameRef renames a branch ref in place, preserving its commit and revision.
+// It returns ErrNotFound when the old name does not exist.
+func RenameRef(ctx context.Context, d *sql.DB, oldName, newName string) error {
+	res, err := d.ExecContext(ctx, `UPDATE refs SET name = ? WHERE name = ?`, newName, oldName)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // ListFiles returns content metadata for every file row, without chunk rows.
 func ListFiles(ctx context.Context, d *sql.DB) ([]FileRecord, error) {
 	rows, err := d.QueryContext(ctx, `

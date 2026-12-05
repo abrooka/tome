@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,11 +13,26 @@ import (
 )
 
 func newBranchCmd() *cobra.Command {
-	return &cobra.Command{
+	var deleteFlag, moveFlag bool
+
+	cmd := &cobra.Command{
 		Use:   "branch [name]",
-		Short: "List or create branches",
-		Args:  cobra.MaximumNArgs(1),
+		Short: "List, create, delete or rename branches",
+		Args:  cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if deleteFlag && moveFlag {
+				return errors.New("--delete and --move are mutually exclusive")
+			}
+			if deleteFlag && len(args) != 1 {
+				return errors.New("usage: tome branch --delete <name>")
+			}
+			if moveFlag && len(args) != 2 {
+				return errors.New("usage: tome branch --move <old> <new>")
+			}
+			if !deleteFlag && !moveFlag && len(args) > 1 {
+				return errors.New("usage: tome branch [name]")
+			}
+
 			worktree, err := os.Getwd()
 			if err != nil {
 				return err
@@ -28,7 +44,20 @@ func newBranchCmd() *cobra.Command {
 			defer func() { _ = r.Close() }()
 
 			out := cmd.OutOrStdout()
-			if len(args) == 1 {
+			switch {
+			case deleteFlag:
+				if err := r.DeleteBranch(cmd.Context(), args[0]); err != nil {
+					return err
+				}
+				fmt.Fprintf(out, "deleted branch %s\n", args[0])
+				return nil
+			case moveFlag:
+				if err := r.RenameBranch(cmd.Context(), args[0], args[1]); err != nil {
+					return err
+				}
+				fmt.Fprintf(out, "renamed branch %s to %s\n", args[0], args[1])
+				return nil
+			case len(args) == 1:
 				if err := r.CreateBranch(cmd.Context(), args[0]); err != nil {
 					return err
 				}
@@ -62,4 +91,8 @@ func newBranchCmd() *cobra.Command {
 			return nil
 		},
 	}
+
+	cmd.Flags().BoolVarP(&deleteFlag, "delete", "d", false, "delete a branch")
+	cmd.Flags().BoolVarP(&moveFlag, "move", "m", false, "rename a branch")
+	return cmd
 }
