@@ -1,0 +1,138 @@
+# TOME -- 被跟踪对象清单引擎（Tracked Object Manifest Engine）
+
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+TOME 为大型二进制资产提供版本管理——设计文件、视频、压缩包、游戏资源等——支持类似
+Git 的分支和历史。每次提交都是完整快照；内容按 SHA-256 只存一份，永不覆盖。
+
+- **内容寻址存储。** 每个文件都用 SHA-256 计算哈希。相同字节（整文件或分块）在每个
+  仓库中只存一次。
+- **整文件快照。** 提交记录全部被跟踪路径的清单，切换分支只是查表，而不是重放差异。
+  二进制格式从不做 diff。
+- **分块传输。** 超过阈值的文件被切成分块（`fixed` 或内容定义的 `fastcdc`），可并发
+  上传下载，并能按分块续传。
+- **本地或服务端模式。** 远端可以是一个文件夹，也可以运行内置协调服务端，后端用文件夹
+  或任意 S3 兼容存储（AWS S3、MinIO、腾讯云 COS、阿里云 OSS）。
+- **默认安全。** 检出带日志且可续传；被占用或在本地修改过的文件会在任何改动之前报告；
+  每次读取都会校验哈希。
+
+## 安装
+
+```sh
+go install github.com/abrooka/tome/cmd/tome@latest
+```
+
+或使用 Go 1.26.5 及以上版本从源码构建：
+
+```sh
+git clone https://github.com/abrooka/tome.git
+cd tome
+go build -o tome ./cmd/tome
+```
+
+## 快速开始（本地模式）
+
+```sh
+mkdir demo && cd demo
+tome init --remote ../demo-remote      # 使用文件夹作为远端
+
+# 把要版本管理的文件放进目录
+tome status
+tome commit -m "first snapshot"
+tome log
+
+tome branch alt
+tome switch alt
+# ... 修改文件 ...
+tome commit -m "alt work"
+tome switch -                          # 回到上一个分支
+
+tome show main:asset.psd > copy.psd   # 不检出直接读取
+tome ls main                          # 每行的快照大小与路径
+tome diff                             # 工作树与分支头比较
+tome restore --force main:asset.psd   # 把一个文件写回工作树
+```
+
+初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
+去重依然有效。
+
+## 快速开始（服务端模式）
+
+```sh
+# 在服务端
+tome serve --storage ./storage --listen 0.0.0.0:8080 --token secret
+
+# 在每台客户端
+mkdir demo && cd demo
+tome init --mode server --endpoint http://server:8080 --repo demo --token secret
+
+tome commit -m "first snapshot"
+tome push
+```
+
+其他机器可以直接克隆：
+
+```sh
+tome clone http://server:8080 demo ./demo --token secret
+```
+
+服务端模式的日常操作：
+
+```sh
+tome status        # 包含与已获取上游的领先/落后信息
+tome fetch         # 只下载分支元数据，不触碰工作树
+tome pull          # 快进分支并检出
+tome rebase        # 把本地提交重放到服务端头
+tome log           # 未推送的提交会被标记
+```
+
+`tome serve` 还支持 `--acl`（按仓库分配 token）、`--audit`（请求日志）、
+`--quota-objects` / `--quota-bytes`（按仓库限额）以及 `--s3-bucket`（把对象放进
+S3 兼容存储）。
+
+## 命令一览
+
+| 命令 | 用途 |
+| --- | --- |
+| `init` | 在当前目录创建仓库 |
+| `status` | 显示工作树变更与上游分叉 |
+| `commit` | 记录工作树的快照 |
+| `log [<commit>]` | 从分支或提交前缀查看历史 |
+| `show <commit>:<path>` | 把一个文件写到标准输出 |
+| `ls <commit>` | 列出快照中的路径 |
+| `diff [<commit>] [<commit>]` | 比较两个快照，或工作树与分支头 |
+| `restore <commit>:<path>` | 把文件写回工作树 |
+| `branch [name]` | 列出、创建、删除或重命名分支 |
+| `switch <branch>` | 检出分支（`-` 回到上一个分支） |
+| `export <commit> <dir>` | 把快照物化为普通目录 |
+| `verify` | 重新哈希存储对象并交叉检查元数据 |
+| `gc` | 清理不可达的元数据与对象 |
+| `fetch`、`pull`、`push`、`rebase` | 服务端模式同步 |
+| `clone` | 初始化并检出服务端仓库 |
+| `remote` | 列出仓库/分支、迁移、删除 |
+| `serve` | 运行协调服务端 |
+
+`<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。
+
+## 数据如何存储
+
+每个仓库有两个 SQLite 数据库：`repo.db` 保存提交、清单、文件元数据和引用，
+`meta.db` 保存本地状态索引与检出日志。大文件被拆成分块，有序分块表存放在以整文件
+哈希为键的*文件索引*中；清单只引用整文件，因此最终完整性校验始终是整文件哈希。
+
+对象存放在 `objects/<aa>/<hash>`，本地与服务端布局一致。读取经过 `.tome/objects`
+下的本地缓存，并在使用时校验。完整模型见设计文档。
+
+## 文档
+
+- [架构](docs/architecture.zh-CN.md)
+- [存储层与对象设计](docs/storage.zh-CN.md)
+- [工作树、状态索引与检出](docs/worktree.zh-CN.md)
+- [协作、服务端模式与配额](docs/collaboration.zh-CN.md)
+- [元数据 schema](docs/schema.zh-CN.md)
+- [路线图与待办](docs/roadmap.md)
+
+## 状态
+
+本地模式与服务端模式都已可端到端使用。路线图列出了已实现的功能、已知差距和接下来的
+里程碑。

@@ -1,5 +1,7 @@
 # TOME -- Tracked Object Manifest Engine
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 TOME versions large binary assets -- design files, video, archives, game
 assets -- with Git-like branches and history. Commits are full snapshots;
 content is stored once by SHA-256 and never rewritten.
