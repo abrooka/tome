@@ -93,7 +93,8 @@ manual and can be rewritten as items land.
   Servers without the field report format 0 and are assumed compatible.
 - Per-repository quotas: `tome serve --quota-objects N --quota-bytes N` rejects
   uploads that would exceed either limit with 413; usage is counted from
-  storage on the first upload per process and recounted after gc.
+  storage on the first upload per process and recounted after gc. `tome remote
+  list` reports each repository's object and byte usage against the limits.
 
 ## Known gaps
 
@@ -115,5 +116,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Quota reporting: expose per-repository usage and limits in
-   `tome remote list`.
+1. Server branch inventory: `GET /v1/repos/{repo}/refs` lists a repository's
+   branches with their commits, exposed as `tome remote branches`.

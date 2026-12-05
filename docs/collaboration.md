@@ -127,15 +127,17 @@ are validated by re-encoding the commit and manifest and comparing hashes.
 
 The server token, or the ACL token for `*`, can list and delete repositories:
 
-- `GET /v1/repos` returns `{"repos": ["name", ...]}`.
+- `GET /v1/repos` returns each repository's usage:
+  `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096}], "limits":
+  {"objects": 0, "bytes": 0}}`. Zero limits are unlimited.
 - `DELETE /v1/repos/<name>` deletes the repository's objects and metadata.
   Repository-scoped ACL tokens are rejected with 403.
 
-From a server-mode working copy, `tome remote list` and `tome remote remove
-<name> --yes` call these routes with the configured endpoint and token.
-Deletion is a hard delete and is not coordinated with concurrent requests;
-working copies that still point at the repository keep their local data, and a
-later push recreates it.
+From a server-mode working copy, `tome remote list` prints each repository's
+object count, byte count and limits; `tome remote remove <name> --yes` deletes
+one with the configured endpoint and token. Deletion is a hard delete and is
+not coordinated with concurrent requests; working copies that still point at
+the repository keep their local data, and a later push recreates it.
 
 ## Remote garbage collection
 
