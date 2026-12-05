@@ -60,8 +60,8 @@ tome restore --force main:asset.psd   # 把一个文件写回工作树
 东西。
 
 `switch`、`pull`、`restore`、`clone` 和 `export` 在写文件时把进度输出到标准错误
-（仅当标准错误是终端），`push` 上传时、`fetch` 接收提交时、`verify --local` 重新
-哈希缓存对象时也一样；命令结果仍在标准输出。
+（仅当标准错误是终端），`commit` 暂存快照文件时、`push` 上传时、`fetch` 接收提交时、
+`verify --local` 重新哈希缓存对象时也一样；命令结果仍在标准输出。
 
 初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
 去重依然有效。

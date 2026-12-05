@@ -257,6 +257,8 @@ manual and can be rewritten as items land.
   metadata from the server.
 - Verification progress: `tome verify --local` reports cached objects rehashed
   while it checks the local cache, throttled like the other progress lines.
+- Commit progress: `tome commit` reports the snapshot files stored against
+  the total and the bytes staged, throttled like checkout progress.
 
 ## Known gaps
 
@@ -264,5 +266,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Commit progress: `tome commit` reports files hashed and bytes staged while
-   it records a snapshot.
+1. Migration progress: `tome remote migrate` reports objects copied and bytes
+   transferred while it copies a remote.

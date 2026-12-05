@@ -125,6 +125,8 @@ so far. Lines are throttled to five per second, the last file always reports,
 and a file larger than 64 MiB reports every 64 MiB as it streams. Progress is
 silent when standard error is not a terminal, so redirected logs stay clean.
 Results stay on standard output, so scripts that read it are unaffected.
+`commit` reports in the same style while it stores snapshot files, naming the
+file, the files stored against the total and the bytes staged.
 
 ### Pull
 
