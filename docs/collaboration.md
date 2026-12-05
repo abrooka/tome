@@ -7,49 +7,59 @@ for binary assets.
 
 ## Branch refs
 
-A branch is a pointer stored at `_meta/refs/heads/<branch>.json`:
+A branch is a named pointer to a commit stored in the metadata database. In
+server mode the server exposes it over HTTP:
 
-```json
+```text
+GET /v1/repos/<repo>/refs/<branch>
+
 {
+  "name": "main",
   "commit": "<sha256>",
   "rev": 7,
-  "updated_at": "2026-12-05T10:00:00Z",
-  "updated_by": "dev@example.com"
+  "updated_at_ns": 1765000000000000000,
+  "updated_by": ""
 }
 ```
 
-Ref updates are compare-and-swap: the writer sends the revision it expects,
-and the update is rejected if the ref has moved. In local mode this is a
-database transaction; in server mode it is a server-side atomic operation.
-Conditional object writes (`If-Match`) could support future serverless refs.
+Ref updates are compare-and-swap: the client sends the revision it expects and
+is rejected with `409` if the ref has moved. `expected_rev` 0 creates the
+branch on a server that does not have it. A push also requires the new commits
+to descend from the current head; unrelated history is rejected with `422`.
 
 ## Push
 
-1. Upload missing chunks and objects. Uploads are idempotent; existing objects
-   are skipped.
-2. Upload manifests, file indexes and commit objects. These are content
-   addressed and immutable, so re-uploading is harmless.
-3. Update the branch ref with compare-and-swap.
+1. Objects are uploaded while the client creates each commit. Uploads are
+   idempotent; existing objects are skipped, and the server rejects content
+   that does not hash to its key.
+2. Push uploads the commit bundles between the server head and the local
+   branch, oldest first. A bundle carries the commit, its manifest and the
+   file indexes of chunked files; these are content addressed and immutable.
+3. Push advances the branch ref with compare-and-swap.
 
-A push is rejected when the local commit's parent is not the current remote
-head. The client then offers `tome rebase`.
+A push is refused when the server head is not in the local history; the client
+tells the user to pull first. Divergent local commits must be reconciled
+manually until `tome rebase` is implemented.
 
 Server-side validation before accepting a ref update:
 
-- the new commits form a linear chain ending at the current head;
-- every referenced manifest, file index and chunk exists, with matching sizes
-  and, where available, checksums;
-- commit and manifest bytes hash to their declared ids;
-- the caller is authenticated and authorized for the repository.
+- the uploaded commits form a linear chain ending at the current head;
+- every referenced file has metadata, and every whole-file or chunk object
+  exists with the size the manifest declares;
+- commit and manifest bytes hash to their declared ids and the bundle route
+  names the commit it contains;
+- the caller presents the configured bearer token.
 
 ## Fetch and pull
 
-- `tome fetch` updates local metadata (refs, commits, manifests) without
-  touching the work tree.
-- `tome pull` fast-forwards the work tree when the local head is an ancestor
-  of the remote head. Otherwise it instructs the user to rebase.
-- `tome push` requires the local head to be the remote head; anything else is
-  rejected and the user is told to pull and rebase.
+- `tome fetch` downloads the branch's commit chain down to the first commit it
+  already has, stores the metadata locally and updates the upstream ref. It
+  does not touch the work tree or the local branch.
+- `tome pull` fetches first, fast-forwards the local branch when the local
+  head is an ancestor of the server head, and checks out the result. If the
+  local branch has commits the server does not, pull refuses.
+- `tome push` requires the server head to be in the local history; otherwise
+  it tells the user to pull first.
 
 ## Rebase
 
@@ -89,19 +99,21 @@ rules.
 
 ## Server responsibilities
 
-`tome serve` is a thin coordination layer:
+`tome serve --storage <dir> [--token <token>]` is a thin coordination layer:
 
 - compare-and-swap branch refs and linear-history validation;
 - referential integrity checks (objects exist and are complete);
-- authentication, per-repository authorization and an audit log;
-- presigned URL issuance, or proxying, so clients need no storage credentials;
+- one bearer token, checked on every route except `/v1/health`;
 - remote garbage collection;
 - repository registry and quotas;
 - API version negotiation.
 
-The server does not re-hash uploaded content in v1. It validates existence,
-size and, when the backend stores checksums, the checksum reported by a HEAD
-request. Full integrity checks are available through `tome verify`.
+Server-side garbage collection, per-repository authorization and an audit log
+are future work.
+
+The server re-hashes each object upload and rejects content that does not match
+its key, then checks existence and sizes when a ref is advanced. Commit bundles
+are validated by re-encoding the commit and manifest and comparing hashes.
 
 ## Remote garbage collection
 
@@ -118,18 +130,19 @@ Commits reachable from any ref are immutable and never removed.
 
 ## Authentication and trust
 
-- Clients compute content hashes; the server validates structure, existence
-  and sizes.
+- Clients compute content hashes; the server re-hashes uploads and validates
+  structure, existence and sizes.
 - Downloads are always hash-verified by the client before entering the cache.
 - The commit `author` field is informational and can be asserted by the
-  client. The authenticated identity is recorded by the server alongside the
-  push. Signed commits are out of scope for v1.
+  client. An authenticated identity is not recorded yet. Signed commits are
+  out of scope for v1.
 
 ## Deployment and compatibility
 
 - Client and server are one binary; `tome serve` selects the server role.
-- The server listens on localhost by default. Exposing it beyond the machine
-  requires a token and TLS.
+- `tome serve --storage <dir>` serves every repository directory under the
+  root at `/v1/repos/<name>`. The server listens on localhost by default;
+  exposing it beyond the machine requires `--token` and TLS.
 - A server host can also act as a client of another remote (for example,
   cloning from a second server); that is just another repository endpoint.
 - The HTTP API is versioned (`/v1`) with a minimum supported client version.

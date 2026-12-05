@@ -1,15 +1,16 @@
 # SQLite Schema
 
-TOME uses two SQLite databases built from the same schema:
+TOME uses SQLite databases built from the same schema:
 
 - **Repository database** (`repo.db`) — authoritative metadata. In local mode
   it lives in the storage layer and the client opens it directly. In server
   mode it is owned by the server.
+- **Local repository cache** (`.tome/repo.db`) — server mode only: the
+  repository tables fetched from the server.
 - **Working database** (`.tome/meta.db`) — local state for one working copy:
-  stat index, checkout journal, object cache, pending uploads, and a cache of
-  repository tables.
+  stat index, checkout journal, object cache and pending uploads.
 
-Repository tables may be empty or partial in a working database (for example,
+Repository tables may be empty or partial in the local cache (for example,
 commits that have not been fetched yet), so there are **no foreign keys**;
 referential rules are enforced in code and by the server. Working-state tables
 are unused in a repository database.
@@ -142,8 +143,8 @@ CREATE INDEX file_chunks_hash ON file_chunks(chunk_hash);
 
 ## Working-state tables
 
-These tables live only in the working database. In server mode, repository
-tables in the same database are a cache of the server state.
+These tables live only in the working database. In server mode the client
+keeps repository tables in `.tome/repo.db`, a cache of the server state.
 
 ```sql
 -- Stat cache. A file is unchanged only when the whole signature matches.

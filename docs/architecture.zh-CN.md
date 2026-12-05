@@ -34,9 +34,10 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 
 ### 服务端模式
 
-`tome init --mode server --endpoint <url>` 把所有元数据操作（获取引用、推送）都发往
-服务端。客户端从不写存储层的 `_meta/` 目录。服务端签发预签名 URL 或代理传输，因此
-客户端无需存储凭据。
+`tome init --mode server --endpoint <url> --repo <name>` 把权威元数据保留在服务端。
+工作副本在 `.tome/repo.db` 中保存本地元数据缓存，创建提交时上传对象，并通过 `/v1` 与
+服务端交换提交包。服务端要求时，`--token` 用于认证客户端。客户端从不写存储层的 `_meta/`
+目录。服务端（`tome serve --storage <dir>`）拥有存储层，可以在一个根目录下托管多个仓库。
 
 ### 单一二进制
 
@@ -61,6 +62,7 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 ├── .tome/
 │   ├── config.toml    # remote, author, chunker settings, index mode
 │   ├── meta.db        # working DB: stat index, journal, caches (rebuildable)
+│   ├── repo.db        # server mode only: repository metadata cache
 │   ├── objects/       # immutable local object cache
 │   └── tmp/           # staging for atomic downloads, uploads and assembly
 └── ... user files
@@ -76,7 +78,9 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 │   ├── commits/<aa>/<hash>.json        # commit objects
 │   ├── manifests/<aa>/<hash>.json      # snapshot manifests
 │   ├── files/<aa>/<file-hash>.json     # chunk lists for chunked files
-│   └── repo.db                         # local mode only: authoritative metadata
+│   └── repo.db                         # metadata DB (authoritative in local
+│                                       # mode; owned by the server in server
+│                                       # mode, which stores it under <root>/<repo>/_meta)
 ├── objects/
 │   ├── <aa>/<hash>                     # immutable whole files and chunks
 │   └── tmp/<uuid>                      # upload staging
@@ -124,12 +128,11 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 
 ## 数据模型概览
 
-两个 SQLite 数据库共用一套 schema（见 [SQLite 表结构](schema.zh-CN.md)）：
+SQLite 数据库共用一套 schema（见 [SQLite 表结构](schema.zh-CN.md)）：
 
 - `repo.db` —— 权威元数据：引用、提交、清单、清单条目、文件与分块。本地模式下位于
-  存储层；服务端模式下由服务端持有。
-- `.tome/meta.db` —— 单个工作树的工作状态：状态索引、检出日志、对象缓存、待上传，
-  外加仓库表的缓存。
+  存储层；服务端模式下由服务端持有，客户端在 `.tome/repo.db` 保留缓存副本。
+- `.tome/meta.db` —— 单个工作树的工作状态：状态索引、检出日志、对象缓存、待上传。
 
 工作库始终可重建，永远不会成为事实来源。
 

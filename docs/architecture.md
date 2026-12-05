@@ -46,10 +46,13 @@ Object storage is supported as a blob backend in server mode.
 
 ### Server mode
 
-`tome init --mode server --endpoint <url>` sends all metadata operations
-(fetching refs, pushing) through the server. Clients never write the storage
-layer's `_meta/` directory. The server issues presigned URLs, or proxies
-transfers, so clients do not need storage credentials.
+`tome init --mode server --endpoint <url> --repo <name>` keeps authoritative
+metadata on the server. The working copy stores a local metadata cache in
+`.tome/repo.db`, uploads objects while commits are created, and exchanges
+commit bundles with the server over `/v1`. `--token` authenticates the client
+if the server requires it. Clients never write the storage layer's `_meta/`
+directory. The server (`tome serve --storage <dir>`) owns the storage layer and
+can host many repositories under one root.
 
 ### One binary
 
@@ -77,6 +80,7 @@ Working copy:
 ├── .tome/
 │   ├── config.toml    # remote, author, chunker settings, index mode
 │   ├── meta.db        # working DB: stat index, journal, caches (rebuildable)
+│   ├── repo.db        # server mode only: repository metadata cache
 │   ├── objects/       # immutable local object cache
 │   └── tmp/           # staging for atomic downloads, uploads and assembly
 └── ... user files
@@ -92,7 +96,9 @@ Storage layer:
 │   ├── commits/<aa>/<hash>.json        # commit objects
 │   ├── manifests/<aa>/<hash>.json      # snapshot manifests
 │   ├── files/<aa>/<file-hash>.json     # chunk lists for chunked files
-│   └── repo.db                         # local mode only: authoritative metadata
+│   └── repo.db                         # metadata DB (authoritative in local
+│                                       # mode; owned by the server in server
+│                                       # mode, which stores it under <root>/<repo>/_meta)
 ├── objects/
 │   ├── <aa>/<hash>                     # immutable whole files and chunks
 │   └── tmp/<uuid>                      # upload staging
@@ -142,14 +148,14 @@ Entries are sorted by path. Change detection uses the path and file hash only;
 
 ## Data model overview
 
-Two SQLite databases share one schema (see [SQLite Schema](schema.md)):
+SQLite databases share one schema (see [SQLite Schema](schema.md)):
 
 - `repo.db` — authoritative metadata: refs, commits, manifests, manifest
   entries, files and chunks. In local mode it lives in the storage layer; in
-  server mode it is owned by the server.
+  server mode it is owned by the server and the client keeps a cache copy at
+  `.tome/repo.db`.
 - `.tome/meta.db` — working state for one work tree: stat index, checkout
-  state and journal, object cache, pending uploads, plus a cache of repository
-  tables.
+  state and journal, object cache and pending uploads.
 
 The working database is always rebuildable and never becomes the source of
 truth.

@@ -19,6 +19,9 @@ Initial adapters:
 
 - **Folder** — local directory or mounted volume. Uses atomic rename and
   provides file semantics; can host the metadata database in local mode.
+- **HTTP (server mode)** — client-side adapter that streams objects to the
+  coordination server, which verifies each upload against its hash. Listing
+  and deletion are server-side operations and are not exposed to clients.
 - **S3 / COS / OSS** — object storage. Hashed keys, single PUT per object,
   optional checksums, multipart for huge objects. Requires server mode
   because the metadata database cannot live there.
@@ -96,7 +99,8 @@ Consequences:
 3. For a large file: upload missing chunks, then upload the file index.
 4. Write the manifest and commit objects.
 5. Update the branch ref last, so a commit is only visible after everything it
-   references exists.
+   references exists. In server mode the server records the commit when it is
+   pushed and advances the ref with compare-and-swap.
 
 Interrupted uploads leave unreachable objects. They are invisible to readers
 because no ref points at them, and are removed by garbage collection.

@@ -42,6 +42,14 @@ manual and can be rewritten as items land.
 - Local object cache: reads prefer `.tome/objects`, remote reads fill it while
   streaming, hash mismatches evict the entry, and `gc` prunes unreachable
   cached objects.
+- Server: `tome serve --storage <dir> [--token <token>]` exposes `/v1` refs
+  (compare-and-swap), hash-verified objects and commit bundles for any
+  repository under the storage root.
+- Server mode: `init --mode server --endpoint <url> --repo <name> [--token]`
+  keeps repository metadata in a local `.tome/repo.db` cache and uploads
+  objects while commits are created. `fetch` downloads a branch's commit
+  chain, `push` uploads bundles and advances the ref, and `pull` fast-forwards
+  the local branch and work tree.
 
 ## Known gaps
 
@@ -53,13 +61,16 @@ manual and can be rewritten as items land.
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
-- File indexes live only in the `files` and `file_chunks` tables. Server mode
-  still needs a transfer representation.
-- Local mode writes the authoritative `repo.db` directly, so `fetch` and
-  `push` are inert there; they belong to server mode.
-- Server mode, unified server API, and S3/COS/OSS adapters are not implemented.
+- A commit in server mode uploads its objects immediately, so it fails while
+  the server is unreachable; there is no offline queue.
+- `rebase` is not implemented; divergent branches must be reconciled manually.
+- The server accepts one bearer token; per-repository authorization, an audit
+  log and server-side `gc` are not implemented.
+- S3/COS/OSS adapters are not implemented.
+- Local mode rejects `fetch` and `push`; they belong to server mode.
 
 ## Next milestones
 
-1. `fetch` / `push` against the server API.
-2. Object storage adapters and server mode.
+1. `rebase`.
+2. Server-side garbage collection and per-repository authorization.
+3. Object storage adapters (S3/COS/OSS).
