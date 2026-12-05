@@ -18,7 +18,9 @@ manual and can be rewritten as items land.
 - `log` over the linear commit chain.
 - Current branch persisted in `config.toml` (`branch`, default `main`);
   `commit`, `status` and `log` follow it.
-- `branch`: list refs and create a branch at the current head.
+- `branch`: list refs, create a branch at the current head, delete a branch
+  (`--delete`) or rename one (`--move`, following the checkout when it is the
+  current branch).
 - `switch`: checkout a snapshot with object hash verification, mtime restore,
   removal of tracked files missing from the target, and a dirty-tree guard
   (`--force` overrides).
@@ -47,7 +49,6 @@ manual and can be rewritten as items land.
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
-- `branch` cannot delete, rename or move a branch yet.
 - `commit` uploads objects but does not populate the local object cache
   (`.tome/objects`). Checkout/fetch will own that.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
@@ -60,5 +61,5 @@ manual and can be rewritten as items land.
 
 1. `fetch` / `push` against the server API.
 2. Object storage adapters and server mode.
-3. Branch deletion and rename.
-4. Resumable checkout journal.
+3. Resumable checkout journal.
+4. Local object cache population.
