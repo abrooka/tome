@@ -73,8 +73,16 @@ func (r *Repo) RenameBranch(ctx context.Context, oldName, newName string) error 
 		return err
 	}
 
+	changed := false
 	if oldName == r.Config.Branch {
 		r.Config.Branch = newName
+		changed = true
+	}
+	if oldName == r.Config.PreviousBranch {
+		r.Config.PreviousBranch = newName
+		changed = true
+	}
+	if changed {
 		return config.Save(filepath.Join(r.Worktree, ".tome", "config.toml"), r.Config)
 	}
 	return nil

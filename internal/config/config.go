@@ -31,12 +31,13 @@ const (
 
 // Config is the per-working-copy configuration stored in .tome/config.toml.
 type Config struct {
-	Mode   string `toml:"mode"`
-	Branch string `toml:"branch,omitempty"`
-	Remote Remote `toml:"remote"`
-	Author Author `toml:"author"`
-	Chunk  Chunk  `toml:"chunk"`
-	Index  Index  `toml:"index"`
+	Mode           string `toml:"mode"`
+	Branch         string `toml:"branch,omitempty"`
+	PreviousBranch string `toml:"previous_branch,omitempty"`
+	Remote         Remote `toml:"remote"`
+	Author         Author `toml:"author"`
+	Chunk          Chunk  `toml:"chunk"`
+	Index          Index  `toml:"index"`
 }
 
 type Remote struct {
@@ -174,6 +175,9 @@ func (c *Config) Validate() error {
 	}
 	if !ValidBranchName(c.Branch) {
 		return fmt.Errorf("invalid branch name %q", c.Branch)
+	}
+	if c.PreviousBranch != "" && !ValidBranchName(c.PreviousBranch) {
+		return fmt.Errorf("invalid previous branch name %q", c.PreviousBranch)
 	}
 
 	switch c.Index.Mode {

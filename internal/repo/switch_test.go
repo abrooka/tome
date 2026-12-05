@@ -309,3 +309,67 @@ func readWorkFile(t *testing.T, r *Repo, rel string) string {
 	}
 	return string(data)
 }
+
+func TestSwitchDashReturnsToPreviousBranch(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "main")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatalf("Switch alt: %v", err)
+	}
+	writeFile(t, r, "b.txt", "alt")
+	if _, err := r.Commit(ctx, "alt commit", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.Switch(ctx, "-", SwitchOptions{}); err != nil {
+		t.Fatalf("Switch -: %v", err)
+	}
+	if r.Config.Branch != BranchMain || r.Config.PreviousBranch != "alt" {
+		t.Errorf("branch = %q, previous = %q", r.Config.Branch, r.Config.PreviousBranch)
+	}
+	if got := readWorkFile(t, r, "a.txt"); got != "main" {
+		t.Errorf("a.txt = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(r.Worktree, "b.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("b.txt still exists after switching back")
+	}
+
+	loaded, err := config.Load(filepath.Join(r.Worktree, ".tome", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Branch != BranchMain || loaded.PreviousBranch != "alt" {
+		t.Errorf("saved branch = %q, previous = %q", loaded.Branch, loaded.PreviousBranch)
+	}
+
+	if err := r.Switch(ctx, "-", SwitchOptions{}); err != nil {
+		t.Fatalf("Switch - again: %v", err)
+	}
+	if r.Config.Branch != "alt" {
+		t.Errorf("branch = %q, want alt", r.Config.Branch)
+	}
+	if got := readWorkFile(t, r, "b.txt"); got != "alt" {
+		t.Errorf("b.txt = %q", got)
+	}
+}
+
+func TestSwitchDashWithoutPreviousBranch(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "main")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "-", SwitchOptions{}); !errors.Is(err, ErrNoPrevious) {
+		t.Errorf("switch - error = %v", err)
+	}
+}

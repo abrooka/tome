@@ -22,34 +22,43 @@ import (
 var (
 	ErrAlreadyOnBranch = errors.New("already on that branch")
 	ErrDirtyWorkTree   = errors.New("working tree has local changes")
+	ErrNoPrevious      = errors.New("no previous branch")
 )
 
 type SwitchOptions struct {
 	Force bool
 }
 
-// Switch changes the current branch and checks out its snapshot.
+// Switch changes the current branch and checks out its snapshot. The name "-"
+// switches to the branch that was checked out before this one.
 func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) error {
-	if !config.ValidBranchName(name) {
-		return fmt.Errorf("invalid branch name %q", name)
+	branch := name
+	if name == "-" {
+		if r.Config.PreviousBranch == "" {
+			return ErrNoPrevious
+		}
+		branch = r.Config.PreviousBranch
+	}
+	if !config.ValidBranchName(branch) {
+		return fmt.Errorf("invalid branch name %q", branch)
 	}
 	if err := r.resumeCheckout(ctx); err != nil {
 		return err
 	}
-	if name == r.Config.Branch {
+	if branch == r.Config.Branch {
 		return ErrAlreadyOnBranch
 	}
 
-	ref, err := db.GetRef(ctx, r.repoDB, name)
+	ref, err := db.GetRef(ctx, r.repoDB, branch)
 	if errors.Is(err, db.ErrNotFound) {
-		return fmt.Errorf("branch %q does not exist", name)
+		return fmt.Errorf("branch %q does not exist", branch)
 	}
 	if err != nil {
 		return err
 	}
 	commit, err := db.GetCommit(ctx, r.repoDB, ref.CommitHash)
 	if errors.Is(err, db.ErrNotFound) {
-		return fmt.Errorf("branch %q points to missing commit %s", name, ref.CommitHash)
+		return fmt.Errorf("branch %q points to missing commit %s", branch, ref.CommitHash)
 	}
 	if err != nil {
 		return err
@@ -77,7 +86,8 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 		return err
 	}
 
-	r.Config.Branch = name
+	r.Config.PreviousBranch = r.Config.Branch
+	r.Config.Branch = branch
 	if err := config.Save(filepath.Join(r.Worktree, ".tome", "config.toml"), r.Config); err != nil {
 		return err
 	}
