@@ -160,14 +160,12 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   local branches, then removes objects nothing references. Objects newer than
   the grace period are kept, so a concurrent commit that has uploaded objects
   but not written its ref yet is safe. `--dry-run` reports counts.
-- `tome verify [--local|--remote] [--repair]`:
-  - local: re-hash cached objects and report mismatches; `--repair` downloads
-    a fresh copy.
-  - remote: compare size and, where the backend stores checksums, the
-    checksum reported by a HEAD request. A full remote re-hash requires
-    downloading everything and must be requested explicitly.
-- Uploads include a checksum header where supported (for example the S3
-  SHA-256 checksum) so remote verification does not require a full download.
+- `tome verify [--local] [--remote] [--repair]`:
+  - default or `--remote`: re-hash every stored whole file and reassemble
+    chunked files through the backend, then cross-check refs, commits,
+    manifests and file metadata. This downloads all content.
+  - `--local`: re-hash only the objects present in the local cache;
+    `--repair` evicts corrupt entries and downloads fresh copies.
 
 ## Export and migration
 

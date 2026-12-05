@@ -24,8 +24,9 @@ manual and can be rewritten as items land.
 - `switch`: checkout a snapshot with object hash verification, mtime restore,
   removal of tracked files missing from the target, and a dirty-tree guard
   (`--force` overrides).
-- `verify`: rehash every stored file object (whole or assembled chunks) and
-  cross-check refs, commits, manifests and file metadata.
+- `verify`: re-hash every stored file object (whole or assembled chunks) and
+  cross-check refs, commits, manifests and file metadata; `--local` checks
+  only the object cache, and `--repair` re-downloads corrupt cached objects.
 - `export`: materialize a branch or commit prefix into a plain directory,
   refusing non-empty targets unless `--force`.
 - Checkout state (`checkout_state`) recorded after `commit`, `switch` and
@@ -95,6 +96,8 @@ manual and can be rewritten as items land.
 - Rebase has no scripted conflict policy: every conflict is answered on the
   terminal. Replays written before an abort stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
+- Remote verification re-downloads all content; backend size or checksum
+  shortcuts are not used yet.
 
 ## Next milestones
 
