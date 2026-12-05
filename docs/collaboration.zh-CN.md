@@ -35,7 +35,8 @@ GET /v1/repos/<repo>/refs/<branch>
 当服务端头不在本地历史中时推送被拒绝，客户端提示先拉取。分叉的本地提交通过
 `tome rebase` 重放。`tome push --dry-run` 报告推送会发送的提交和缺失对象（含字节数），
 但不会上传任何内容，也不会移动引用。`--json` 把同一份计划输出为 `up_to_date`、
-`commits`、`objects`、`object_bytes` 和 `commit`。
+`commits`、`objects`、`object_bytes` 和 `commit`。上传期间，推送会把进度输出到终端
+的标准错误：已完成对象数与已发送字节数。
 
 服务端在接受引用更新之前的校验：
 

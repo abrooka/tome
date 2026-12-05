@@ -251,6 +251,8 @@ manual and can be rewritten as items land.
   materializes the working copy.
 - Export progress: `tome export` reports the same file and byte progress while
   it materializes a snapshot.
+- Upload progress: `tome push` reports objects finished and bytes sent while
+  it uploads, throttled like checkout progress.
 
 ## Known gaps
 
@@ -258,5 +260,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Upload progress: `tome push` reports objects and bytes sent as it uploads,
-   like the file writes it already reports after checkout.
+1. Fetch progress: `tome fetch` reports commits received as it downloads
+   metadata from the server.
