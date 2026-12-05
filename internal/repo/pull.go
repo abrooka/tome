@@ -103,8 +103,15 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 		return PullResult{}, err
 	}
 
+	// Without a recorded checkout the work tree was never reconciled with a
+	// commit. Compare it against an empty baseline so an empty or already
+	// matching tree fast-forwards; checkout still uses the work index.
+	guardBase := current
+	if !hasBaseline {
+		guardBase = map[string]db.ManifestEntry{}
+	}
 	if !opts.Force {
-		if err := r.ensureCleanWorkTree(ctx, current, entryMap(target)); err != nil {
+		if err := r.ensureCleanWorkTree(ctx, guardBase, entryMap(target)); err != nil {
 			return PullResult{}, err
 		}
 	}

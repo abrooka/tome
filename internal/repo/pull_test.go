@@ -233,6 +233,51 @@ func TestPullAcceptsMatchingUntrackedFile(t *testing.T) {
 	}
 }
 
+func TestPullPopulatesWorkTreeWithoutCheckout(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	writeFile(t, r1, "dir/b.txt", "beta")
+	if _, err := r1.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	result, err := r2.Pull(ctx, PullOptions{})
+	if err != nil {
+		t.Fatalf("Pull into fresh work tree: %v", err)
+	}
+	if result.UpToDate || result.CommitHash == "" {
+		t.Fatalf("result = %+v, want a checkout", result)
+	}
+	if got := readWorkFile(t, r2, "a.txt"); got != "v1" {
+		t.Errorf("a.txt = %q, want v1", got)
+	}
+	if got := readWorkFile(t, r2, "dir/b.txt"); got != "beta" {
+		t.Errorf("dir/b.txt = %q, want beta", got)
+	}
+}
+
+func TestPullWithoutCheckoutBlocksDifferingFile(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	if _, err := r1.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	writeFile(t, r2, "a.txt", "local edit")
+	if _, err := r2.Pull(ctx, PullOptions{}); !errors.Is(err, ErrDirtyWorkTree) {
+		t.Fatalf("Pull error = %v, want ErrDirtyWorkTree", err)
+	}
+	if got := readWorkFile(t, r2, "a.txt"); got != "local edit" {
+		t.Errorf("a.txt = %q, want local edit", got)
+	}
+}
+
 func TestSwitchUsesRecordedCheckout(t *testing.T) {
 	r1 := newTestRepo(t)
 	ctx := context.Background()
