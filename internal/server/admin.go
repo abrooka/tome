@@ -23,6 +23,12 @@ func (s *Server) adminAllowed(token string) bool {
 	return ok && equalToken(token, wildcard)
 }
 
+type repoStatus struct {
+	Name    string `json:"name"`
+	Objects int64  `json:"objects"`
+	Bytes   int64  `json:"bytes"`
+}
+
 func (s *Server) listRepos(w http.ResponseWriter, r *http.Request) {
 	if !s.adminAllowed(bearerToken(r)) {
 		writeError(w, http.StatusForbidden, "repository administration requires the server token")
@@ -33,7 +39,29 @@ func (s *Server) listRepos(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string][]string{"repos": names})
+	ctx := r.Context()
+	statuses := make([]repoStatus, 0, len(names))
+	for _, name := range names {
+		handle, err := s.repos.get(ctx, name)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		objects, err := handle.store.List(ctx, "objects/")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		status := repoStatus{Name: name, Objects: int64(len(objects))}
+		for _, obj := range objects {
+			status.Bytes += obj.Size
+		}
+		statuses = append(statuses, status)
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Repos  []repoStatus `json:"repos"`
+		Limits Quota        `json:"limits"`
+	}{Repos: statuses, Limits: s.quota})
 }
 
 // deleteRepo removes a repository's objects and metadata. It is not

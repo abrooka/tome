@@ -10,8 +10,8 @@ var errQuotaExceeded = errors.New("repository quota exceeded")
 
 // Quota bounds one repository's stored objects. A zero field is unlimited.
 type Quota struct {
-	Objects int64
-	Bytes   int64
+	Objects int64 `json:"objects"`
+	Bytes   int64 `json:"bytes"`
 }
 
 func (q Quota) enabled() bool {

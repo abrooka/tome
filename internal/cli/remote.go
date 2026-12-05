@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/abrooka/tome/internal/remote"
 	"github.com/abrooka/tome/internal/repo"
 )
 
@@ -82,18 +84,34 @@ func runRemoteList(ctx context.Context, out io.Writer, worktree string) error {
 	}
 	defer func() { _ = r.Close() }()
 
-	names, err := r.ListRemoteRepos(ctx)
+	list, err := r.ListRemoteRepos(ctx)
 	if err != nil {
 		return err
 	}
-	if len(names) == 0 {
+	if len(list.Repos) == 0 {
 		fmt.Fprintln(out, "no repositories")
 		return nil
 	}
-	for _, name := range names {
-		fmt.Fprintln(out, name)
+	suffix := quotaSuffix(list.Limits)
+	for _, repo := range list.Repos {
+		fmt.Fprintf(out, "%s: %d object%s, %d bytes%s\n",
+			repo.Name, repo.Objects, plural(int(repo.Objects)), repo.Bytes, suffix)
 	}
 	return nil
+}
+
+func quotaSuffix(limits remote.RepoLimits) string {
+	var parts []string
+	if limits.Objects > 0 {
+		parts = append(parts, fmt.Sprintf("%d objects", limits.Objects))
+	}
+	if limits.Bytes > 0 {
+		parts = append(parts, fmt.Sprintf("%d bytes", limits.Bytes))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (limit " + strings.Join(parts, ", ") + ")"
 }
 
 func newRemoteRemoveCmd() *cobra.Command {

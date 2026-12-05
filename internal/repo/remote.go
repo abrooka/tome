@@ -309,11 +309,11 @@ func (r *Repo) RemoteGC(ctx context.Context, dryRun bool) (remote.GCResult, erro
 	return r.remoteClient().GC(ctx, dryRun, nil)
 }
 
-// ListRemoteRepos returns every repository on the server. It requires the
-// server token.
-func (r *Repo) ListRemoteRepos(ctx context.Context) ([]string, error) {
+// ListRemoteRepos returns every repository on the server with its usage. It
+// requires the server token.
+func (r *Repo) ListRemoteRepos(ctx context.Context) (remote.RepoList, error) {
 	if err := r.requireServerMode("remote list"); err != nil {
-		return nil, err
+		return remote.RepoList{}, err
 	}
 	return r.remoteClient().ListRepos(ctx)
 }

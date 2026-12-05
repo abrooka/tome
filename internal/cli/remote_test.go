@@ -20,6 +20,7 @@ func TestRemoteListAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new server: %v", err)
 	}
+	srv.SetQuota(server.Quota{Objects: 10, Bytes: 1024})
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
@@ -54,7 +55,7 @@ func TestRemoteListAndRemove(t *testing.T) {
 	if err := runRemoteList(ctx, &out, src); err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if !strings.Contains(out.String(), "demo") {
+	if !strings.Contains(out.String(), "demo: 1 object, 7 bytes (limit 10 objects, 1024 bytes)") {
 		t.Errorf("list output = %q", out.String())
 	}
 

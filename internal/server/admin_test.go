@@ -28,23 +28,26 @@ func (f *fixture) tokenRequest(method, path, token string) *http.Response {
 	return resp
 }
 
-func (f *fixture) repos() []string {
+type repoListBody struct {
+	Repos  []repoStatus `json:"repos"`
+	Limits Quota        `json:"limits"`
+}
+
+func (f *fixture) repoList() repoListBody {
 	f.t.Helper()
 	resp := f.do(http.MethodGet, "/v1/repos", nil)
 	data := f.expect(resp, http.StatusOK)
-	var body struct {
-		Repos []string `json:"repos"`
-	}
+	var body repoListBody
 	if err := json.Unmarshal(data, &body); err != nil {
 		f.t.Fatalf("decode repos: %v", err)
 	}
-	return body.Repos
+	return body
 }
 
 func TestAdminListAndDeleteRepo(t *testing.T) {
 	f := newFixture(t, "token")
-	if names := f.repos(); len(names) != 0 {
-		t.Fatalf("initial repos = %v, want none", names)
+	if list := f.repoList(); len(list.Repos) != 0 {
+		t.Fatalf("initial repos = %v, want none", list.Repos)
 	}
 
 	f.expect(f.do(http.MethodGet, "/v1/repos/demo/refs/main", nil), http.StatusNotFound)
@@ -53,9 +56,12 @@ func TestAdminListAndDeleteRepo(t *testing.T) {
 	hash := hex.EncodeToString(sum[:])
 	f.expect(f.do(http.MethodPut, "/v1/repos/demo/objects/"+hash, payload), http.StatusOK)
 
-	names := f.repos()
-	if len(names) != 1 || names[0] != "demo" {
-		t.Fatalf("repos = %v, want [demo]", names)
+	list := f.repoList()
+	if len(list.Repos) != 1 || list.Repos[0].Name != "demo" {
+		t.Fatalf("repos = %v, want [demo]", list.Repos)
+	}
+	if list.Repos[0].Objects != 1 || list.Repos[0].Bytes != int64(len(payload)) {
+		t.Errorf("usage = %+v, want one object of %d bytes", list.Repos[0], len(payload))
 	}
 
 	dir := filepath.Join(f.srv.repos.root, "demo")
@@ -63,12 +69,21 @@ func TestAdminListAndDeleteRepo(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("repository directory still exists: %v", err)
 	}
-	if names := f.repos(); len(names) != 0 {
-		t.Errorf("repos after delete = %v, want none", names)
+	if list := f.repoList(); len(list.Repos) != 0 {
+		t.Errorf("repos after delete = %v, want none", list.Repos)
 	}
 
 	f.expect(f.do(http.MethodDelete, "/v1/repos/demo", nil), http.StatusNotFound)
 	f.expect(f.do(http.MethodDelete, "/v1/repos/.hidden", nil), http.StatusBadRequest)
+}
+
+func TestRepoListReportsQuota(t *testing.T) {
+	f := newFixture(t, "")
+	f.srv.SetQuota(Quota{Objects: 3, Bytes: 100})
+	list := f.repoList()
+	if list.Limits.Objects != 3 || list.Limits.Bytes != 100 {
+		t.Errorf("limits = %+v, want 3 objects and 100 bytes", list.Limits)
+	}
 }
 
 func TestAdminRequiresServerToken(t *testing.T) {

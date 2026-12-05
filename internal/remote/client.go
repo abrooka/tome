@@ -280,24 +280,41 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 	return health, nil
 }
 
-// ListRepos returns every repository on the server. It requires the server or
-// administrative token.
-func (c *Client) ListRepos(ctx context.Context) ([]string, error) {
+// RepoInfo describes one repository and the objects it stores.
+type RepoInfo struct {
+	Name    string `json:"name"`
+	Objects int64  `json:"objects"`
+	Bytes   int64  `json:"bytes"`
+}
+
+// RepoLimits is the server's per-repository quota. Zero means unlimited.
+type RepoLimits struct {
+	Objects int64 `json:"objects"`
+	Bytes   int64 `json:"bytes"`
+}
+
+// RepoList is the repository inventory returned by ListRepos.
+type RepoList struct {
+	Repos  []RepoInfo `json:"repos"`
+	Limits RepoLimits `json:"limits"`
+}
+
+// ListRepos returns every repository on the server with its object usage. It
+// requires the server or administrative token.
+func (c *Client) ListRepos(ctx context.Context) (RepoList, error) {
 	resp, err := c.do(ctx, http.MethodGet, c.baseURL+"/v1/repos", nil, -1)
 	if err != nil {
-		return nil, err
+		return RepoList{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if err := checkStatus(resp); err != nil {
-		return nil, err
+		return RepoList{}, err
 	}
-	var body struct {
-		Repos []string `json:"repos"`
-	}
+	var body RepoList
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return nil, err
+		return RepoList{}, err
 	}
-	return body.Repos, nil
+	return body, nil
 }
 
 // DeleteRepo removes a repository's objects and metadata from the server. It
