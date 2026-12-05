@@ -43,7 +43,7 @@ func TestRunDiff(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runDiff(ctx, &out, work, nil); err != nil {
+	if err := runDiff(ctx, &out, work, nil, false); err != nil {
 		t.Fatalf("diff: %v", err)
 	}
 	if got := out.String(); got != "M\t3 -> 7\ta.txt\nA\t1\tnew.txt\n" {
@@ -51,7 +51,29 @@ func TestRunDiff(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runDiff(ctx, &out, work, []string{"main", "main"}); err != nil {
+	if err := runDiff(ctx, &out, work, nil, true); err != nil {
+		t.Fatalf("diff json: %v", err)
+	}
+	wantJSON := `[
+  {
+    "path": "a.txt",
+    "kind": "modified",
+    "old_size": 3,
+    "new_size": 7
+  },
+  {
+    "path": "new.txt",
+    "kind": "added",
+    "new_size": 1
+  }
+]
+`
+	if got := out.String(); got != wantJSON {
+		t.Errorf("json output = %q", got)
+	}
+
+	out.Reset()
+	if err := runDiff(ctx, &out, work, []string{"main", "main"}, false); err != nil {
 		t.Fatalf("diff two snapshots: %v", err)
 	}
 	if out.Len() != 0 {

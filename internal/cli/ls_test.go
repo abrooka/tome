@@ -38,7 +38,7 @@ func TestRunLS(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runLS(ctx, &out, work, "main"); err != nil {
+	if err := runLS(ctx, &out, work, "main", false); err != nil {
 		t.Fatalf("ls: %v", err)
 	}
 	if got := out.String(); got != "7\tasset.bin\n" {
@@ -46,7 +46,22 @@ func TestRunLS(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runLS(ctx, &out, work, "missing"); err == nil ||
+	if err := runLS(ctx, &out, work, "main", true); err != nil {
+		t.Fatalf("ls json: %v", err)
+	}
+	wantJSON := `[
+  {
+    "path": "asset.bin",
+    "size": 7
+  }
+]
+`
+	if got := out.String(); got != wantJSON {
+		t.Errorf("json output = %q", got)
+	}
+
+	out.Reset()
+	if err := runLS(ctx, &out, work, "missing", false); err == nil ||
 		!strings.Contains(err.Error(), "unknown commit") {
 		t.Errorf("unknown ref error = %v", err)
 	}

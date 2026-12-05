@@ -12,7 +12,9 @@ import (
 )
 
 func newLSCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+
+	cmd := &cobra.Command{
 		Use:   "ls <commit>",
 		Short: "List the paths in a commit snapshot",
 		Long: "List the paths in a commit snapshot, one per line as size and path.\n" +
@@ -23,12 +25,20 @@ func newLSCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runLS(cmd.Context(), cmd.OutOrStdout(), worktree, args[0])
+			return runLS(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], asJSON)
 		},
 	}
+
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the snapshot as JSON")
+	return cmd
 }
 
-func runLS(ctx context.Context, out io.Writer, worktree, ref string) error {
+type lsEntryJSON struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+func runLS(ctx context.Context, out io.Writer, worktree, ref string, asJSON bool) error {
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -39,6 +49,15 @@ func runLS(ctx context.Context, out io.Writer, worktree, ref string) error {
 	if err != nil {
 		return err
 	}
+
+	if asJSON {
+		entries := make([]lsEntryJSON, len(files))
+		for i, f := range files {
+			entries[i] = lsEntryJSON{Path: f.Path, Size: f.Size}
+		}
+		return writeJSON(out, entries)
+	}
+
 	for _, f := range files {
 		fmt.Fprintf(out, "%d\t%s\n", f.Size, f.Path)
 	}
