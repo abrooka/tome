@@ -142,6 +142,9 @@ manual and can be rewritten as items land.
   the hash without touching the work tree.
 - `ls`: `tome ls <commit>` lists a snapshot's paths sorted by path as size and
   path, with the same branch-or-prefix resolution as `show`.
+- `diff`: `tome diff [<commit>] [<commit>]` prints added, modified (with old
+  and new size) and deleted paths sorted by path; default compares the work
+  tree with the branch head.
 
 ## Known gaps
 
@@ -151,6 +154,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome diff <commit> [<commit>]` should compare two snapshots (default: the
-   work tree against the branch head) and print added, modified and deleted
-   paths with sizes, reusing the branch-or-prefix resolution.
+1. `tome show`, `tome ls` and `tome diff` should work for server branches that
+   are not part of the local cache: when a ref or commit cannot be resolved
+   locally, fetch it from the server first instead of failing.

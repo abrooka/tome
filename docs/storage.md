@@ -177,6 +177,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 - `tome ls <commit>` prints each path a commit snapshot records, sorted by
   path, as its size and path. `<commit>` accepts a branch name or commit hash
   prefix, like `show`.
+- `tome diff [<commit>] [<commit>]` prints added, modified and deleted paths
+  between two snapshots as `A`, `M` (old and new size) and `D`, sorted by path.
+  With no arguments it compares the work tree against the branch head.
 
 ## Export and migration
 
