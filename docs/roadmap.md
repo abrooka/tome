@@ -33,7 +33,8 @@ manual and can be rewritten as items land.
 - `pull`: fast-forward the work tree to the branch head with a dirty guard
   (`--force` overrides).
 - `gc`: prune commits, manifests and files unreachable from refs, then delete
-  their storage objects; `--dry-run` reports counts without changes.
+  their storage objects; objects newer than `--grace` (default 1h) stay, which
+  protects a concurrent commit still uploading. `--dry-run` reports counts.
 - `.tomeignore`: gitignore-style ignore file in the work tree root, applied to
   scanning so ignored paths are invisible to status, commit and dirty checks.
 - Resumable checkout: `switch` and `pull` journal each planned write and delete
@@ -67,8 +68,6 @@ manual and can be rewritten as items land.
 
 ## Known gaps
 
-- `gc` has no lock against a concurrent commit that has uploaded objects but
-  not yet updated its ref.
 - A working copy with no recorded checkout (never committed, switched or
   pulled) cannot fast-forward; `pull --force` populates it.
 - `export --force` overwrites tracked paths but leaves unrelated files in the
@@ -83,6 +82,4 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Guard local `gc` against a commit that has uploaded objects but not yet
-   updated its ref.
-2. Content-defined chunking alongside the fixed chunker.
+1. Content-defined chunking alongside the fixed chunker.

@@ -150,9 +150,10 @@ days).
 
 Reachability: refs → commits → manifests → file indexes → chunks.
 
-- `tome gc [--older-than 30d] [--max-size 50G]` removes objects unreachable
-  from any local branch, any local commit (including unpushed commits) and any
-  recent object, keeping a retention window for branch switches.
+- `tome gc [--grace 1h]` prunes commits, manifests and files unreachable from
+  local branches, then removes objects nothing references. Objects newer than
+  the grace period are kept, so a concurrent commit that has uploaded objects
+  but not written its ref yet is safe. `--dry-run` reports counts.
 - `tome verify [--local|--remote] [--repair]`:
   - local: re-hash cached objects and report mismatches; `--repair` downloads
     a fresh copy.
