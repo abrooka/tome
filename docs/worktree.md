@@ -116,6 +116,15 @@ tree can be replaced.
 `commit` refuses while a journal is open, so an interrupted checkout can never
 be snapshotted as a mixed tree.
 
+### Progress
+
+`switch`, `pull` and `restore` report progress on standard error while they
+write files, so a slow large asset does not look hung. Each line names the
+file being written, the files finished against the total and the bytes written
+so far. Lines are throttled to five per second, the last file always reports,
+and a file larger than 64 MiB reports every 64 MiB as it streams. Results stay
+on standard output, so scripts that read it are unaffected.
+
 ### Pull
 
 `pull` fast-forwards the work tree to the current branch head. Dirty detection

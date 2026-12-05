@@ -241,6 +241,10 @@ manual and can be rewritten as items land.
   anything.
 - Branch delete preview as JSON: `tome branch --delete <name> --dry-run
   --json` returns `branch`, `blocked` and `commit`.
+- Checkout progress: `switch`, `pull` and `restore` print progress lines to
+  standard error while they write files (throttled to five per second, every
+  64 MiB for a large file, and always on the last file), naming the file and
+  reporting files finished against the total and bytes written so far.
 
 ## Known gaps
 
@@ -248,6 +252,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Checkout progress: `switch`, `pull` and `restore` report how many files
-   and bytes they have written so far for large assets instead of staying
-   silent until they finish.
+1. Terminal-aware progress: keep the progress lines quiet when standard error
+   is not a terminal, so redirected logs stay clean.
