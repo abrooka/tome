@@ -11,7 +11,7 @@ import (
 )
 
 func newExportCmd() *cobra.Command {
-	var force, clean bool
+	var force, clean, dryRun bool
 
 	cmd := &cobra.Command{
 		Use:   "export <commit|branch> <dir>",
@@ -27,6 +27,32 @@ func newExportCmd() *cobra.Command {
 				return err
 			}
 			defer func() { _ = r.Close() }()
+
+			if dryRun {
+				plan, err := r.ExportDryRun(cmd.Context(), args[0], args[1], repo.ExportOptions{
+					Force: force,
+					Clean: clean,
+				})
+				if err != nil {
+					return err
+				}
+				out := cmd.OutOrStdout()
+				fmt.Fprintf(out, "would write %d file%s to %s from %s\n",
+					plan.Files, plural(plan.Files), args[1], shortHash(plan.CommitHash))
+				if plan.Unchanged > 0 {
+					fmt.Fprintf(out, "%d file%s already match\n",
+						plan.Unchanged, plural(plan.Unchanged))
+				}
+				if plan.Removed > 0 {
+					fmt.Fprintf(out, "%d extra file%s would be removed by --clean\n",
+						plan.Removed, plural(plan.Removed))
+				}
+				if plan.Blocked {
+					fmt.Fprintln(out,
+						"export directory is not empty; use --force to overwrite or --clean to mirror the snapshot")
+				}
+				return nil
+			}
 
 			count, err := r.Export(cmd.Context(), args[0], args[1], repo.ExportOptions{
 				Force: force,
@@ -45,5 +71,6 @@ func newExportCmd() *cobra.Command {
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "export into a non-empty directory")
 	cmd.Flags().BoolVar(&clean, "clean", false, "remove entries not in the snapshot (implies --force)")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be written without exporting")
 	return cmd
 }

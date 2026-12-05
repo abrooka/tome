@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/hash"
 )
 
 var ErrExportDirNotEmpty = errors.New("export directory is not empty")
@@ -21,20 +22,41 @@ type ExportOptions struct {
 	Clean bool
 }
 
-// Export materializes a branch or commit into a plain directory.
-func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOptions) (int, error) {
+// ExportPlan reports what an export would write. Files is the number of
+// snapshot entries that would be written, Unchanged those already matching,
+// Removed the extra files --clean would delete, and Blocked is set when the
+// directory is not empty and neither force nor clean is given.
+type ExportPlan struct {
+	CommitHash string
+	Files      int
+	Unchanged  int
+	Removed    int
+	Blocked    bool
+}
+
+// exportEntries resolves target and returns its manifest entries.
+func (r *Repo) exportEntries(ctx context.Context, target string) (string, []db.ManifestEntry, error) {
 	commitHash, err := r.resolveCommit(ctx, target)
 	if err != nil {
-		return 0, err
+		return "", nil, err
 	}
 	commit, err := db.GetCommit(ctx, r.repoDB, commitHash)
 	if errors.Is(err, db.ErrNotFound) {
-		return 0, fmt.Errorf("commit %s is missing", commitHash)
+		return "", nil, fmt.Errorf("commit %s is missing", commitHash)
 	}
 	if err != nil {
-		return 0, err
+		return "", nil, err
 	}
 	entries, err := db.ListManifestEntries(ctx, r.repoDB, commit.ManifestHash)
+	if err != nil {
+		return "", nil, err
+	}
+	return commitHash, entries, nil
+}
+
+// Export materializes a branch or commit into a plain directory.
+func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOptions) (int, error) {
+	_, entries, err := r.exportEntries(ctx, target)
 	if err != nil {
 		return 0, err
 	}
@@ -79,6 +101,95 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 		count++
 	}
 	return count, nil
+}
+
+// ExportDryRun classifies the snapshot entries against dir without creating,
+// writing or removing anything.
+func (r *Repo) ExportDryRun(ctx context.Context, target, dir string, opts ExportOptions) (ExportPlan, error) {
+	commitHash, entries, err := r.exportEntries(ctx, target)
+	if err != nil {
+		return ExportPlan{}, err
+	}
+	plan := ExportPlan{CommitHash: commitHash}
+
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return ExportPlan{}, err
+	}
+	info, err := os.Stat(absDir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		plan.Files = len(entries)
+		return plan, nil
+	case err != nil:
+		return ExportPlan{}, err
+	case !info.IsDir():
+		return ExportPlan{}, fmt.Errorf("%s is not a directory", absDir)
+	}
+
+	names, err := os.ReadDir(absDir)
+	if err != nil {
+		return ExportPlan{}, err
+	}
+	plan.Blocked = len(names) > 0 && !opts.Force && !opts.Clean
+
+	for _, e := range entries {
+		abs := filepath.Join(absDir, filepath.FromSlash(e.Path))
+		info, err := os.Stat(abs)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			plan.Files++
+		case err != nil:
+			return ExportPlan{}, err
+		case info.IsDir():
+			return ExportPlan{}, fmt.Errorf("%q is a directory in the export directory", e.Path)
+		default:
+			sum, _, err := hash.File(abs)
+			if err != nil {
+				return ExportPlan{}, err
+			}
+			if sum == e.FileHash {
+				plan.Unchanged++
+			} else {
+				plan.Files++
+			}
+		}
+	}
+
+	if opts.Clean {
+		removed, err := exportExtras(absDir, entries)
+		if err != nil {
+			return ExportPlan{}, err
+		}
+		plan.Removed = removed
+	}
+	return plan, nil
+}
+
+// exportExtras counts files below dir that the manifest does not contain.
+func exportExtras(dir string, entries []db.ManifestEntry) (int, error) {
+	keep := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		keep[e.Path] = true
+	}
+	count := 0
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p == dir || d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		if !keep[filepath.ToSlash(rel)] {
+			count++
+		}
+		return nil
+	})
+	return count, err
 }
 
 // cleanExportDir removes everything under dir that the manifest does not

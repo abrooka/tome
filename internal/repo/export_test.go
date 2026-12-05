@@ -112,3 +112,60 @@ func readDirFile(t *testing.T, dir, rel string) string {
 	}
 	return string(data)
 }
+
+func TestExportDryRunClassifiesTarget(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "dir/b.txt", "beta")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "out")
+	plan, err := r.ExportDryRun(ctx, BranchMain, out, ExportOptions{})
+	if err != nil {
+		t.Fatalf("ExportDryRun: %v", err)
+	}
+	if plan.Files != 2 || plan.Unchanged != 0 || plan.Blocked || plan.Removed != 0 {
+		t.Errorf("fresh plan = %+v", plan)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("dry run created %s", out)
+	}
+
+	if _, err := r.Export(ctx, BranchMain, out, ExportOptions{}); err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	plan, err = r.ExportDryRun(ctx, BranchMain, out, ExportOptions{})
+	if err != nil {
+		t.Fatalf("ExportDryRun after export: %v", err)
+	}
+	if plan.Files != 0 || plan.Unchanged != 2 || !plan.Blocked {
+		t.Errorf("matching plan = %+v", plan)
+	}
+	plan, err = r.ExportDryRun(ctx, BranchMain, out, ExportOptions{Force: true})
+	if err != nil {
+		t.Fatalf("forced ExportDryRun: %v", err)
+	}
+	if plan.Blocked {
+		t.Errorf("forced plan blocked = %+v", plan)
+	}
+
+	if err := os.WriteFile(filepath.Join(out, "a.txt"), []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "extra.txt"), []byte("extra"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan, err = r.ExportDryRun(ctx, BranchMain, out, ExportOptions{Force: true, Clean: true})
+	if err != nil {
+		t.Fatalf("clean ExportDryRun: %v", err)
+	}
+	if plan.Files != 1 || plan.Unchanged != 1 || plan.Removed != 1 || plan.Blocked {
+		t.Errorf("clean plan = %+v", plan)
+	}
+	if got := readDirFile(t, out, "a.txt"); got != "changed" {
+		t.Errorf("dry run changed a.txt to %q", got)
+	}
+}
