@@ -123,7 +123,8 @@ coordination layer:
   object counts plus any issues; `tome verify` uses it in server mode;
 - repository administration for the server token: list repositories and delete
   one with all its objects;
-- per-repository object and byte quotas on uploads.
+- per-repository object, metadata and byte quotas on uploads and metadata
+  writes.
 
 Read routes never create a repository: GET and HEAD against an unknown
 repository return 404 and leave storage untouched, while the first object,
@@ -204,10 +205,12 @@ keep their local data, and a later push recreates it.
   the server's format differs from the client's; a server that predates the
   field reports format 0 and is assumed compatible.
 - `--quota-objects <n>` and `--quota-bytes <n>` bound each repository's stored
-  objects. An upload that would exceed a limit fails with 413 before its body
-  is stored; re-uploading an object already present does not consume quota.
-  Usage is counted from storage on the first upload in each server process
-  and recounted after gc, so limits are approximate while a repository is open.
+  objects and metadata. An object upload or commit bundle that would exceed a
+  limit fails with 413 before it is stored; re-uploading an object already
+  present does not consume quota. Usage is counted from storage on the first
+  upload in each server process and recounted after gc; metadata is measured
+  whenever a limit is checked, so limits are approximate while a repository is
+  open.
 - Local mode relies on SQLite transactions and a single writer. A metadata
   database on an unreliable network share is not supported; use server mode
   there.

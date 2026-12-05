@@ -92,9 +92,10 @@ manual and can be rewritten as items land.
   `fetch` and `push` reject servers whose format differs from the client's.
   Servers without the field report format 0 and are assumed compatible.
 - Per-repository quotas: `tome serve --quota-objects N --quota-bytes N` rejects
-  uploads that would exceed either limit with 413; usage is counted from
-  storage on the first upload per process and recounted after gc. `tome remote
-  list` reports each repository's object and byte usage against the limits.
+  uploads that would exceed either limit with 413; the byte limit covers
+  objects plus metadata, usage is counted from storage on the first upload per
+  process, and recounted after gc. `tome remote list` reports each
+  repository's object and byte usage against the limits.
 - Branch inventory: `GET /v1/repos/{repo}/refs` returns the repository's
   branches with their commits and revisions; `tome remote branches [repo]`
   prints them.
@@ -127,16 +128,18 @@ manual and can be rewritten as items land.
 - `pull` without a recorded checkout compares the work tree with an empty
   baseline, so a fresh working copy (for example after `fetch`) fast-forwards
   instead of reporting every target file as a local deletion.
+- Byte quotas cover metadata: object reservations count the `_meta` directory
+  and commit bundles are rejected with 413 when the bundle would push objects
+  plus metadata past `--quota-bytes`.
 
 ## Known gaps
 
 - Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
-- Byte quotas bound objects only; metadata counts toward reported usage but
-  not the limit, and usage is counted per server process.
+- Byte quotas are checked on object and commit uploads; ref writes add a few
+  bytes without a check, and usage is counted per server process.
 
 ## Next milestones
 
-1. Byte quotas should cover repository metadata too: count `_meta` files
-   against `--quota-bytes` on upload and refresh the cached usage after
-   metadata writes, so metadata growth is bounded like object growth.
+1. A rebase that stops on a conflict or fails should delete the replay
+   commits it already wrote, so an aborted replay does not wait for gc.
