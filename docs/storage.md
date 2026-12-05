@@ -91,8 +91,10 @@ Consequences:
 
 - Identical chunks are stored once and shared across files and versions.
   Uploads skip chunks that already exist.
-- A transfer can resume at chunk granularity, and parallel upload/download is
-  straightforward.
+- A transfer can resume at chunk granularity. Commits upload chunks with a
+  bounded pool of four workers while still streaming the file, and checkout
+  prefetches chunks into the cache the same way before assembly, so a large
+  file does not serialize on round trips.
 - The whole-file hash still identifies the file; manifests never point at
   chunks directly.
 - Fixed-size chunking only deduplicates content that stays aligned. `fastcdc`

@@ -80,6 +80,9 @@ manual and can be rewritten as items land.
 - `clone`: `tome clone <endpoint> <repo> <dir>` initializes a server-mode
   working copy, pulls the branch and checks it out; a failed clone removes the
   destination it created.
+- Parallel chunk transfer: commits upload chunks with four workers while the
+  chunker keeps streaming the file, and checkout prefetches chunks into the
+  cache with the same bound before sequential assembly.
 
 ## Known gaps
 
@@ -95,5 +98,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Parallel chunk transfer: upload and download large files with a bounded
-   number of concurrent chunk requests.
+1. Server repository administration: list and delete repositories over `/v1`,
+   exposed as `tome remote list` and `tome remote remove`.
