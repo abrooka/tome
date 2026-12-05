@@ -81,7 +81,7 @@ func Scan(root string) ([]File, error) {
 		}
 		mode := info.Mode
 		if runtime.GOOS == "windows" {
-			mode = windowsMode(mode)
+			mode = NormalizeMode(mode)
 		}
 
 		files = append(files, File{
@@ -103,8 +103,10 @@ func Scan(root string) ([]File, error) {
 	return files, nil
 }
 
-// windowsMode maps Go's synthetic Windows permissions to portable bits.
-func windowsMode(mode uint32) uint32 {
+// NormalizeMode maps platform permissions to the portable mode recorded in
+// manifests. Windows only exposes a read-only flag, so files map to 0644 or
+// 0444 instead of Go's synthetic 0666.
+func NormalizeMode(mode uint32) uint32 {
 	if mode&0o200 != 0 {
 		return 0o644
 	}
