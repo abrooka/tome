@@ -8,6 +8,10 @@ import (
 
 var errQuotaExceeded = errors.New("repository quota exceeded")
 
+// refMetadataCost bounds the growth one ref row can add to the metadata
+// database, so ref writes are checked against the byte limit too.
+const refMetadataCost = 256
+
 // Quota bounds one repository's stored objects and metadata. A zero field is
 // unlimited.
 type Quota struct {

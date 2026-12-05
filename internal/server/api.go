@@ -138,6 +138,14 @@ func (s *Server) putRef(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
+	if err := handle.ensureMetadataQuota(ctx, s.quota, refMetadataCost); err != nil {
+		if errors.Is(err, errQuotaExceeded) {
+			writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	ref, err := db.UpdateRefCAS(ctx, handle.db, branch, req.Commit, req.ExpectedRev, time.Now().UnixNano(), "")
 	if errors.Is(err, db.ErrConflict) {

@@ -90,3 +90,21 @@ func TestFailedUploadReleasesQuota(t *testing.T) {
 	byteBudget(t, f, 5)
 	f.expect(f.putObject(hash, []byte("12345")), http.StatusOK)
 }
+
+func TestRefWritesRespectByteQuota(t *testing.T) {
+	f := newFixture(t, "")
+	bundle, hash := buildCommit(t, "", map[string][]byte{"a.txt": []byte("a")})
+	f.expect(f.putObject(hashOf([]byte("a")), []byte("a")), http.StatusOK)
+	f.expect(f.putCommit(hash, bundle), http.StatusOK)
+
+	byteBudget(t, f, 0)
+	resp := f.putRef("main", hash, 0)
+	data, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusRequestEntityTooLarge ||
+		!strings.Contains(string(data), "byte limit") {
+		t.Fatalf("ref over quota = %d %s, want 413 quota error", resp.StatusCode, data)
+	}
+
+	byteBudget(t, f, 1<<20)
+	f.expect(f.putRef("main", hash, 0), http.StatusOK)
+}
