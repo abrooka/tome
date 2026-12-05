@@ -129,7 +129,9 @@ func quotaSuffix(limits remote.RepoLimits) string {
 }
 
 func newRemoteBranchesCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+
+	cmd := &cobra.Command{
 		Use:   "branches [repo]",
 		Short: "List branches on the server",
 		Args:  cobra.MaximumNArgs(1),
@@ -142,12 +144,15 @@ func newRemoteBranchesCmd() *cobra.Command {
 			if len(args) == 1 {
 				name = args[0]
 			}
-			return runRemoteBranches(cmd.Context(), cmd.OutOrStdout(), worktree, name)
+			return runRemoteBranches(cmd.Context(), cmd.OutOrStdout(), worktree, name, asJSON)
 		},
 	}
+
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the branch list as JSON")
+	return cmd
 }
 
-func runRemoteBranches(ctx context.Context, out io.Writer, worktree, repoName string) error {
+func runRemoteBranches(ctx context.Context, out io.Writer, worktree, repoName string, asJSON bool) error {
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -158,6 +163,14 @@ func runRemoteBranches(ctx context.Context, out io.Writer, worktree, repoName st
 	if err != nil {
 		return err
 	}
+
+	if asJSON {
+		if branches == nil {
+			branches = []remote.Branch{}
+		}
+		return writeJSON(out, branches)
+	}
+
 	if len(branches) == 0 {
 		fmt.Fprintln(out, "no branches")
 		return nil

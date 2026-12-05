@@ -77,11 +77,23 @@ func TestRemoteListAndRemove(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRemoteBranches(ctx, &out, src, ""); err != nil {
+	if err := runRemoteBranches(ctx, &out, src, "", false); err != nil {
 		t.Fatalf("branches: %v", err)
 	}
 	if !strings.Contains(out.String(), "main ") {
 		t.Errorf("branches output = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runRemoteBranches(ctx, &out, src, "", true); err != nil {
+		t.Fatalf("branches json: %v", err)
+	}
+	var branches []remote.Branch
+	if err := json.Unmarshal(out.Bytes(), &branches); err != nil {
+		t.Fatalf("decode branches json: %v", err)
+	}
+	if len(branches) != 1 || branches[0].Name != "main" || len(branches[0].Commit) != 64 {
+		t.Errorf("branches json = %+v", branches)
 	}
 
 	out.Reset()
