@@ -196,7 +196,8 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   directory mirrors it exactly. `--dry-run` classifies the entries against the
   target directory -- files to write, files already matching, entries `--clean`
   would remove -- and reports a non-empty directory that would block the
-  export, without touching the directory.
+  export, without touching the directory. `--json` prints the same plan as
+  `commit`, `files`, `unchanged`, `removed` and `blocked`.
 - `tome remote migrate <path>` copies every object and the repository metadata
   to a new local remote, hashing each object as it goes. Objects already
   present at the destination are re-hashed instead of copied, so an interrupted

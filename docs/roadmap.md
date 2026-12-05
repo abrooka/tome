@@ -225,6 +225,8 @@ manual and can be rewritten as items land.
   entries against the target directory as files to write, files already
   matching and entries `--clean` would remove, and reports a non-empty
   directory that would block the export, without touching the directory.
+- Export preview as JSON: `tome export <commit> <dir> --dry-run --json`
+  returns `commit`, `files`, `unchanged`, `removed` and `blocked`.
 
 ## Known gaps
 
@@ -232,5 +234,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Export preview as JSON: `tome export <commit> <dir> --dry-run --json`
-   returns `commit`, `files`, `unchanged`, `removed` and `blocked`.
+1. Export preflight: `tome export` checks every target for exclusive access
+   before removing or writing anything, so an open file stops the export
+   instead of failing halfway.
