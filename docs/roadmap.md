@@ -91,6 +91,9 @@ manual and can be rewritten as items land.
 - Wire-compatibility checks: `/v1/health` advertises the storage format, and
   `fetch` and `push` reject servers whose format differs from the client's.
   Servers without the field report format 0 and are assumed compatible.
+- Per-repository quotas: `tome serve --quota-objects N --quota-bytes N` rejects
+  uploads that would exceed either limit with 413; usage is counted from
+  storage on the first upload per process and recounted after gc.
 
 ## Known gaps
 
@@ -107,8 +110,10 @@ manual and can be rewritten as items land.
   shortcuts are not used yet.
 - Repository deletion is not coordinated with concurrent requests, and an
   interrupted delete can leave metadata that points at removed objects.
+- Quota usage is counted per server process and covers objects only; metadata
+  and in-flight uploads are not part of the count.
 
 ## Next milestones
 
-1. Repository quotas: per-repository object count and byte limits checked on
-   upload and reported when a limit is hit.
+1. Quota reporting: expose per-repository usage and limits in
+   `tome remote list`.

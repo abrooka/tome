@@ -116,7 +116,8 @@ coordination layer:
 - remote garbage collection;
 - an optional append-only audit log of requests;
 - repository administration for the server token: list repositories and delete
-  one with all its objects. Quotas are not implemented yet.
+  one with all its objects;
+- per-repository object and byte quotas on uploads.
 
 The server re-hashes each object upload and rejects content that does not match
 its key, then checks existence and sizes when a ref is advanced. Commit bundles
@@ -182,6 +183,11 @@ later push recreates it.
   `fetch` and `push` check the format first and refuse to exchange data when
   the server's format differs from the client's; a server that predates the
   field reports format 0 and is assumed compatible.
+- `--quota-objects <n>` and `--quota-bytes <n>` bound each repository's stored
+  objects. An upload that would exceed a limit fails with 413 before its body
+  is stored; re-uploading an object already present does not consume quota.
+  Usage is counted from storage on the first upload in each server process
+  and recounted after gc, so limits are approximate while a repository is open.
 - Local mode relies on SQLite transactions and a single writer. A metadata
   database on an unreliable network share is not supported; use server mode
   there.
