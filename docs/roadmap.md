@@ -164,6 +164,8 @@ manual and can be rewritten as items land.
   upstream ref and reports ahead, behind, diverged or up to date without
   contacting the server. `tome log` marks commits that ref does not reach as
   unpushed.
+- User-facing README: what TOME is, install steps, local and server quick
+  starts, a command overview, the storage model and links to the design docs.
 
 ## Known gaps
 
@@ -173,5 +175,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Write the user-facing README: what TOME is, a quick start for local and
-   server modes, the command overview and links to the design docs.
+1. Add a Chinese README that mirrors the English one, matching the bilingual
+   design docs.

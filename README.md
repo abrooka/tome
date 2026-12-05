@@ -1,1 +1,144 @@
 # TOME -- Tracked Object Manifest Engine
+
+TOME versions large binary assets -- design files, video, archives, game
+assets -- with Git-like branches and history. Commits are full snapshots;
+content is stored once by SHA-256 and never rewritten.
+
+- **Content-addressed storage.** Every file is hashed with SHA-256. Identical
+  bytes, whole files or chunks, are stored once per repository.
+- **Whole-file snapshots.** A commit records the manifest of every tracked
+  path, so switching branches is a lookup, not a replay of diffs. Binary
+  formats are never diffed.
+- **Chunked transfers.** Files above a threshold are split into chunks
+  (`fixed` or content-defined `fastcdc`) that upload and download in parallel
+  and can be resumed at chunk granularity.
+- **Local or server mode.** Point the repository at a folder, or run the
+  built-in coordination server backed by a folder or any S3-compatible store
+  (AWS S3, MinIO, Tencent COS, Alibaba OSS).
+- **Safe by default.** Checkouts are journalled and resumable, files that are
+  open or locally modified are reported before anything changes, and every
+  read is hash-verified.
+
+## Install
+
+```sh
+go install github.com/abrooka/tome/cmd/tome@latest
+```
+
+Or build from source with Go 1.26.5 or newer:
+
+```sh
+git clone https://github.com/abrooka/tome.git
+cd tome
+go build -o tome ./cmd/tome
+```
+
+## Quick start (local mode)
+
+```sh
+mkdir demo && cd demo
+tome init --remote ../demo-remote      # folder-backed remote
+
+# create or copy files into the directory
+tome status
+tome commit -m "first snapshot"
+tome log
+
+tome branch alt
+tome switch alt
+# ... edit files ...
+tome commit -m "alt work"
+tome switch -                          # back to the previous branch
+
+tome show main:asset.psd > copy.psd   # read without checking out
+tome ls main                          # size and path per snapshot entry
+tome diff                             # work tree vs branch head
+tome restore --force main:asset.psd   # one file back into the work tree
+```
+
+`--chunker fastcdc` selects content-defined chunking at init time, which
+keeps deduplication working when bytes shift near the start of a large file.
+
+## Quick start (server mode)
+
+```sh
+# on the server
+tome serve --storage ./storage --listen 0.0.0.0:8080 --token secret
+
+# on each client
+mkdir demo && cd demo
+tome init --mode server --endpoint http://server:8080 --repo demo --token secret
+
+tome commit -m "first snapshot"
+tome push
+```
+
+Other machines can start from a clone:
+
+```sh
+tome clone http://server:8080 demo ./demo --token secret
+```
+
+Day to day in server mode:
+
+```sh
+tome status        # includes ahead/behind against the fetched upstream
+tome fetch         # download branch metadata without touching the work tree
+tome pull          # fast-forward the branch and check it out
+tome rebase        # replay local commits onto the server head
+tome log           # unpushed commits are marked
+```
+
+`tome serve` also accepts `--acl` for per-repository tokens, `--audit` for a
+request log, `--quota-objects` / `--quota-bytes` for per-repository limits,
+and `--s3-bucket` to keep objects in an S3-compatible store.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `init` | Create a repository in the current directory |
+| `status` | Show work tree changes and upstream divergence |
+| `commit` | Record a snapshot of the work tree |
+| `log [<commit>]` | Show history from a branch or commit prefix |
+| `show <commit>:<path>` | Write one file to stdout |
+| `ls <commit>` | List the paths in a snapshot |
+| `diff [<commit>] [<commit>]` | Compare snapshots or the work tree with a head |
+| `restore <commit>:<path>` | Write files back into the work tree |
+| `branch [name]` | List, create, delete or rename branches |
+| `switch <branch>` | Check out a branch (`-` returns to the previous one) |
+| `export <commit> <dir>` | Materialize a snapshot as a plain directory |
+| `verify` | Re-hash stored objects and cross-check metadata |
+| `gc` | Prune unreachable metadata and objects |
+| `fetch`, `pull`, `push`, `rebase` | Server-mode synchronization |
+| `clone` | Initialize and check out a server repository |
+| `remote` | List repositories/branches, migrate, remove |
+| `serve` | Run the coordination server |
+
+`<commit>` is a branch name or a 4-64 character commit hash prefix.
+
+## How data is stored
+
+A repository has two SQLite databases: `repo.db` holds commits, manifests,
+file metadata and refs, while `meta.db` holds the local stat index and
+checkout journal. Large files are split into chunks recorded in a *file
+index* keyed by the whole-file hash; manifests only reference whole files, so
+the final integrity check is always the whole-file hash.
+
+Objects live in `objects/<aa>/<hash>` with the same layout locally and on the
+server. Reads go through a local cache under `.tome/objects` and are verified
+on use. See the design docs for the full model.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Storage layer and object design](docs/storage.md)
+- [Work tree, stat index and checkout](docs/worktree.md)
+- [Collaboration, server mode and quotas](docs/collaboration.md)
+- [Metadata schema](docs/schema.md)
+- [Roadmap and open work](docs/roadmap.md)
+
+## Status
+
+The tool is usable end to end in both local and server mode. The roadmap
+lists implemented features, known gaps and next milestones.
