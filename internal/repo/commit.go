@@ -53,7 +53,7 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 	}
 
 	parent := ""
-	ref, err := db.GetRef(ctx, r.repoDB, BranchMain)
+	ref, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	switch {
 	case err == nil:
 		parent = ref.CommitHash
@@ -109,7 +109,7 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 		CreatedAtNS:  now.UnixNano(),
 		Entries:      manifestEntries,
 		Files:        files,
-		RefName:      BranchMain,
+		RefName:      r.Config.Branch,
 		UpdatedBy:    commit.Author.Name,
 		UpdatedAtNS:  now.UnixNano(),
 	}); err != nil {

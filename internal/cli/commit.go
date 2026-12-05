@@ -42,7 +42,7 @@ func newCommitCmd() *cobra.Command {
 			}
 
 			fmt.Fprintf(cmd.OutOrStdout(), "[%s %s] %s\n",
-				repo.BranchMain, commitHash[:7], strings.TrimSpace(message))
+				r.Config.Branch, commitHash[:7], strings.TrimSpace(message))
 			return nil
 		},
 	}

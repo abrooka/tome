@@ -11,7 +11,7 @@ import (
 // Log returns commits from the branch head backwards, newest first. A limit of
 // zero or less returns the whole chain.
 func (r *Repo) Log(ctx context.Context, limit int) ([]db.CommitRecord, error) {
-	ref, err := db.GetRef(ctx, r.repoDB, BranchMain)
+	ref, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
 		return nil, nil
 	}

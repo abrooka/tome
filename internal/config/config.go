@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 )
@@ -18,6 +20,8 @@ const (
 
 	RemoteFile = "file"
 
+	DefaultBranch = "main"
+
 	DefaultChunkThreshold = int64(64 << 20)
 	DefaultChunkSize      = int64(8 << 20)
 )
@@ -25,6 +29,7 @@ const (
 // Config is the per-working-copy configuration stored in .tome/config.toml.
 type Config struct {
 	Mode   string `toml:"mode"`
+	Branch string `toml:"branch,omitempty"`
 	Remote Remote `toml:"remote"`
 	Author Author `toml:"author"`
 	Chunk  Chunk  `toml:"chunk"`
@@ -54,7 +59,8 @@ type Index struct {
 // Default returns a config with the v1 defaults.
 func Default(mode, remotePath string) *Config {
 	return &Config{
-		Mode: mode,
+		Mode:   mode,
+		Branch: DefaultBranch,
 		Remote: Remote{
 			Type: RemoteFile,
 			Path: remotePath,
@@ -81,6 +87,9 @@ func Load(path string) (*Config, error) {
 	}
 	if c.Index.Mode == "" {
 		c.Index.Mode = IndexAuto
+	}
+	if c.Branch == "" {
+		c.Branch = DefaultBranch
 	}
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -137,6 +146,9 @@ func (c *Config) Validate() error {
 	if c.Chunk.Threshold <= 0 {
 		return fmt.Errorf("chunk.threshold must be positive")
 	}
+	if !ValidBranchName(c.Branch) {
+		return fmt.Errorf("invalid branch name %q", c.Branch)
+	}
 
 	switch c.Index.Mode {
 	case IndexAuto, IndexStrict, IndexFast:
@@ -144,4 +156,25 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("unknown index.mode %q", c.Index.Mode)
 	}
 	return nil
+}
+
+// ValidBranchName reports whether name can be used as a branch ref.
+func ValidBranchName(name string) bool {
+	if name == "" || name == "HEAD" || strings.HasPrefix(name, "-") || strings.Contains(name, `\`) {
+		return false
+	}
+	if strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+		for _, r := range part {
+			if unicode.IsSpace(r) || unicode.IsControl(r) {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -14,8 +14,8 @@ import (
 	"github.com/abrooka/tome/internal/storage/folder"
 )
 
-// BranchMain is the branch used until branch state is stored per working copy.
-const BranchMain = "main"
+// BranchMain is the branch a new working copy starts on.
+const BranchMain = config.DefaultBranch
 
 // Repo is an open working copy in local mode.
 type Repo struct {

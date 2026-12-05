@@ -151,7 +151,7 @@ func mtime(ns int64) *time.Time {
 }
 
 func (r *Repo) headEntries(ctx context.Context) (map[string]db.ManifestEntry, error) {
-	ref, err := db.GetRef(ctx, r.repoDB, BranchMain)
+	ref, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
 		return map[string]db.ManifestEntry{}, nil
 	}
@@ -161,7 +161,7 @@ func (r *Repo) headEntries(ctx context.Context) (map[string]db.ManifestEntry, er
 
 	commit, err := db.GetCommit(ctx, r.repoDB, ref.CommitHash)
 	if errors.Is(err, db.ErrNotFound) {
-		return nil, errors.New("branch " + BranchMain + " points to missing commit " + ref.CommitHash)
+		return nil, errors.New("branch " + r.Config.Branch + " points to missing commit " + ref.CommitHash)
 	}
 	if err != nil {
 		return nil, err
