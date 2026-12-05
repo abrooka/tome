@@ -90,9 +90,9 @@ tome push --dry-run # 预览推送会上传的内容
 tome log           # 未推送的提交会被标记
 ```
 
-`tome serve` 还支持 `--acl`（按仓库分配 token）、`--audit`（请求日志）、
-`--quota-objects` / `--quota-bytes`（按仓库限额）以及 `--s3-bucket`（把对象放进
-S3 兼容存储）。
+`tome serve` 还支持 `--acl`（按仓库分配 token）、`--audit`（请求日志，
+`--audit-json` 输出 JSON 行）、`--quota-objects` / `--quota-bytes`（按仓库限额）以及
+`--s3-bucket`（把对象放进 S3 兼容存储）。
 
 ## 命令一览
 

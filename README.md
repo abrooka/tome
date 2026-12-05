@@ -96,8 +96,9 @@ tome log           # unpushed commits are marked
 ```
 
 `tome serve` also accepts `--acl` for per-repository tokens, `--audit` for a
-request log, `--quota-objects` / `--quota-bytes` for per-repository limits,
-and `--s3-bucket` to keep objects in an S3-compatible store.
+request log (`--audit-json` for JSON lines), `--quota-objects` /
+`--quota-bytes` for per-repository limits, and `--s3-bucket` to keep objects
+in an S3-compatible store.
 
 ## Commands
 

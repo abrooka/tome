@@ -215,6 +215,8 @@ keep their local data, and a later push recreates it.
   file is read at startup.
 - `--audit <file>` appends one line per request (time, remote address, method,
   path, status, duration) except the health check. Tokens are never logged.
+  `--audit-json` writes one JSON object per line with `time`, `remote`,
+  `method`, `path`, `status` and `duration_ns` instead.
 - `--s3-bucket <bucket>` stores repository objects in an S3-compatible
   service instead of the storage folder; metadata stays under `--storage`.
   Credentials come from the `AWS_*` environment variables.

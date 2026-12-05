@@ -201,14 +201,14 @@ manual and can be rewritten as items land.
   `commits`, `objects`, `object_bytes` and `commit`.
 - Garbage collection as JSON: `tome gc --json` returns the pruned counts, the
   server pass in server mode, and the cache trim totals.
+- JSON audit log: `tome serve --audit-json` writes one JSON object per request
+  with time, remote, method, path, status and duration.
 
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
-- Byte quota usage is counted per server process, so limits stay approximate
-  across restarts until the next first upload or gc recounts storage.
 
 ## Next milestones
 
-1. Recount quota usage when the server starts, so limits are accurate after a
-   restart instead of waiting for the next upload or gc.
+1. Switch preview: `tome switch <branch> --dry-run` reports the files it would
+   change and the local paths that would block the checkout.
