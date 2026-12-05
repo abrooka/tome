@@ -24,7 +24,7 @@ func newPullCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runPull(cmd.Context(), cmd.OutOrStdout(), worktree, force, dryRun, asJSON)
+			return runPull(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, force, dryRun, asJSON)
 		},
 	}
 
@@ -43,7 +43,7 @@ type pullPlanJSON struct {
 	Commit    string   `json:"commit"`
 }
 
-func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun, asJSON bool) error {
+func runPull(ctx context.Context, out, progress io.Writer, worktree string, force, dryRun, asJSON bool) error {
 	if asJSON && !dryRun {
 		return errors.New("--json applies to --dry-run previews only")
 	}
@@ -52,6 +52,10 @@ func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun,
 		return err
 	}
 	defer func() { _ = r.Close() }()
+
+	if !dryRun {
+		r.Progress = newProgressReporter(progress, "checkout")
+	}
 
 	if dryRun {
 		plan, err := r.PullDryRun(ctx, force)

@@ -54,7 +54,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would switch to branch alt, change 1 file; checkout at ") {
@@ -72,7 +72,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run with local changes: %v", err)
 	}
 	if !strings.Contains(out.String(), "would be blocked by 1 local change:\n  asset.bin\n") {
@@ -80,7 +80,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true, true); err != nil {
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, true, true); err != nil {
 		t.Fatalf("switch dry-run --json: %v", err)
 	}
 	var plan struct {
@@ -107,11 +107,15 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, false, false); err != nil {
+	var progress bytes.Buffer
+	if err := runSwitch(ctx, &out, &progress, work, "alt", false, false, false); err != nil {
 		t.Fatalf("switch: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "switched to branch alt" {
 		t.Errorf("switch output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "checkout asset.bin: 1/1 files, 2 bytes written") {
+		t.Errorf("switch progress = %q", progress.String())
 	}
 	data, err = os.ReadFile(filepath.Join(work, "asset.bin"))
 	if err != nil {
@@ -122,7 +126,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run on the current branch: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "already on branch alt" {
@@ -130,7 +134,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true, true); err != nil {
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, true, true); err != nil {
 		t.Fatalf("switch dry-run --json on the current branch: %v", err)
 	}
 	var same struct {
@@ -145,7 +149,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 		t.Errorf("current-branch JSON = %+v", same)
 	}
 
-	if err := runSwitch(ctx, &out, work, "alt", false, false, true); err == nil ||
+	if err := runSwitch(ctx, &out, io.Discard, work, "alt", false, false, true); err == nil ||
 		!strings.Contains(err.Error(), "--json applies to --dry-run") {
 		t.Errorf("switch --json error = %v", err)
 	}

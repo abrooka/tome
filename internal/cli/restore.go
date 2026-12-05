@@ -29,7 +29,7 @@ func newRestoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRestore(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun, asJSON)
+			return runRestore(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, args[0], force, dryRun, asJSON)
 		},
 	}
 
@@ -46,7 +46,7 @@ type restorePlanJSON struct {
 	Blocked   []string `json:"blocked"`
 }
 
-func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force, dryRun, asJSON bool) error {
+func runRestore(ctx context.Context, out, progress io.Writer, worktree, spec string, force, dryRun, asJSON bool) error {
 	if asJSON && !dryRun {
 		return errors.New("--json applies to --dry-run previews only")
 	}
@@ -59,6 +59,10 @@ func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force
 		return err
 	}
 	defer func() { _ = r.Close() }()
+
+	if !dryRun {
+		r.Progress = newProgressReporter(progress, "restore")
+	}
 
 	if dryRun {
 		plan, err := r.RestoreDryRun(ctx, ref, filePath, force)

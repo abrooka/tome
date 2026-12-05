@@ -261,7 +261,7 @@ func (r *Repo) checkout(ctx context.Context, targetCommit string, current map[st
 	if err := db.StartCheckout(ctx, r.meta, rec, ops); err != nil {
 		return err
 	}
-	return r.runCheckout(ctx, rec, target, ops)
+	return r.runCheckout(ctx, rec, target, ops, newProgressTracker(r.Progress, len(ops)))
 }
 
 // preflightCheckout reports destination paths that an open handle prevents
@@ -298,7 +298,7 @@ func upToDate(entry db.WorkIndexEntry, abs string, e db.ManifestEntry) bool {
 		info.FileID == entry.FileID
 }
 
-func (r *Repo) materialize(ctx context.Context, e db.ManifestEntry, abs, tmp string) error {
+func (r *Repo) materialize(ctx context.Context, e db.ManifestEntry, abs, tmp string, progress *progressTracker) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
@@ -309,7 +309,7 @@ func (r *Repo) materialize(ctx context.Context, e db.ManifestEntry, abs, tmp str
 	}
 	defer func() { _ = os.Remove(tmp) }()
 
-	written, err := r.copyContent(ctx, e, f)
+	written, err := r.copyContent(ctx, e, progress.writer(f, e.Path))
 	if err != nil {
 		_ = f.Close()
 		return err

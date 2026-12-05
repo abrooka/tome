@@ -26,7 +26,7 @@ func newSwitchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runSwitch(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun, asJSON)
+			return runSwitch(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, args[0], force, dryRun, asJSON)
 		},
 	}
 
@@ -45,7 +45,7 @@ type switchPlanJSON struct {
 	Commit    string   `json:"commit"`
 }
 
-func runSwitch(ctx context.Context, out io.Writer, worktree, name string, force, dryRun, asJSON bool) error {
+func runSwitch(ctx context.Context, out, progress io.Writer, worktree, name string, force, dryRun, asJSON bool) error {
 	if asJSON && !dryRun {
 		return errors.New("--json applies to --dry-run previews only")
 	}
@@ -54,6 +54,10 @@ func runSwitch(ctx context.Context, out io.Writer, worktree, name string, force,
 		return err
 	}
 	defer func() { _ = r.Close() }()
+
+	if !dryRun {
+		r.Progress = newProgressReporter(progress, "checkout")
+	}
 
 	if dryRun {
 		plan, err := r.SwitchDryRun(ctx, name, force)

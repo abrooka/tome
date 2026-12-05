@@ -101,12 +101,20 @@ func (r *Repo) Restore(ctx context.Context, ref, filePath string, force bool) ([
 
 	restored := make([]string, 0, len(plans))
 	upserts := make([]db.WorkIndexEntry, 0, len(plans))
+	writes := 0
+	for _, p := range plans {
+		if p.write {
+			writes++
+		}
+	}
+	progress := newProgressTracker(r.Progress, writes)
 	for _, p := range plans {
 		if p.write {
 			tmp := filepath.Join(filepath.Dir(p.abs), ".tome-restore-"+newCheckoutID())
-			if err := r.materialize(ctx, p.entry, p.abs, tmp); err != nil {
+			if err := r.materialize(ctx, p.entry, p.abs, tmp, progress); err != nil {
 				return restored, err
 			}
+			progress.done(p.entry.Path)
 		}
 		stat, err := fsinfo.Stat(p.abs)
 		if err != nil {

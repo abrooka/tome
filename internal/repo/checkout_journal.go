@@ -53,7 +53,13 @@ func (r *Repo) resumeCheckout(ctx context.Context) error {
 		return err
 	}
 
-	if err := r.runCheckout(ctx, rec, target, ops); err != nil {
+	pending := 0
+	for _, op := range ops {
+		if op.State != "done" {
+			pending++
+		}
+	}
+	if err := r.runCheckout(ctx, rec, target, ops, newProgressTracker(r.Progress, pending)); err != nil {
 		return err
 	}
 	return r.recordCheckout(ctx, rec.TargetCommit)
@@ -62,7 +68,7 @@ func (r *Repo) resumeCheckout(ctx context.Context) error {
 // runCheckout executes the pending operations of a journal and then refreshes
 // the work index. A failed operation marks both the operation and the journal,
 // so the next switch or pull retries from there.
-func (r *Repo) runCheckout(ctx context.Context, rec db.CheckoutRecord, target []db.ManifestEntry, ops []db.CheckoutOp) error {
+func (r *Repo) runCheckout(ctx context.Context, rec db.CheckoutRecord, target []db.ManifestEntry, ops []db.CheckoutOp, progress *progressTracker) error {
 	byPath := make(map[string]db.ManifestEntry, len(target))
 	for _, e := range target {
 		byPath[e.Path] = e
@@ -72,7 +78,7 @@ func (r *Repo) runCheckout(ctx context.Context, rec db.CheckoutRecord, target []
 		if op.State == "done" {
 			continue
 		}
-		if err := r.runCheckoutOp(ctx, op, byPath[op.Path]); err != nil {
+		if err := r.runCheckoutOp(ctx, op, byPath[op.Path], progress); err != nil {
 			now := time.Now().UnixNano()
 			_ = db.SetCheckoutOpState(ctx, r.meta, op.ID, "failed", err.Error(), now)
 			_ = db.FinishCheckout(ctx, r.meta, rec.ID, "failed", now)
@@ -81,6 +87,7 @@ func (r *Repo) runCheckout(ctx context.Context, rec db.CheckoutRecord, target []
 		if err := db.SetCheckoutOpState(ctx, r.meta, op.ID, "done", "", time.Now().UnixNano()); err != nil {
 			return err
 		}
+		progress.done(op.Path)
 	}
 
 	var upserts []db.WorkIndexEntry
@@ -112,10 +119,10 @@ func (r *Repo) runCheckout(ctx context.Context, rec db.CheckoutRecord, target []
 	return db.FinishCheckout(ctx, r.meta, rec.ID, "done", time.Now().UnixNano())
 }
 
-func (r *Repo) runCheckoutOp(ctx context.Context, op db.CheckoutOp, e db.ManifestEntry) error {
+func (r *Repo) runCheckoutOp(ctx context.Context, op db.CheckoutOp, e db.ManifestEntry, progress *progressTracker) error {
 	switch op.Action {
 	case "write":
-		return r.materialize(ctx, e, r.absPath(op.Path), op.TempPath)
+		return r.materialize(ctx, e, r.absPath(op.Path), op.TempPath, progress)
 	case "delete":
 		if err := os.Remove(r.absPath(op.Path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

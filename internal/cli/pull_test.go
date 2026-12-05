@@ -68,7 +68,7 @@ func TestRunPullDryRun(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runPull(ctx, &out, dst, false, true, false); err != nil {
+	if err := runPull(ctx, &out, io.Discard, dst, false, true, false); err != nil {
 		t.Fatalf("pull dry-run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would fast-forward 1 commit, change 1 file; branch would move to ") {
@@ -86,7 +86,7 @@ func TestRunPullDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := runPull(ctx, &out, dst, false, true, false); err != nil {
+	if err := runPull(ctx, &out, io.Discard, dst, false, true, false); err != nil {
 		t.Fatalf("pull dry-run with local changes: %v", err)
 	}
 	if !strings.Contains(out.String(), "would be blocked by 1 local change:\n  asset.bin\n") {
@@ -94,7 +94,7 @@ func TestRunPullDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPull(ctx, &out, dst, false, true, true); err != nil {
+	if err := runPull(ctx, &out, io.Discard, dst, false, true, true); err != nil {
 		t.Fatalf("pull dry-run --json: %v", err)
 	}
 	var plan struct {
@@ -123,7 +123,7 @@ func TestRunPullDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPull(ctx, &out, dst, false, false, false); err != nil {
+	if err := runPull(ctx, &out, io.Discard, dst, false, false, false); err != nil {
 		t.Fatalf("pull: %v", err)
 	}
 	if !strings.HasPrefix(out.String(), "updated to ") {
@@ -138,7 +138,7 @@ func TestRunPullDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPull(ctx, &out, dst, false, true, true); err != nil {
+	if err := runPull(ctx, &out, io.Discard, dst, false, true, true); err != nil {
 		t.Fatalf("pull dry-run --json after pull: %v", err)
 	}
 	var done struct {
@@ -156,7 +156,7 @@ func TestRunPullDryRun(t *testing.T) {
 		t.Errorf("JSON after pull = %+v", done)
 	}
 
-	if err := runPull(ctx, &out, dst, false, false, true); err == nil ||
+	if err := runPull(ctx, &out, io.Discard, dst, false, false, true); err == nil ||
 		!strings.Contains(err.Error(), "--json applies to --dry-run") {
 		t.Errorf("pull --json error = %v", err)
 	}

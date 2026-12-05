@@ -24,6 +24,10 @@ type Repo struct {
 	Worktree string
 	Config   *config.Config
 
+	// Progress receives checkout updates while switch, pull and restore write
+	// files. It is ignored by previews and nil leaves reporting off.
+	Progress ProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

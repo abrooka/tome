@@ -49,7 +49,7 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runRestore(ctx, &out, work, "main:a.txt", false, true, false); err != nil {
+	if err := runRestore(ctx, &out, io.Discard, work, "main:a.txt", false, true, false); err != nil {
 		t.Fatalf("dry run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would restore 0 files from ") ||
@@ -66,7 +66,7 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", false, true, true); err != nil {
+	if err := runRestore(ctx, &out, io.Discard, work, "main:a.txt", false, true, true); err != nil {
 		t.Fatalf("dry run json: %v", err)
 	}
 	var blocked restoreJSON
@@ -84,13 +84,13 @@ func TestRunRestore(t *testing.T) {
 		t.Errorf("json plan = %+v", blocked)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false, false); err == nil ||
+	if err := runRestore(ctx, io.Discard, io.Discard, work, "main:a.txt", false, false, false); err == nil ||
 		!strings.Contains(err.Error(), "local changes") {
 		t.Errorf("restore without force error = %v", err)
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", true, true, false); err != nil {
+	if err := runRestore(ctx, &out, io.Discard, work, "main:a.txt", true, true, false); err != nil {
 		t.Fatalf("forced dry run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would restore 1 file from ") ||
@@ -107,7 +107,7 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", true, true, true); err != nil {
+	if err := runRestore(ctx, &out, io.Discard, work, "main:a.txt", true, true, true); err != nil {
 		t.Fatalf("forced dry run json: %v", err)
 	}
 	var forced restoreJSON
@@ -120,11 +120,15 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", true, false, false); err != nil {
+	var progress bytes.Buffer
+	if err := runRestore(ctx, &out, &progress, work, "main:a.txt", true, false, false); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
 	if out.String() != "restored a.txt\n" {
 		t.Errorf("output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "restore a.txt: 1/1 files, 3 bytes written") {
+		t.Errorf("restore progress = %q", progress.String())
 	}
 	data, err = os.ReadFile(filepath.Join(work, "a.txt"))
 	if err != nil {
@@ -134,11 +138,11 @@ func TestRunRestore(t *testing.T) {
 		t.Errorf("content = %q", data)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "no-colon", true, false, false); err == nil ||
+	if err := runRestore(ctx, io.Discard, io.Discard, work, "no-colon", true, false, false); err == nil ||
 		!strings.Contains(err.Error(), "expected <commit>:<path>") {
 		t.Errorf("bad spec error = %v", err)
 	}
-	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false, true); err == nil ||
+	if err := runRestore(ctx, io.Discard, io.Discard, work, "main:a.txt", false, false, true); err == nil ||
 		!strings.Contains(err.Error(), "--json applies to --dry-run") {
 		t.Errorf("json without dry-run error = %v", err)
 	}

@@ -68,7 +68,7 @@ func interruptCheckout(t *testing.T, r *Repo, commit string, entries []db.Manife
 	}
 
 	first := ops[0]
-	if err := r.materialize(ctx, byPath[first.Path], r.absPath(first.Path), first.TempPath); err != nil {
+	if err := r.materialize(ctx, byPath[first.Path], r.absPath(first.Path), first.TempPath, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetCheckoutOpState(ctx, r.meta, first.ID, "done", "", time.Now().UnixNano()); err != nil {
