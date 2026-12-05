@@ -100,6 +100,24 @@ func newVerifyReporter(w io.Writer) repo.VerifyProgressFunc {
 	}
 }
 
+// newScanReporter adapts snapshot hashing callbacks to throttled lines. The
+// last hashed file always reports.
+func newScanReporter(w io.Writer) repo.ProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.Progress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval && p.Files < p.Total {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "scan %s: %d/%d files hashed, %d bytes hashed\n",
+			p.Path, p.Files, p.Total, p.Bytes)
+	}
+}
+
 // newCommitReporter adapts commit callbacks to throttled progress lines.
 func newCommitReporter(w io.Writer) repo.CommitProgressFunc {
 	if !showProgress(w) {

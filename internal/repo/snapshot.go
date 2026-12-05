@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -37,6 +38,15 @@ func (r *Repo) snapshot(ctx context.Context, deep bool) ([]meta.Entry, error) {
 	entries := make([]meta.Entry, 0, len(files))
 	var upserts []db.WorkIndexEntry
 
+	hashes := 0
+	for _, f := range files {
+		entry, cachedOK := cached[f.Path]
+		if r.needsHash(entry, cachedOK, f, deep) {
+			hashes++
+		}
+	}
+	scan := newProgressTracker(r.ScanProgress, hashes)
+
 	for _, f := range files {
 		seen[f.Path] = true
 		entry, cachedOK := cached[f.Path]
@@ -47,7 +57,7 @@ func (r *Repo) snapshot(ctx context.Context, deep bool) ([]meta.Entry, error) {
 		mode := f.Mode
 
 		if r.needsHash(entry, cachedOK, f, deep) {
-			sum, info, err := hashStable(filepath.Join(r.Worktree, filepath.FromSlash(f.Path)))
+			sum, info, err := hashStable(filepath.Join(r.Worktree, filepath.FromSlash(f.Path)), scan)
 			if err != nil {
 				return nil, err
 			}
@@ -69,6 +79,7 @@ func (r *Repo) snapshot(ctx context.Context, deep bool) ([]meta.Entry, error) {
 				FileHash:    sum,
 				IndexedAtNS: time.Now().UnixNano(),
 			})
+			scan.done(f.Path)
 		} else if entry.Mode != f.Mode {
 			entry.Mode = f.Mode
 			upserts = append(upserts, entry)
@@ -119,16 +130,24 @@ func (r *Repo) needsHash(entry db.WorkIndexEntry, cachedOK bool, f worktree.File
 }
 
 // hashStable hashes a file and re-checks its signature, retrying if it changed
-// during the read.
-func hashStable(path string) (string, fsinfo.Info, error) {
+// during the read. Hashed bytes are reported through progress.
+func hashStable(path string, progress *progressTracker) (string, fsinfo.Info, error) {
 	for i := 0; i < 3; i++ {
 		before, err := fsinfo.Stat(path)
 		if err != nil {
 			return "", fsinfo.Info{}, err
 		}
-		sum, _, err := hash.File(path)
+		f, err := os.Open(path)
 		if err != nil {
 			return "", fsinfo.Info{}, err
+		}
+		sum, _, readErr := hash.Reader(progress.reader(f, path))
+		closeErr := f.Close()
+		if readErr != nil {
+			return "", fsinfo.Info{}, readErr
+		}
+		if closeErr != nil {
+			return "", fsinfo.Info{}, closeErr
 		}
 		after, err := fsinfo.Stat(path)
 		if err != nil {

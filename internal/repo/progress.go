@@ -76,6 +76,29 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// reader wraps r so bytes read through it reach the tracker. A nil tracker
+// returns r unchanged.
+func (t *progressTracker) reader(r io.Reader, path string) io.Reader {
+	if t == nil || t.fn == nil {
+		return r
+	}
+	return &progressReader{r: r, tracker: t, path: path}
+}
+
+type progressReader struct {
+	r       io.Reader
+	tracker *progressTracker
+	path    string
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if n > 0 {
+		p.tracker.written(p.path, int64(n))
+	}
+	return n, err
+}
+
 // UploadProgress reports push uploads finished so far. Object names the
 // object just uploaded, Objects counts uploads and Bytes counts object bytes.
 type UploadProgress struct {

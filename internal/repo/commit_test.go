@@ -236,9 +236,15 @@ func TestCommitReportsProgress(t *testing.T) {
 	writeFile(t, r, "b.txt", "beta!")
 
 	var updates []CommitProgress
+	var scans []Progress
 	r.CommitProgress = func(p CommitProgress) { updates = append(updates, p) }
+	r.ScanProgress = func(p Progress) { scans = append(scans, p) }
 	if _, err := r.Commit(context.Background(), "first", CommitOptions{}); err != nil {
 		t.Fatalf("Commit: %v", err)
+	}
+	if len(scans) != 2 || scans[0].Files != 1 || scans[1].Files != 2 ||
+		scans[1].Total != 2 || scans[1].Bytes != 10 {
+		t.Errorf("scan updates = %+v, want two hashed files and 10 bytes", scans)
 	}
 	if len(updates) != 2 {
 		t.Fatalf("updates = %+v, want one per file", updates)

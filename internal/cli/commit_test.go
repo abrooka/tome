@@ -37,6 +37,9 @@ func TestCommitPrintsProgress(t *testing.T) {
 	if !strings.Contains(out.String(), "[main ") {
 		t.Errorf("commit output = %q", out.String())
 	}
+	if !strings.Contains(progress.String(), "scan a.txt: 1/1 files hashed, 5 bytes hashed") {
+		t.Errorf("commit scan progress = %q", progress.String())
+	}
 	if !strings.Contains(progress.String(), "commit a.txt: 1/1 files, 5 bytes staged") {
 		t.Errorf("commit progress = %q", progress.String())
 	}

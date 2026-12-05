@@ -44,6 +44,10 @@ type Repo struct {
 	// leaves reporting off.
 	CommitProgress CommitProgressFunc
 
+	// ScanProgress receives work tree hashing updates while a snapshot is
+	// built. Nil leaves reporting off.
+	ScanProgress ProgressFunc
+
 	// MigrateProgress receives object copy updates while remote migration runs.
 	// Nil leaves reporting off.
 	MigrateProgress MigrateProgressFunc
