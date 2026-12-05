@@ -17,16 +17,23 @@ type GCOptions struct {
 	// commit that has uploaded objects but not yet written its ref is safe.
 	// Zero disables the guard.
 	Grace time.Duration
+	// CacheMaxBytes bounds the local object cache: entries no ref reaches are
+	// evicted oldest first until the cache is at most this many bytes. Zero
+	// removes every unreferenced cached entry.
+	CacheMaxBytes int64
 }
 
 type GCResult struct {
-	DryRun       bool
-	Objects      int
-	ObjectBytes  int64
-	CacheObjects int
-	Commits      int
-	Manifests    int
-	Files        int
+	DryRun              bool
+	Objects             int
+	ObjectBytes         int64
+	CacheObjects        int
+	CacheBytes          int64
+	CacheRemaining      int
+	CacheRemainingBytes int64
+	Commits             int
+	Manifests           int
+	Files               int
 }
 
 // GC removes objects and metadata unreachable from any branch.
@@ -43,55 +50,12 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 		return result, err
 	}
 
-	refs, err := db.ListRefs(ctx, r.repoDB)
+	reachable, err := r.reachableSets(ctx)
 	if err != nil {
 		return result, err
 	}
 
-	reachableCommits := make(map[string]bool)
-	reachableManifests := make(map[string]bool)
-	reachableFiles := make(map[string]bool)
-	reachableObjects := make(map[string]bool)
-
-	for _, ref := range refs {
-		hash := ref.CommitHash
-		for hash != "" && !reachableCommits[hash] {
-			reachableCommits[hash] = true
-			commit, err := db.GetCommit(ctx, r.repoDB, hash)
-			if errors.Is(err, db.ErrNotFound) {
-				return result, fmt.Errorf("branch %s points to missing commit %s", ref.Name, hash)
-			}
-			if err != nil {
-				return result, err
-			}
-			reachableManifests[commit.ManifestHash] = true
-
-			entries, err := db.ListManifestEntries(ctx, r.repoDB, commit.ManifestHash)
-			if err != nil {
-				return result, err
-			}
-			for _, e := range entries {
-				reachableFiles[e.FileHash] = true
-				reachableObjects[objectKey(e.FileHash)] = true
-			}
-			hash = commit.ParentHash
-		}
-	}
-
-	for fileHash := range reachableFiles {
-		record, err := db.GetFile(ctx, r.repoDB, fileHash)
-		if errors.Is(err, db.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return result, err
-		}
-		for _, c := range record.Chunks {
-			reachableObjects[objectKey(c.Hash)] = true
-		}
-	}
-
-	prune, err := r.unreachableMetadata(ctx, reachableCommits, reachableManifests, reachableFiles)
+	prune, err := r.unreachableMetadata(ctx, reachable.commits, reachable.manifests, reachable.files)
 	if err != nil {
 		return result, err
 	}
@@ -99,18 +63,21 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	result.Manifests = len(prune.Manifests)
 	result.Files = len(prune.Files)
 
-	garbage, bytes, err := r.unreachableObjects(ctx, reachableObjects, time.Now().Add(-opts.Grace))
+	garbage, bytes, err := r.unreachableObjects(ctx, reachable.objects, time.Now().Add(-opts.Grace))
 	if err != nil {
 		return result, err
 	}
 	result.Objects = len(garbage)
 	result.ObjectBytes = bytes
 
-	cached, err := r.pruneObjectCache(reachableObjects, opts.DryRun)
+	cacheTrim, err := r.trimObjectCache(reachable.objects, opts.CacheMaxBytes, opts.DryRun)
 	if err != nil {
 		return result, err
 	}
-	result.CacheObjects = cached
+	result.CacheObjects = cacheTrim.Removed
+	result.CacheBytes = cacheTrim.RemovedBytes
+	result.CacheRemaining = cacheTrim.Remaining
+	result.CacheRemainingBytes = cacheTrim.RemainingBytes
 
 	if opts.DryRun {
 		return result, nil
@@ -125,6 +92,68 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 		}
 	}
 	return result, nil
+}
+
+// reachableSets walks every branch ref and records the commits, manifests,
+// files and objects they reach.
+type reachableSets struct {
+	commits   map[string]bool
+	manifests map[string]bool
+	files     map[string]bool
+	objects   map[string]bool
+}
+
+func (r *Repo) reachableSets(ctx context.Context) (reachableSets, error) {
+	set := reachableSets{
+		commits:   make(map[string]bool),
+		manifests: make(map[string]bool),
+		files:     make(map[string]bool),
+		objects:   make(map[string]bool),
+	}
+
+	refs, err := db.ListRefs(ctx, r.repoDB)
+	if err != nil {
+		return set, err
+	}
+
+	for _, ref := range refs {
+		hash := ref.CommitHash
+		for hash != "" && !set.commits[hash] {
+			set.commits[hash] = true
+			commit, err := db.GetCommit(ctx, r.repoDB, hash)
+			if errors.Is(err, db.ErrNotFound) {
+				return set, fmt.Errorf("branch %s points to missing commit %s", ref.Name, hash)
+			}
+			if err != nil {
+				return set, err
+			}
+			set.manifests[commit.ManifestHash] = true
+
+			entries, err := db.ListManifestEntries(ctx, r.repoDB, commit.ManifestHash)
+			if err != nil {
+				return set, err
+			}
+			for _, e := range entries {
+				set.files[e.FileHash] = true
+				set.objects[objectKey(e.FileHash)] = true
+			}
+			hash = commit.ParentHash
+		}
+	}
+
+	for fileHash := range set.files {
+		record, err := db.GetFile(ctx, r.repoDB, fileHash)
+		if errors.Is(err, db.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return set, err
+		}
+		for _, c := range record.Chunks {
+			set.objects[objectKey(c.Hash)] = true
+		}
+	}
+	return set, nil
 }
 
 func (r *Repo) unreachableMetadata(ctx context.Context,

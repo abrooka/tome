@@ -8,7 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
+	"time"
 
 	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/config"
@@ -199,47 +201,141 @@ func (r *Repo) prefetchChunk(ctx context.Context, chunk chunker.Chunk) error {
 	return nil
 }
 
-// pruneObjectCache removes cached objects not referenced by keep (keyed by the
-// remote object key) and returns how many it removed, or would remove.
-func (r *Repo) pruneObjectCache(keep map[string]bool, dryRun bool) (int, error) {
+// CacheTrim reports how a local object cache trim went. Sizes are bytes.
+type CacheTrim struct {
+	DryRun         bool
+	Removed        int
+	RemovedBytes   int64
+	Remaining      int
+	RemainingBytes int64
+}
+
+type cacheFile struct {
+	path string
+	key  string
+	size int64
+	mod  time.Time
+}
+
+// cacheFiles lists the objects in the local cache, ignoring temp files of
+// cache fills in progress.
+func (r *Repo) cacheFiles() ([]cacheFile, error) {
 	root := filepath.Join(r.Worktree, ".tome", "objects")
-	entries, err := os.ReadDir(root)
+	dirs, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
+		return nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
-	removed := 0
-	for _, dir := range entries {
-		if !dir.IsDir() {
+	var files []cacheFile
+	for _, dir := range dirs {
+		if !dir.IsDir() || len(dir.Name()) != 2 {
 			continue
 		}
 		dirPath := filepath.Join(root, dir.Name())
-		files, err := os.ReadDir(dirPath)
+		entries, err := os.ReadDir(dirPath)
 		if err != nil {
-			return removed, err
+			return nil, err
 		}
-		for _, f := range files {
-			if f.IsDir() {
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() || len(name) != 64 {
 				continue
 			}
-			key := "objects/" + dir.Name() + "/" + f.Name()
-			if keep[key] {
+			info, err := e.Info()
+			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			removed++
-			if dryRun {
-				continue
+			if err != nil {
+				return nil, err
 			}
-			if err := os.Remove(filepath.Join(dirPath, f.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return removed, err
-			}
-		}
-		if !dryRun {
-			_ = os.Remove(dirPath)
+			files = append(files, cacheFile{
+				path: filepath.Join(dirPath, name),
+				key:  "objects/" + dir.Name() + "/" + name,
+				size: info.Size(),
+				mod:  info.ModTime(),
+			})
 		}
 	}
-	return removed, nil
+	return files, nil
+}
+
+// trimObjectCache removes cached objects that keep (keyed by remote object
+// key) does not protect, oldest first, until the cache is at most maxBytes.
+// A zero maxBytes removes every unprotected entry. Entries keep protects are
+// never removed; if they alone exceed maxBytes the result reports the
+// remaining size as it is.
+func (r *Repo) trimObjectCache(keep map[string]bool, maxBytes int64, dryRun bool) (CacheTrim, error) {
+	files, err := r.cacheFiles()
+	if err != nil {
+		return CacheTrim{DryRun: dryRun}, err
+	}
+
+	var evict []cacheFile
+	trim := CacheTrim{DryRun: dryRun, Remaining: len(files)}
+	for _, f := range files {
+		trim.RemainingBytes += f.size
+		if !keep[f.key] {
+			evict = append(evict, f)
+		}
+	}
+	sort.Slice(evict, func(i, j int) bool {
+		if !evict[i].mod.Equal(evict[j].mod) {
+			return evict[i].mod.Before(evict[j].mod)
+		}
+		return evict[i].key < evict[j].key
+	})
+
+	for _, f := range evict {
+		if maxBytes > 0 && trim.RemainingBytes <= maxBytes {
+			break
+		}
+		if !dryRun {
+			if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return trim, fmt.Errorf("remove cached object %s: %w", f.key, err)
+			}
+		}
+		trim.Removed++
+		trim.RemovedBytes += f.size
+		trim.RemainingBytes -= f.size
+		trim.Remaining--
+	}
+
+	if !dryRun {
+		if err := r.removeEmptyCacheDirs(); err != nil {
+			return trim, err
+		}
+	}
+	return trim, nil
+}
+
+func (r *Repo) removeEmptyCacheDirs() error {
+	root := filepath.Join(r.Worktree, ".tome", "objects")
+	dirs, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, dir := range dirs {
+		if dir.IsDir() {
+			_ = os.Remove(filepath.Join(root, dir.Name()))
+		}
+	}
+	return nil
+}
+
+// TrimCache bounds the local object cache by evicting entries no local ref
+// reaches, oldest first. Objects a local branch needs are never removed, so
+// unpushed commits keep the content their push will upload. It works in both
+// modes; a zero maxBytes evicts every unreferenced entry.
+func (r *Repo) TrimCache(ctx context.Context, maxBytes int64, dryRun bool) (CacheTrim, error) {
+	reachable, err := r.reachableSets(ctx)
+	if err != nil {
+		return CacheTrim{DryRun: dryRun}, err
+	}
+	return r.trimObjectCache(reachable.objects, maxBytes, dryRun)
 }

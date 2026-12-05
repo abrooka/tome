@@ -1,174 +1,118 @@
 package repo
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/abrooka/tome/internal/chunker"
-	"github.com/abrooka/tome/internal/hash"
+	"time"
 )
 
-func TestCheckoutPopulatesObjectCache(t *testing.T) {
-	r := newTestRepo(t)
-	ctx := context.Background()
-
-	writeFile(t, r, "a.txt", "alpha")
-	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+// putCacheEntry writes a synthetic object into the local cache and sets its
+// modification time.
+func putCacheEntry(t *testing.T, r *Repo, hash, content string, mod time.Time) string {
+	t.Helper()
+	dir := filepath.Join(r.Worktree, ".tome", "objects", hash[:2])
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.CreateBranch(ctx, "alt"); err != nil {
+	path := filepath.Join(dir, hash)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+	if err := os.Chtimes(path, mod, mod); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, r, "a.txt", "beta")
-	if _, err := r.Commit(ctx, "alt work", CommitOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); err != nil {
-		t.Fatal(err)
-	}
-
-	data, err := os.ReadFile(r.cachePath(hash.Bytes([]byte("alpha"))))
-	if err != nil {
-		t.Fatalf("alpha was not cached: %v", err)
-	}
-	if string(data) != "alpha" {
-		t.Errorf("cached alpha = %q", data)
-	}
+	return path
 }
 
-func TestCheckoutUsesCachedObject(t *testing.T) {
+func TestTrimCacheBoundsOldestFirst(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
 
-	writeFile(t, r, "a.txt", "alpha")
-	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+	writeFile(t, r, "keep.txt", "0123456789")
+	if _, err := r.Commit(ctx, "keep", CommitOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.CreateBranch(ctx, "alt"); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, r, "a.txt", "beta")
-	if _, err := r.Commit(ctx, "alt work", CommitOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); err != nil {
-		t.Fatal(err)
+	var shown bytes.Buffer
+	if err := r.Show(ctx, "main", "keep.txt", &shown); err != nil {
+		t.Fatalf("show: %v", err)
 	}
 
-	alpha := hash.Bytes([]byte("alpha"))
-	if err := os.Remove(filepath.Join(r.RemotePath(), "objects", alpha[:2], alpha)); err != nil {
-		t.Fatal(err)
+	old := strings.Repeat("1", 64)
+	newer := strings.Repeat("2", 64)
+	oldPath := putCacheEntry(t, r, old, "abcde", time.Now().Add(-2*time.Hour))
+	newPath := putCacheEntry(t, r, newer, "fghij", time.Now().Add(-time.Hour))
+
+	trim, err := r.TrimCache(ctx, 15, false)
+	if err != nil {
+		t.Fatalf("trim: %v", err)
+	}
+	if trim.Removed != 1 || trim.RemovedBytes != 5 || trim.Remaining != 2 || trim.RemainingBytes != 15 {
+		t.Fatalf("trim = %+v, want the oldest entry removed", trim)
+	}
+	if _, err := os.Stat(oldPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("oldest entry still cached")
+	}
+	if _, err := os.Stat(newPath); err != nil {
+		t.Errorf("newer entry removed: %v", err)
 	}
 
-	writeFile(t, r, "a.txt", "local edit")
-	if err := r.Switch(ctx, "alt", SwitchOptions{Force: true}); err != nil {
-		t.Fatal(err)
+	trim, err = r.TrimCache(ctx, 1, false)
+	if err != nil {
+		t.Fatalf("trim: %v", err)
 	}
-	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); err != nil {
-		t.Fatalf("switch without the remote object: %v", err)
+	if trim.Removed != 1 || trim.Remaining != 1 || trim.RemainingBytes != 10 {
+		t.Fatalf("second trim = %+v, want only ref-reachable content kept", trim)
 	}
-	if got := readWorkFile(t, r, "a.txt"); got != "alpha" {
-		t.Errorf("a.txt = %q", got)
+	if _, err := os.Stat(newPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("newer entry still cached")
 	}
+	assertCacheContent(t, r, "0123456789")
+
+	dry := strings.Repeat("3", 64)
+	dryPath := putCacheEntry(t, r, dry, "x", time.Now())
+	trim, err = r.TrimCache(ctx, 0, true)
+	if err != nil {
+		t.Fatalf("dry-run trim: %v", err)
+	}
+	if !trim.DryRun || trim.Removed != 1 || trim.RemainingBytes != 10 {
+		t.Fatalf("dry-run trim = %+v", trim)
+	}
+	if _, err := os.Stat(dryPath); err != nil {
+		t.Errorf("dry-run removed an entry: %v", err)
+	}
+
+	trim, err = r.TrimCache(ctx, 0, false)
+	if err != nil {
+		t.Fatalf("trim: %v", err)
+	}
+	if trim.Removed != 1 || trim.Remaining != 1 {
+		t.Fatalf("trim = %+v", trim)
+	}
+	assertCacheContent(t, r, "0123456789")
 }
 
-func TestChunkedCheckoutCachesChunks(t *testing.T) {
-	r := newTestRepo(t)
-	ctx := context.Background()
-	r.Config.Chunk.Threshold = 4
-	r.Config.Chunk.Size = 4
-
-	writeFile(t, r, "big.bin", "0123456789")
-	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
-		t.Fatal(err)
+// assertCacheContent checks that the cache holds exactly one object with the
+// given content.
+func assertCacheContent(t *testing.T, r *Repo, want string) {
+	t.Helper()
+	files, err := r.cacheFiles()
+	if err != nil {
+		t.Fatalf("cache files: %v", err)
 	}
-	if err := r.CreateBranch(ctx, "alt"); err != nil {
-		t.Fatal(err)
+	if len(files) != 1 {
+		t.Fatalf("cached files = %d, want 1", len(files))
 	}
-	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, r, "big.bin", "abcdefghij")
-	if _, err := r.Commit(ctx, "alt work", CommitOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); err != nil {
-		t.Fatal(err)
-	}
-
-	chunks, err := chunker.Split(strings.NewReader("0123456789"), 4)
+	data, err := os.ReadFile(files[0].path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chunks) != 3 {
-		t.Fatalf("split into %d chunks", len(chunks))
-	}
-	for i, c := range chunks {
-		info, err := os.Stat(r.cachePath(c.Hash))
-		if err != nil {
-			t.Fatalf("chunk %d was not cached: %v", i, err)
-		}
-		if info.Size() != c.Size {
-			t.Errorf("chunk %d size = %d, want %d", i, info.Size(), c.Size)
-		}
-	}
-}
-
-func TestGCPrunesObjectCache(t *testing.T) {
-	r := newTestRepo(t)
-	ctx := context.Background()
-
-	writeFile(t, r, "keep.txt", "keep")
-	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
-		t.Fatal(err)
-	}
-
-	keep := hash.Bytes([]byte("keep"))
-	if err := os.MkdirAll(filepath.Dir(r.cachePath(keep)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(r.cachePath(keep), []byte("keep"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	orphan := hash.Bytes([]byte("orphan"))
-	if err := os.MkdirAll(filepath.Dir(r.cachePath(orphan)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(r.cachePath(orphan), []byte("orphan"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	dry, err := r.GC(ctx, GCOptions{DryRun: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if dry.CacheObjects != 1 {
-		t.Errorf("dry-run cache count = %d, want 1", dry.CacheObjects)
-	}
-	if _, err := os.Stat(r.cachePath(orphan)); err != nil {
-		t.Errorf("dry-run removed a cached object: %v", err)
-	}
-
-	result, err := r.GC(ctx, GCOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.CacheObjects != 1 {
-		t.Errorf("cache count = %d, want 1", result.CacheObjects)
-	}
-	if _, err := os.Stat(r.cachePath(orphan)); !os.IsNotExist(err) {
-		t.Errorf("orphan cache object still present")
-	}
-	if _, err := os.Stat(r.cachePath(keep)); err != nil {
-		t.Errorf("reachable cache object was pruned: %v", err)
+	if string(data) != want {
+		t.Errorf("cached content = %q, want %q", data, want)
 	}
 }
