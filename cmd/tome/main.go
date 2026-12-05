@@ -1,14 +1,20 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"tome/internal/cli"
 )
 
 func main() {
-	if err := cli.Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := cli.Execute(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "tome:", err)
 		os.Exit(1)
 	}

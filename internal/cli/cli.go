@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
+
 	"github.com/spf13/cobra"
 )
 
 // Execute runs the root command.
-func Execute() error {
-	return newRootCmd().Execute()
+func Execute(ctx context.Context) error {
+	return newRootCmd().ExecuteContext(ctx)
 }
 
 func newRootCmd() *cobra.Command {
@@ -20,6 +22,7 @@ func newRootCmd() *cobra.Command {
 
 	cmd.AddCommand(newVersionCmd())
 	cmd.AddCommand(newInitCmd())
+	cmd.AddCommand(newServeCmd())
 	addStubCommands(cmd)
 
 	return cmd
