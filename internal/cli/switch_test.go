@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -53,7 +54,7 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runSwitch(ctx, &out, work, "alt", false, true); err != nil {
+	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would switch to branch alt, change 1 file; checkout at ") {
@@ -71,18 +72,38 @@ func TestRunSwitchDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true); err != nil {
+	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run with local changes: %v", err)
 	}
 	if !strings.Contains(out.String(), "would be blocked by 1 local change:\n  asset.bin\n") {
 		t.Errorf("blocked dry-run output = %q", out.String())
 	}
+
+	out.Reset()
+	if err := runSwitch(ctx, &out, work, "alt", false, true, true); err != nil {
+		t.Fatalf("switch dry-run --json: %v", err)
+	}
+	var plan struct {
+		AlreadyOn bool     `json:"already_on"`
+		Branch    string   `json:"branch"`
+		Files     int      `json:"files"`
+		Conflicts []string `json:"conflicts"`
+		Commit    string   `json:"commit"`
+	}
+	if err := json.NewDecoder(&out).Decode(&plan); err != nil {
+		t.Fatalf("decode switch JSON: %v", err)
+	}
+	if plan.AlreadyOn || plan.Branch != "alt" || plan.Files != 1 || len(plan.Commit) != 64 ||
+		len(plan.Conflicts) != 1 || plan.Conflicts[0] != "asset.bin" {
+		t.Errorf("JSON plan = %+v", plan)
+	}
+
 	if err := os.WriteFile(filepath.Join(work, "asset.bin"), []byte("v1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, false); err != nil {
+	if err := runSwitch(ctx, &out, work, "alt", false, false, false); err != nil {
 		t.Fatalf("switch: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "switched to branch alt" {
@@ -97,10 +118,31 @@ func TestRunSwitchDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runSwitch(ctx, &out, work, "alt", false, true); err != nil {
+	if err := runSwitch(ctx, &out, work, "alt", false, true, false); err != nil {
 		t.Fatalf("switch dry-run on the current branch: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "already on branch alt" {
 		t.Errorf("current-branch dry-run = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runSwitch(ctx, &out, work, "alt", false, true, true); err != nil {
+		t.Fatalf("switch dry-run --json on the current branch: %v", err)
+	}
+	var same struct {
+		AlreadyOn bool     `json:"already_on"`
+		Branch    string   `json:"branch"`
+		Conflicts []string `json:"conflicts"`
+	}
+	if err := json.NewDecoder(&out).Decode(&same); err != nil {
+		t.Fatalf("decode switch JSON: %v", err)
+	}
+	if !same.AlreadyOn || same.Branch != "alt" || same.Conflicts == nil || len(same.Conflicts) != 0 {
+		t.Errorf("current-branch JSON = %+v", same)
+	}
+
+	if err := runSwitch(ctx, &out, work, "alt", false, false, true); err == nil ||
+		!strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("switch --json error = %v", err)
 	}
 }

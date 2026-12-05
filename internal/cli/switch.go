@@ -13,7 +13,7 @@ import (
 )
 
 func newSwitchCmd() *cobra.Command {
-	var force, dryRun bool
+	var force, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "switch <branch>",
@@ -26,16 +26,28 @@ func newSwitchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runSwitch(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun)
+			return runSwitch(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun, asJSON)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without switching")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the preview as JSON (requires --dry-run)")
 	return cmd
 }
 
-func runSwitch(ctx context.Context, out io.Writer, worktree, name string, force, dryRun bool) error {
+type switchPlanJSON struct {
+	AlreadyOn bool     `json:"already_on"`
+	Branch    string   `json:"branch"`
+	Files     int      `json:"files"`
+	Conflicts []string `json:"conflicts"`
+	Commit    string   `json:"commit"`
+}
+
+func runSwitch(ctx context.Context, out io.Writer, worktree, name string, force, dryRun, asJSON bool) error {
+	if asJSON && !dryRun {
+		return errors.New("--json applies to --dry-run previews only")
+	}
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -49,6 +61,19 @@ func runSwitch(ctx context.Context, out io.Writer, worktree, name string, force,
 		}
 		if err != nil {
 			return err
+		}
+		if asJSON {
+			conflicts := plan.Conflicts
+			if conflicts == nil {
+				conflicts = []string{}
+			}
+			return writeJSON(out, switchPlanJSON{
+				AlreadyOn: plan.AlreadyOn,
+				Branch:    plan.Branch,
+				Files:     plan.Files,
+				Conflicts: conflicts,
+				Commit:    plan.CommitHash,
+			})
 		}
 		if plan.AlreadyOn {
 			fmt.Fprintf(out, "already on branch %s\n", plan.Branch)
