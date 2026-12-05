@@ -47,6 +47,7 @@ tome commit -m "first snapshot"
 tome log
 
 tome branch alt
+tome switch --dry-run alt              # report the files a switch would change
 tome switch alt
 # ... edit files ...
 tome commit -m "alt work"

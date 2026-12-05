@@ -203,6 +203,9 @@ manual and can be rewritten as items land.
   server pass in server mode, and the cache trim totals.
 - JSON audit log: `tome serve --audit-json` writes one JSON object per request
   with time, remote, method, path, status and duration.
+- Switch preview: `tome switch <branch> --dry-run` reports the files the
+  checkout would change and the local paths that would block it, without
+  creating a local ref or touching the work tree.
 
 ## Known gaps
 
@@ -210,5 +213,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Switch preview: `tome switch <branch> --dry-run` reports the files it would
-   change and the local paths that would block the checkout.
+1. Switch preview as JSON: `tome switch <branch> --dry-run --json` returns the
+   target branch, files, conflicts and commit.

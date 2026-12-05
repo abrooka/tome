@@ -42,6 +42,7 @@ tome commit -m "first snapshot"
 tome log
 
 tome branch alt
+tome switch --dry-run alt              # 预览切换会变更的文件
 tome switch alt
 # ... 修改文件 ...
 tome commit -m "alt work"
