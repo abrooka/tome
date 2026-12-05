@@ -62,6 +62,8 @@ tome restore --force main:asset.psd   # one file back into the work tree
 
 `tome branch --delete` refuses to remove a branch whose commits no other
 branch or fetched upstream reaches; add `--force` to delete it anyway.
+`tome branch --delete <name> --dry-run` reports the same verdict without
+deleting anything.
 
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.
@@ -130,9 +132,9 @@ in an S3-compatible store.
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
-listings, `verify`, `gc`, `pull --dry-run`, `push --dry-run`, `switch --dry-run`,
-`rebase --dry-run`, `restore --dry-run` and `export --dry-run` accept `--json`
-for machine-readable output.
+listings, `branch --delete --dry-run`, `verify`, `gc`, `pull --dry-run`,
+`push --dry-run`, `switch --dry-run`, `rebase --dry-run`, `restore --dry-run`
+and `export --dry-run` accept `--json` for machine-readable output.
 
 ## How data is stored
 

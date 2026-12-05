@@ -236,6 +236,11 @@ manual and can be rewritten as items land.
 - Branch delete guard: `tome branch --delete` refuses to remove a branch
   whose head no other local ref or fetched upstream reaches; `--force`
   overrides.
+- Branch delete preview: `tome branch --delete <name> --dry-run` reports
+  whether the branch can be removed or needs `--force`, without deleting
+  anything.
+- Branch delete preview as JSON: `tome branch --delete <name> --dry-run
+  --json` returns `branch`, `blocked` and `commit`.
 
 ## Known gaps
 
@@ -243,5 +248,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Branch delete preview: `tome branch --delete <name> --dry-run` reports
-   whether the branch can be removed or needs `--force`.
+1. Checkout progress: `switch`, `pull` and `restore` report how many files
+   and bytes they have written so far for large assets instead of staying
+   silent until they finish.

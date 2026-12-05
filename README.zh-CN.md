@@ -56,7 +56,8 @@ tome restore --force main:asset.psd   # 把一个文件写回工作树
 ```
 
 `tome branch --delete` 拒绝删除提交未被其他分支或已获取的上游引用的分支；加 `--force`
-可以强制删除。
+可以强制删除。`tome branch --delete <name> --dry-run` 会报告同样的判断，但不删除任何
+东西。
 
 初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
 去重依然有效。
@@ -123,9 +124,10 @@ tome log           # 未推送的提交会被标记
 | `serve` | 运行协调服务端 |
 
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
-`log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`verify`、`gc`、
-`pull --dry-run`、`push --dry-run`、`switch --dry-run`、`rebase --dry-run`、
-`restore --dry-run` 以及 `export --dry-run` 支持 `--json`，输出可供其他程序解析。
+`log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`branch --delete
+--dry-run`、`verify`、`gc`、`pull --dry-run`、`push --dry-run`、`switch --dry-run`、
+`rebase --dry-run`、`restore --dry-run` 以及 `export --dry-run` 支持 `--json`，
+输出可供其他程序解析。
 
 ## 数据如何存储
 
