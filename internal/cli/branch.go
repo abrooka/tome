@@ -15,7 +15,7 @@ import (
 )
 
 func newBranchCmd() *cobra.Command {
-	var deleteFlag, moveFlag, force, asJSON bool
+	var deleteFlag, moveFlag, force, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "branch [name]",
@@ -28,6 +28,9 @@ func newBranchCmd() *cobra.Command {
 			if force && !deleteFlag {
 				return errors.New("--force requires --delete")
 			}
+			if dryRun && !deleteFlag {
+				return errors.New("--dry-run requires --delete")
+			}
 			if deleteFlag && len(args) != 1 {
 				return errors.New("usage: tome branch --delete <name>")
 			}
@@ -37,8 +40,9 @@ func newBranchCmd() *cobra.Command {
 			if !deleteFlag && !moveFlag && len(args) > 1 {
 				return errors.New("usage: tome branch [name]")
 			}
-			if asJSON && (deleteFlag || moveFlag || len(args) > 0) {
-				return errors.New("--json applies to the branch listing only")
+			listing := !deleteFlag && !moveFlag && len(args) == 0
+			if asJSON && !listing && !(deleteFlag && dryRun) {
+				return errors.New("--json applies to the branch listing and the delete preview only")
 			}
 
 			worktree, err := os.Getwd()
@@ -54,6 +58,25 @@ func newBranchCmd() *cobra.Command {
 			out := cmd.OutOrStdout()
 			switch {
 			case deleteFlag:
+				if dryRun {
+					plan, err := r.BranchDeleteDryRun(cmd.Context(), args[0])
+					if err != nil {
+						return err
+					}
+					if asJSON {
+						return writeJSON(out, branchDeleteJSON{
+							Branch:  plan.Branch,
+							Blocked: plan.Blocked,
+							Commit:  plan.CommitHash,
+						})
+					}
+					if plan.Blocked {
+						fmt.Fprintf(out, "branch %s has commits no other branch reaches; use --force to delete it\n", plan.Branch)
+					} else {
+						fmt.Fprintf(out, "would delete branch %s\n", plan.Branch)
+					}
+					return nil
+				}
 				if err := r.DeleteBranch(cmd.Context(), args[0], force); err != nil {
 					return err
 				}
@@ -80,7 +103,8 @@ func newBranchCmd() *cobra.Command {
 	cmd.Flags().BoolVarP(&deleteFlag, "delete", "d", false, "delete a branch")
 	cmd.Flags().BoolVarP(&moveFlag, "move", "m", false, "rename a branch")
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "delete a branch whose commits no other branch reaches")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the branch listing as JSON")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report whether the branch can be deleted")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the branch listing or delete preview as JSON")
 	return cmd
 }
 
@@ -89,6 +113,12 @@ type branchJSON struct {
 	Commit    string `json:"commit"`
 	UpdatedAt string `json:"updated_at,omitempty"`
 	Current   bool   `json:"current"`
+}
+
+type branchDeleteJSON struct {
+	Branch  string `json:"branch"`
+	Blocked bool   `json:"blocked"`
+	Commit  string `json:"commit"`
 }
 
 func listBranches(ctx context.Context, out io.Writer, r *repo.Repo, asJSON bool) error {

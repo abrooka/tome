@@ -214,3 +214,55 @@ func TestDeleteBranchKeptByUpstream(t *testing.T) {
 		t.Fatalf("delete pushed branch: %v", err)
 	}
 }
+
+func TestBranchDeleteDryRun(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "v1")
+	first, err := r.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := r.BranchDeleteDryRun(ctx, "alt")
+	if err != nil {
+		t.Fatalf("BranchDeleteDryRun: %v", err)
+	}
+	if plan.Blocked || plan.CommitHash != first {
+		t.Errorf("plan = %+v", plan)
+	}
+
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "a.txt", "v2")
+	second, err := r.Commit(ctx, "second", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "main", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	plan, err = r.BranchDeleteDryRun(ctx, "alt")
+	if err != nil {
+		t.Fatalf("BranchDeleteDryRun: %v", err)
+	}
+	if !plan.Blocked || plan.CommitHash != second {
+		t.Errorf("plan = %+v", plan)
+	}
+	if _, err := db.GetRef(ctx, r.repoDB, "alt"); err != nil {
+		t.Errorf("dry run removed the ref: %v", err)
+	}
+
+	if _, err := r.BranchDeleteDryRun(ctx, BranchMain); err == nil ||
+		!strings.Contains(err.Error(), "current branch") {
+		t.Errorf("current branch error = %v", err)
+	}
+	if _, err := r.BranchDeleteDryRun(ctx, "missing"); err == nil ||
+		!strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("missing branch error = %v", err)
+	}
+}

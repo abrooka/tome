@@ -65,6 +65,33 @@ func (r *Repo) DeleteBranch(ctx context.Context, name string, force bool) error 
 	return db.DeleteRef(ctx, r.repoDB, name)
 }
 
+// BranchDeletePlan reports whether a branch can be deleted without force.
+type BranchDeletePlan struct {
+	Branch     string
+	Blocked    bool
+	CommitHash string
+}
+
+// BranchDeleteDryRun reports whether DeleteBranch would refuse name for
+// orphaning commits. It writes nothing.
+func (r *Repo) BranchDeleteDryRun(ctx context.Context, name string) (BranchDeletePlan, error) {
+	if name == r.Config.Branch {
+		return BranchDeletePlan{}, fmt.Errorf("cannot delete the current branch %q; switch first", name)
+	}
+	ref, err := db.GetRef(ctx, r.repoDB, name)
+	if errors.Is(err, db.ErrNotFound) {
+		return BranchDeletePlan{}, fmt.Errorf("branch %q does not exist", name)
+	}
+	if err != nil {
+		return BranchDeletePlan{}, err
+	}
+	safe, err := r.branchKeptElsewhere(ctx, name, ref.CommitHash)
+	if err != nil {
+		return BranchDeletePlan{}, err
+	}
+	return BranchDeletePlan{Branch: name, Blocked: !safe, CommitHash: ref.CommitHash}, nil
+}
+
 // branchKeptElsewhere reports whether commit is reachable from another local
 // ref or from the branch's fetched upstream.
 func (r *Repo) branchKeptElsewhere(ctx context.Context, name, commit string) (bool, error) {
