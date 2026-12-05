@@ -109,11 +109,13 @@ blob。Rebase 后按常规检出规则把工作树更新到新头。中止时分
 - `GET /v1/repos` 返回每个仓库的用量：
   `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096}], "limits":
   {"objects": 0, "bytes": 0}}`。限制为 0 表示不限制。
+- `GET /v1/repos/<name>/refs` 按名称排序列出仓库的分支（名称、提交和修订号）。
 - `DELETE /v1/repos/<name>` 删除仓库的对象和元数据。仓库级 ACL token 会收到 403。
 
 在服务端模式的工作副本中，`tome remote list` 打印每个仓库的对象数、字节数和限制；
-`tome remote remove <name> --yes` 使用配置的 endpoint 和 token 删除仓库。删除是硬删除，
-且不与并发请求协调；仍指向该仓库的工作副本保留本地数据，之后的 push 会重新创建它。
+`tome remote branches [repo]` 列出分支（默认是配置的仓库）；`tome remote remove
+<name> --yes` 使用配置的 endpoint 和 token 删除仓库。删除是硬删除，且不与并发请求
+协调；仍指向该仓库的工作副本保留本地数据，之后的 push 会重新创建它。
 
 ## 远端垃圾回收
 

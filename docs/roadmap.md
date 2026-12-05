@@ -95,6 +95,9 @@ manual and can be rewritten as items land.
   uploads that would exceed either limit with 413; usage is counted from
   storage on the first upload per process and recounted after gc. `tome remote
   list` reports each repository's object and byte usage against the limits.
+- Branch inventory: `GET /v1/repos/{repo}/refs` returns the repository's
+  branches with their commits and revisions; `tome remote branches [repo]`
+  prints them.
 
 ## Known gaps
 
@@ -113,8 +116,11 @@ manual and can be rewritten as items land.
   interrupted delete can leave metadata that points at removed objects.
 - Quota usage is counted per server process and covers objects only; metadata
   and in-flight uploads are not part of the count.
+- Read routes against a repository that does not exist create its metadata
+  directory on the server, so browsing or listing a missing repository leaves
+  an empty one behind.
 
 ## Next milestones
 
-1. Server branch inventory: `GET /v1/repos/{repo}/refs` lists a repository's
-   branches with their commits, exposed as `tome remote branches`.
+1. Read-only requests must not create repositories: return 404 for missing
+   repositories on GET and HEAD routes, and create metadata only on writes.
