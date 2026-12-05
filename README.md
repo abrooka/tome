@@ -65,9 +65,9 @@ branch or fetched upstream reaches; add `--force` to delete it anyway.
 `tome branch --delete <name> --dry-run` reports the same verdict without
 deleting anything.
 
-`switch`, `pull`, `restore` and `clone` print progress to a terminal's
-standard error while they write files; command results stay on standard
-output.
+`switch`, `pull`, `restore`, `clone` and `export` print progress to a
+terminal's standard error while they write files; command results stay on
+standard output.
 
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.

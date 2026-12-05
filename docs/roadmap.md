@@ -249,6 +249,8 @@ manual and can be rewritten as items land.
   a terminal, so redirected logs and pipes stay clean.
 - Clone progress: `tome clone` shows the same file and byte progress while it
   materializes the working copy.
+- Export progress: `tome export` reports the same file and byte progress while
+  it materializes a snapshot.
 
 ## Known gaps
 
@@ -256,5 +258,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Export progress: `tome export` shares the same file and byte progress while
-   it materializes a snapshot.
+1. Upload progress: `tome push` reports objects and bytes sent as it uploads,
+   like the file writes it already reports after checkout.

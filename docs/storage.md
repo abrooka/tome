@@ -199,7 +199,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   export, without touching the directory. `--json` prints the same plan as
   `commit`, `files`, `unchanged`, `removed` and `blocked`. Before removing or
   writing anything, `tome export` checks every target for exclusive access, so
-  an open file stops the export with an error naming it.
+  an open file stops the export with an error naming it. While it writes,
+  export reports files and bytes to a terminal's standard error, like
+  checkout.
 - `tome remote migrate <path>` copies every object and the repository metadata
   to a new local remote, hashing each object as it goes. Objects already
   present at the destination are re-hashed instead of copied, so an interrupted

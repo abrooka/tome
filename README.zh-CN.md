@@ -59,8 +59,8 @@ tome restore --force main:asset.psd   # 把一个文件写回工作树
 可以强制删除。`tome branch --delete <name> --dry-run` 会报告同样的判断，但不删除任何
 东西。
 
-`switch`、`pull`、`restore` 和 `clone` 在写文件时把进度输出到标准错误（仅当标准
-错误是终端）；命令结果仍在标准输出。
+`switch`、`pull`、`restore`、`clone` 和 `export` 在写文件时把进度输出到标准错误
+（仅当标准错误是终端）；命令结果仍在标准输出。
 
 初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
 去重依然有效。
