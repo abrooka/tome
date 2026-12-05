@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,13 @@ import (
 
 	"github.com/abrooka/tome/internal/repo"
 )
+
+type restoreJSON struct {
+	Commit    string   `json:"commit"`
+	Files     []string `json:"files"`
+	Unchanged []string `json:"unchanged"`
+	Blocked   []string `json:"blocked"`
+}
 
 func TestRunRestore(t *testing.T) {
 	root := t.TempDir()
@@ -41,7 +49,7 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runRestore(ctx, &out, work, "main:a.txt", false, true); err != nil {
+	if err := runRestore(ctx, &out, work, "main:a.txt", false, true, false); err != nil {
 		t.Fatalf("dry run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would restore 0 files from ") ||
@@ -57,13 +65,32 @@ func TestRunRestore(t *testing.T) {
 		t.Errorf("dry run wrote %q", data)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false); err == nil ||
+	out.Reset()
+	if err := runRestore(ctx, &out, work, "main:a.txt", false, true, true); err != nil {
+		t.Fatalf("dry run json: %v", err)
+	}
+	var blocked restoreJSON
+	if err := json.Unmarshal(out.Bytes(), &blocked); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out.String())
+	}
+	if len(blocked.Commit) != 64 {
+		t.Errorf("commit = %q", blocked.Commit)
+	}
+	if blocked.Files == nil || blocked.Unchanged == nil || blocked.Blocked == nil {
+		t.Errorf("slices should be non-nil: %+v", blocked)
+	}
+	if len(blocked.Files) != 0 || len(blocked.Unchanged) != 0 ||
+		len(blocked.Blocked) != 1 || blocked.Blocked[0] != "a.txt" {
+		t.Errorf("json plan = %+v", blocked)
+	}
+
+	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false, false); err == nil ||
 		!strings.Contains(err.Error(), "local changes") {
 		t.Errorf("restore without force error = %v", err)
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", true, true); err != nil {
+	if err := runRestore(ctx, &out, work, "main:a.txt", true, true, false); err != nil {
 		t.Fatalf("forced dry run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would restore 1 file from ") ||
@@ -80,7 +107,20 @@ func TestRunRestore(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRestore(ctx, &out, work, "main:a.txt", true, false); err != nil {
+	if err := runRestore(ctx, &out, work, "main:a.txt", true, true, true); err != nil {
+		t.Fatalf("forced dry run json: %v", err)
+	}
+	var forced restoreJSON
+	if err := json.Unmarshal(out.Bytes(), &forced); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out.String())
+	}
+	if len(forced.Files) != 1 || forced.Files[0] != "a.txt" ||
+		len(forced.Blocked) != 0 || len(forced.Unchanged) != 0 {
+		t.Errorf("forced json plan = %+v", forced)
+	}
+
+	out.Reset()
+	if err := runRestore(ctx, &out, work, "main:a.txt", true, false, false); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
 	if out.String() != "restored a.txt\n" {
@@ -94,8 +134,12 @@ func TestRunRestore(t *testing.T) {
 		t.Errorf("content = %q", data)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "no-colon", true, false); err == nil ||
+	if err := runRestore(ctx, io.Discard, work, "no-colon", true, false, false); err == nil ||
 		!strings.Contains(err.Error(), "expected <commit>:<path>") {
 		t.Errorf("bad spec error = %v", err)
+	}
+	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false, true); err == nil ||
+		!strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("json without dry-run error = %v", err)
 	}
 }

@@ -14,7 +14,7 @@ import (
 )
 
 func newRestoreCmd() *cobra.Command {
-	var force, dryRun bool
+	var force, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "restore <commit>:<path>",
@@ -29,16 +29,27 @@ func newRestoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRestore(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun)
+			return runRestore(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun, asJSON)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "overwrite local changes")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be written without restoring")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the preview as JSON (requires --dry-run)")
 	return cmd
 }
 
-func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force, dryRun bool) error {
+type restorePlanJSON struct {
+	Commit    string   `json:"commit"`
+	Files     []string `json:"files"`
+	Unchanged []string `json:"unchanged"`
+	Blocked   []string `json:"blocked"`
+}
+
+func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force, dryRun, asJSON bool) error {
+	if asJSON && !dryRun {
+		return errors.New("--json applies to --dry-run previews only")
+	}
 	ref, filePath, ok := strings.Cut(spec, ":")
 	if !ok || ref == "" || filePath == "" {
 		return errors.New("expected <commit>:<path>")
@@ -53,6 +64,24 @@ func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force
 		plan, err := r.RestoreDryRun(ctx, ref, filePath, force)
 		if err != nil {
 			return err
+		}
+		if asJSON {
+			files, unchanged, blocked := plan.Files, plan.Unchanged, plan.Blocked
+			if files == nil {
+				files = []string{}
+			}
+			if unchanged == nil {
+				unchanged = []string{}
+			}
+			if blocked == nil {
+				blocked = []string{}
+			}
+			return writeJSON(out, restorePlanJSON{
+				Commit:    plan.CommitHash,
+				Files:     files,
+				Unchanged: unchanged,
+				Blocked:   blocked,
+			})
 		}
 		fmt.Fprintf(out, "would restore %d file%s from %s\n",
 			len(plan.Files), plural(len(plan.Files)), shortHash(plan.CommitHash))
