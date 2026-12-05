@@ -270,8 +270,9 @@ manual and can be rewritten as items land.
 - Scan progress: `tome commit` reports files hashed against the total and
   bytes hashed while it builds the snapshot, before staging begins; a large
   file reports every 64 MiB read.
-- GC progress: `tome gc` reports the metadata it prunes and the objects it
-  deletes as the local pass runs, throttled like the other progress lines.
+- GC progress: `tome gc` reports the metadata it prunes, the objects it
+  deletes and the cached objects `--max-size` evicts as the local pass runs,
+  throttled like the other progress lines.
 - Rebase progress: `tome rebase` reports commits replayed against the total,
   and the work tree update that follows reports files and bytes like a
   checkout, both on a terminal's standard error.

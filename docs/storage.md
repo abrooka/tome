@@ -163,7 +163,8 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   local branches, then removes objects nothing references. Objects newer than
   the grace period are kept, so a concurrent commit that has uploaded objects
   but not written its ref yet is safe. A terminal's standard error reports the
-  pruned metadata and the objects deleted as the local pass runs.
+  pruned metadata, the objects deleted and, with `--max-size`, the cached
+  objects evicted as the pass runs.
   `--dry-run` reports counts; `--json` returns the same counts plus the cache
   trim totals.
 - `tome verify [--local] [--remote] [--repair]`:
