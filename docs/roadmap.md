@@ -255,6 +255,8 @@ manual and can be rewritten as items land.
   it uploads, throttled like checkout progress.
 - Fetch progress: `tome fetch` reports commits received while it downloads
   metadata from the server.
+- Verification progress: `tome verify --local` reports cached objects rehashed
+  while it checks the local cache, throttled like the other progress lines.
 
 ## Known gaps
 
@@ -262,5 +264,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Verification progress: `tome verify` reports objects rehashed as it checks
-   the local cache.
+1. Commit progress: `tome commit` reports files hashed and bytes staged while
+   it records a snapshot.

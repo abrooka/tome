@@ -170,7 +170,8 @@ Reachability: refs → commits → manifests → file indexes → chunks.
     nothing is downloaded; in local mode the backend directory is read
     directly.
   - `--local`: re-hash only the objects present in the local cache;
-    `--repair` evicts corrupt entries and downloads fresh copies.
+    `--repair` evicts corrupt entries and downloads fresh copies. Progress
+    lines on standard error count the cached objects rehashed so far.
 
 ## Reading stored content
 
