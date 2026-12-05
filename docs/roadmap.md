@@ -180,6 +180,8 @@ manual and can be rewritten as items land.
 - Administration output as JSON: `tome remote list --json` returns repository
   usage and limits, and `tome verify --json` returns the verification counts,
   repairs and issues for local and server modes.
+- Remote branch listing as JSON: `tome remote branches --json` returns each
+  branch with its full commit hash and revision.
 
 ## Known gaps
 
@@ -189,5 +191,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Remote branch listing as JSON: `tome remote branches --json` returns each
-   branch with its full commit hash.
+1. Push preview: `tome push --dry-run` reports the objects and commits a push
+   would send without uploading anything or moving the branch ref.

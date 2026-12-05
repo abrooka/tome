@@ -113,8 +113,8 @@ S3 兼容存储）。
 | `serve` | 运行协调服务端 |
 
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
-`log`、`branch` 与 `remote list` 的列表输出以及 `verify` 支持 `--json`，输出可供
-其他程序解析。
+`log`、`branch`、`remote list` 与 `remote branches` 的列表输出以及 `verify` 支持
+`--json`，输出可供其他程序解析。
 
 ## 数据如何存储
 
