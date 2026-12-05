@@ -118,8 +118,8 @@ be snapshotted as a mixed tree.
 
 ### Progress
 
-`switch`, `pull` and `restore` report progress on standard error while they
-write files, so a slow large asset does not look hung. Each line names the
+`switch`, `pull`, `restore` and `clone` report progress on standard error
+while they write files, so a slow large asset does not look hung. Each line names the
 file being written, the files finished against the total and the bytes written
 so far. Lines are throttled to five per second, the last file always reports,
 and a file larger than 64 MiB reports every 64 MiB as it streams. Progress is

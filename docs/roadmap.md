@@ -247,6 +247,8 @@ manual and can be rewritten as items land.
   reporting files finished against the total and bytes written so far.
 - Terminal-aware progress: progress lines appear only when standard error is
   a terminal, so redirected logs and pipes stay clean.
+- Clone progress: `tome clone` shows the same file and byte progress while it
+  materializes the working copy.
 
 ## Known gaps
 
@@ -254,5 +256,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Clone progress: `tome clone` shows the same checkout progress while it
-   materializes the working copy.
+1. Export progress: `tome export` shares the same file and byte progress while
+   it materializes a snapshot.
