@@ -64,7 +64,8 @@ Server-side validation before accepting a ref update:
   fetching its commits and creating the local ref at the fetched head.
   `tome switch <branch> --dry-run` reports the files the checkout would change
   and the local paths that would block it, without creating a local ref,
-  touching the work tree or moving the current branch.
+  touching the work tree or moving the current branch. `--json` returns
+  `already_on`, `branch`, `files`, `conflicts` and `commit`.
 - `tome pull` fetches first, fast-forwards the local branch when the local
   head is an ancestor of the server head, and checks out the result. If the
   local branch has commits the server does not, pull refuses.

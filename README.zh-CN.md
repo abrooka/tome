@@ -119,7 +119,8 @@ tome log           # 未推送的提交会被标记
 
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
 `log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`verify`、`gc`、
-`pull --dry-run` 以及 `push --dry-run` 支持 `--json`，输出可供其他程序解析。
+`pull --dry-run`、`push --dry-run` 以及 `switch --dry-run` 支持 `--json`，输出可供
+其他程序解析。
 
 ## 数据如何存储
 

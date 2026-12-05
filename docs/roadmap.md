@@ -206,6 +206,8 @@ manual and can be rewritten as items land.
 - Switch preview: `tome switch <branch> --dry-run` reports the files the
   checkout would change and the local paths that would block it, without
   creating a local ref or touching the work tree.
+- Switch preview as JSON: `tome switch <branch> --dry-run --json` returns
+  `already_on`, `branch`, `files`, `conflicts` and `commit`.
 
 ## Known gaps
 
@@ -213,5 +215,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Switch preview as JSON: `tome switch <branch> --dry-run --json` returns the
-   target branch, files, conflicts and commit.
+1. Restore preview: `tome restore <commit>:<path> --dry-run` reports the files
+   it would write and which of them differ from the work tree.
