@@ -60,7 +60,8 @@ Server-side validation before accepting a ref update:
 
 - `tome fetch` downloads the branch's commit chain down to the first commit it
   already has, stores the metadata locally and updates the upstream ref. It
-  does not touch the work tree or the local branch.
+  does not touch the work tree or the local branch. While it runs, fetch
+  prints the commits received so far to a terminal's standard error.
 - `tome switch <branch>` checks out a branch that exists only on the server by
   fetching its commits and creating the local ref at the fetched head.
   `tome switch <branch> --dry-run` reports the files the checkout would change,

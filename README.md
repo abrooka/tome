@@ -66,8 +66,9 @@ branch or fetched upstream reaches; add `--force` to delete it anyway.
 deleting anything.
 
 `switch`, `pull`, `restore`, `clone` and `export` print progress to a
-terminal's standard error while they write files, and `push` does the same
-for uploads; command results stay on standard output.
+terminal's standard error while they write files, `push` does the same for
+uploads, and `fetch` for commits received; command results stay on standard
+output.
 
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.

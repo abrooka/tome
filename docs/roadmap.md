@@ -253,6 +253,8 @@ manual and can be rewritten as items land.
   it materializes a snapshot.
 - Upload progress: `tome push` reports objects finished and bytes sent while
   it uploads, throttled like checkout progress.
+- Fetch progress: `tome fetch` reports commits received while it downloads
+  metadata from the server.
 
 ## Known gaps
 
@@ -260,5 +262,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Fetch progress: `tome fetch` reports commits received as it downloads
-   metadata from the server.
+1. Verification progress: `tome verify` reports objects rehashed as it checks
+   the local cache.
