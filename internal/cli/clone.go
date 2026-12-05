@@ -24,7 +24,7 @@ func newCloneCmd() *cobra.Command {
 			"branch and check it out. The directory must not exist yet.",
 		Args: cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runClone(cmd.Context(), cmd.OutOrStdout(), args[2], args[0], args[1], token, branch)
+			return runClone(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args[2], args[0], args[1], token, branch)
 		},
 	}
 
@@ -33,7 +33,7 @@ func newCloneCmd() *cobra.Command {
 	return cmd
 }
 
-func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token, branch string) error {
+func runClone(ctx context.Context, out, progress io.Writer, dir, endpoint, repoID, token, branch string) error {
 	if branch != "" && !config.ValidBranchName(branch) {
 		return fmt.Errorf("invalid branch name %q", branch)
 	}
@@ -72,6 +72,7 @@ func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token, 
 			return err
 		}
 	}
+	r.Progress = newProgressReporter(progress, "checkout")
 	result, err := r.Pull(ctx, repo.PullOptions{})
 	closeErr := r.Close()
 	if err != nil {

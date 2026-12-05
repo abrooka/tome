@@ -50,7 +50,7 @@ func TestRunPullDryRun(t *testing.T) {
 	}
 
 	dst := filepath.Join(root, "clone")
-	if err := runClone(ctx, io.Discard, dst, ts.URL, "demo", "", ""); err != nil {
+	if err := runClone(ctx, io.Discard, io.Discard, dst, ts.URL, "demo", "", ""); err != nil {
 		t.Fatalf("clone: %v", err)
 	}
 
