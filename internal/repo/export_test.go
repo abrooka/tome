@@ -1,0 +1,71 @@
+package repo
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestExportMaterializesCommit(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	r.Config.Chunk.Threshold = 4
+	r.Config.Chunk.Size = 4
+
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "dir/b.txt", "beta")
+	writeFile(t, r, "big.bin", "0123456789")
+	commitHash, err := r.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "out")
+	count, err := r.Export(ctx, BranchMain, out, ExportOptions{})
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	if count != 3 {
+		t.Errorf("exported %d files, want 3", count)
+	}
+	if got := readDirFile(t, out, "a.txt"); got != "alpha" {
+		t.Errorf("a.txt = %q", got)
+	}
+	if got := readDirFile(t, out, "dir/b.txt"); got != "beta" {
+		t.Errorf("dir/b.txt = %q", got)
+	}
+	if got := readDirFile(t, out, "big.bin"); got != "0123456789" {
+		t.Errorf("big.bin = %q", got)
+	}
+
+	byPrefix := filepath.Join(t.TempDir(), "by-prefix")
+	if _, err := r.Export(ctx, strings.ToUpper(commitHash[:8]), byPrefix, ExportOptions{}); err != nil {
+		t.Fatalf("Export by prefix: %v", err)
+	}
+	if got := readDirFile(t, byPrefix, "a.txt"); got != "alpha" {
+		t.Errorf("prefix export a.txt = %q", got)
+	}
+
+	if _, err := r.Export(ctx, BranchMain, out, ExportOptions{}); !errors.Is(err, ErrExportDirNotEmpty) {
+		t.Fatalf("export into non-empty dir error = %v, want ErrExportDirNotEmpty", err)
+	}
+	if _, err := r.Export(ctx, BranchMain, out, ExportOptions{Force: true}); err != nil {
+		t.Fatalf("forced export: %v", err)
+	}
+
+	if _, err := r.Export(ctx, "deadbeef", filepath.Join(t.TempDir(), "missing"), ExportOptions{}); err == nil {
+		t.Fatal("expected error for unknown target")
+	}
+}
+
+func readDirFile(t *testing.T, dir, rel string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatalf("read %s: %v", rel, err)
+	}
+	return string(data)
+}

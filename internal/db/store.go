@@ -10,6 +10,9 @@ import (
 // ErrNotFound reports a missing row.
 var ErrNotFound = errors.New("not found")
 
+// ErrAmbiguousCommit reports a commit prefix matching more than one commit.
+var ErrAmbiguousCommit = errors.New("ambiguous commit prefix")
+
 type Ref struct {
 	Name        string
 	CommitHash  string
@@ -78,6 +81,36 @@ func GetCommit(ctx context.Context, d *sql.DB, hash string) (CommitRecord, error
 		return CommitRecord{}, err
 	}
 	return c, nil
+}
+
+// FindCommitByPrefix resolves a lowercase hex commit prefix to a full hash.
+func FindCommitByPrefix(ctx context.Context, d *sql.DB, prefix string) (string, error) {
+	rows, err := d.QueryContext(ctx, `
+		SELECT hash FROM commits WHERE hash LIKE ? ORDER BY hash LIMIT 2`, prefix+"%")
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+
+	var hashes []string
+	for rows.Next() {
+		var hash string
+		if err := rows.Scan(&hash); err != nil {
+			return "", err
+		}
+		hashes = append(hashes, hash)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	switch len(hashes) {
+	case 0:
+		return "", ErrNotFound
+	case 1:
+		return hashes[0], nil
+	default:
+		return "", ErrAmbiguousCommit
+	}
 }
 
 func ListManifestEntries(ctx context.Context, d *sql.DB, manifestHash string) ([]ManifestEntry, error) {

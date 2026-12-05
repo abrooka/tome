@@ -17,7 +17,6 @@ var stubCommands = []struct {
 	{"rebase", "Replay local commits onto the remote head"},
 	{"verify", "Verify object integrity"},
 	{"gc", "Remove unreachable objects"},
-	{"export", "Materialize a commit into a plain directory"},
 	{"remote", "Manage the remote storage"},
 }
 
