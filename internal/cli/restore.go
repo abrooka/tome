@@ -14,7 +14,7 @@ import (
 )
 
 func newRestoreCmd() *cobra.Command {
-	var force bool
+	var force, dryRun bool
 
 	cmd := &cobra.Command{
 		Use:   "restore <commit>:<path>",
@@ -29,15 +29,16 @@ func newRestoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRestore(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force)
+			return runRestore(cmd.Context(), cmd.OutOrStdout(), worktree, args[0], force, dryRun)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "overwrite local changes")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be written without restoring")
 	return cmd
 }
 
-func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force bool) error {
+func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force, dryRun bool) error {
 	ref, filePath, ok := strings.Cut(spec, ":")
 	if !ok || ref == "" || filePath == "" {
 		return errors.New("expected <commit>:<path>")
@@ -47,6 +48,30 @@ func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force
 		return err
 	}
 	defer func() { _ = r.Close() }()
+
+	if dryRun {
+		plan, err := r.RestoreDryRun(ctx, ref, filePath, force)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "would restore %d file%s from %s\n",
+			len(plan.Files), plural(len(plan.Files)), shortHash(plan.CommitHash))
+		for _, path := range plan.Files {
+			fmt.Fprintf(out, "  %s\n", path)
+		}
+		if len(plan.Unchanged) > 0 {
+			fmt.Fprintf(out, "%d file%s already match\n",
+				len(plan.Unchanged), plural(len(plan.Unchanged)))
+		}
+		if len(plan.Blocked) > 0 {
+			fmt.Fprintf(out, "%d file%s blocked by local changes; use --force to overwrite:\n",
+				len(plan.Blocked), plural(len(plan.Blocked)))
+			for _, path := range plan.Blocked {
+				fmt.Fprintf(out, "  %s\n", path)
+			}
+		}
+		return nil
+	}
 
 	restored, err := r.Restore(ctx, ref, filePath, force)
 	if err != nil {

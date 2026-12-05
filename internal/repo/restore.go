@@ -17,6 +17,49 @@ import (
 	"github.com/abrooka/tome/internal/worktree"
 )
 
+// RestorePlan reports what a restore would write.
+type RestorePlan struct {
+	CommitHash string
+	Files      []string
+	Unchanged  []string
+	Blocked    []string
+}
+
+// RestoreDryRun reports the files a restore would write, which already match,
+// and which differ from the work tree. Differing files land in Files when
+// force is set and in Blocked otherwise. It writes nothing.
+func (r *Repo) RestoreDryRun(ctx context.Context, ref, filePath string, force bool) (RestorePlan, error) {
+	commitHash, targets, err := r.restoreTargets(ctx, ref, filePath)
+	if err != nil {
+		return RestorePlan{}, err
+	}
+
+	plan := RestorePlan{CommitHash: commitHash}
+	for _, e := range targets {
+		abs := r.absPath(e.Path)
+		missing, same, err := r.restoreTargetState(abs, e)
+		if err != nil {
+			return RestorePlan{}, err
+		}
+		write := missing
+		switch {
+		case same:
+			plan.Unchanged = append(plan.Unchanged, e.Path)
+		case !missing && !force:
+			plan.Blocked = append(plan.Blocked, e.Path)
+		default:
+			write = true
+		}
+		if write && fsinfo.Locked(abs) {
+			return RestorePlan{}, fmt.Errorf("close %s before restoring it", e.Path)
+		}
+		if write {
+			plan.Files = append(plan.Files, e.Path)
+		}
+	}
+	return plan, nil
+}
+
 // Restore writes one file, or every file below a directory, from ref's
 // snapshot back into the work tree and refreshes the stat entries. Files whose
 // current bytes differ from the snapshot are only replaced when force is set.
@@ -26,15 +69,9 @@ func (r *Repo) Restore(ctx context.Context, ref, filePath string, force bool) ([
 	if err := r.resumeCheckout(ctx); err != nil {
 		return nil, err
 	}
-	commitHash, entries, err := r.manifestAt(ctx, ref)
+	_, targets, err := r.restoreTargets(ctx, ref, filePath)
 	if err != nil {
 		return nil, err
-	}
-
-	want := path.Clean(filepath.ToSlash(filePath))
-	targets := restoreMatches(entries, want)
-	if len(targets) == 0 {
-		return nil, fmt.Errorf("%q is not in commit %s", filePath, commitHash)
 	}
 
 	type restorePlan struct {
@@ -45,24 +82,16 @@ func (r *Repo) Restore(ctx context.Context, ref, filePath string, force bool) ([
 	plans := make([]restorePlan, 0, len(targets))
 	for _, e := range targets {
 		abs := r.absPath(e.Path)
-		write := true
-
-		info, statErr := os.Stat(abs)
-		switch {
-		case statErr == nil && info.IsDir():
-			return nil, fmt.Errorf("%q is a directory in the work tree", e.Path)
-		case statErr == nil:
-			sum, _, err := hash.File(abs)
-			if err != nil {
-				return nil, err
-			}
-			if sum == e.FileHash {
-				write = false
-			} else if !force {
+		missing, same, err := r.restoreTargetState(abs, e)
+		if err != nil {
+			return nil, err
+		}
+		write := missing
+		if !missing && !same {
+			if !force {
 				return nil, fmt.Errorf("%q has local changes; use --force to overwrite", e.Path)
 			}
-		case !errors.Is(statErr, fs.ErrNotExist):
-			return nil, statErr
+			write = true
 		}
 		if write && fsinfo.Locked(abs) {
 			return nil, fmt.Errorf("close %s before restoring it", e.Path)
@@ -100,6 +129,40 @@ func (r *Repo) Restore(ctx context.Context, ref, filePath string, force bool) ([
 		return restored, err
 	}
 	return restored, nil
+}
+
+// restoreTargets resolves ref's manifest and the entries a restore would
+// touch.
+func (r *Repo) restoreTargets(ctx context.Context, ref, filePath string) (string, []db.ManifestEntry, error) {
+	commitHash, entries, err := r.manifestAt(ctx, ref)
+	if err != nil {
+		return "", nil, err
+	}
+	want := path.Clean(filepath.ToSlash(filePath))
+	targets := restoreMatches(entries, want)
+	if len(targets) == 0 {
+		return "", nil, fmt.Errorf("%q is not in commit %s", filePath, commitHash)
+	}
+	return commitHash, targets, nil
+}
+
+// restoreTargetState reports whether abs is missing and whether its bytes
+// already match e. A directory in the work tree is an error.
+func (r *Repo) restoreTargetState(abs string, e db.ManifestEntry) (missing, same bool, err error) {
+	info, statErr := os.Stat(abs)
+	switch {
+	case statErr == nil && info.IsDir():
+		return false, false, fmt.Errorf("%q is a directory in the work tree", e.Path)
+	case statErr == nil:
+		sum, _, err := hash.File(abs)
+		if err != nil {
+			return false, false, err
+		}
+		return false, sum == e.FileHash, nil
+	case !errors.Is(statErr, fs.ErrNotExist):
+		return false, false, statErr
+	}
+	return true, false, nil
 }
 
 // restoreMatches prefers an exact path; otherwise it matches every entry below

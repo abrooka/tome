@@ -116,3 +116,59 @@ func TestRestoreDirectoryRestoresEveryFile(t *testing.T) {
 		t.Errorf("missing directory error = %v", err)
 	}
 }
+
+func TestRestoreDryRunClassifiesTargets(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "dir/a.txt", "one")
+	writeFile(t, r, "dir/b.txt", "two")
+	writeFile(t, r, "dir/same.txt", "same")
+	root, err := r.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(r.Worktree, "dir", "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "dir/b.txt", "local")
+
+	plan, err := r.RestoreDryRun(ctx, "main", "dir", false)
+	if err != nil {
+		t.Fatalf("RestoreDryRun: %v", err)
+	}
+	if plan.CommitHash != root {
+		t.Errorf("commit = %q, want %q", plan.CommitHash, root)
+	}
+	if want := []string{"dir/a.txt"}; !reflect.DeepEqual(plan.Files, want) {
+		t.Errorf("files = %v, want %v", plan.Files, want)
+	}
+	if want := []string{"dir/b.txt"}; !reflect.DeepEqual(plan.Blocked, want) {
+		t.Errorf("blocked = %v, want %v", plan.Blocked, want)
+	}
+	if want := []string{"dir/same.txt"}; !reflect.DeepEqual(plan.Unchanged, want) {
+		t.Errorf("unchanged = %v, want %v", plan.Unchanged, want)
+	}
+	if _, err := os.Stat(filepath.Join(r.Worktree, "dir", "a.txt")); !os.IsNotExist(err) {
+		t.Errorf("dry run wrote dir/a.txt")
+	}
+	if got := readWorkFile(t, r, "dir/b.txt"); got != "local" {
+		t.Errorf("dry run changed dir/b.txt to %q", got)
+	}
+
+	plan, err = r.RestoreDryRun(ctx, "main", "dir", true)
+	if err != nil {
+		t.Fatalf("forced RestoreDryRun: %v", err)
+	}
+	if want := []string{"dir/a.txt", "dir/b.txt"}; !reflect.DeepEqual(plan.Files, want) {
+		t.Errorf("forced files = %v, want %v", plan.Files, want)
+	}
+	if len(plan.Blocked) != 0 {
+		t.Errorf("forced blocked = %v", plan.Blocked)
+	}
+
+	if _, err := r.RestoreDryRun(ctx, "main", "nosuch", true); err == nil ||
+		!strings.Contains(err.Error(), `"nosuch" is not in commit`) {
+		t.Errorf("missing path error = %v", err)
+	}
+}

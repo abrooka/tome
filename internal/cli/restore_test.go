@@ -40,19 +40,53 @@ func TestRunRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false); err == nil ||
+	var out bytes.Buffer
+	if err := runRestore(ctx, &out, work, "main:a.txt", false, true); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	if !strings.Contains(out.String(), "would restore 0 files from ") ||
+		!strings.Contains(out.String(), "1 file blocked by local changes") ||
+		!strings.Contains(out.String(), "  a.txt\n") {
+		t.Errorf("dry run output = %q", out.String())
+	}
+	data, err := os.ReadFile(filepath.Join(work, "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "local" {
+		t.Errorf("dry run wrote %q", data)
+	}
+
+	if err := runRestore(ctx, io.Discard, work, "main:a.txt", false, false); err == nil ||
 		!strings.Contains(err.Error(), "local changes") {
 		t.Errorf("restore without force error = %v", err)
 	}
 
-	var out bytes.Buffer
-	if err := runRestore(ctx, &out, work, "main:a.txt", true); err != nil {
+	out.Reset()
+	if err := runRestore(ctx, &out, work, "main:a.txt", true, true); err != nil {
+		t.Fatalf("forced dry run: %v", err)
+	}
+	if !strings.Contains(out.String(), "would restore 1 file from ") ||
+		!strings.Contains(out.String(), "  a.txt\n") ||
+		strings.Contains(out.String(), "blocked") {
+		t.Errorf("forced dry run output = %q", out.String())
+	}
+	data, err = os.ReadFile(filepath.Join(work, "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "local" {
+		t.Errorf("forced dry run wrote %q", data)
+	}
+
+	out.Reset()
+	if err := runRestore(ctx, &out, work, "main:a.txt", true, false); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
 	if out.String() != "restored a.txt\n" {
 		t.Errorf("output = %q", out.String())
 	}
-	data, err := os.ReadFile(filepath.Join(work, "a.txt"))
+	data, err = os.ReadFile(filepath.Join(work, "a.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +94,7 @@ func TestRunRestore(t *testing.T) {
 		t.Errorf("content = %q", data)
 	}
 
-	if err := runRestore(ctx, io.Discard, work, "no-colon", true); err == nil ||
+	if err := runRestore(ctx, io.Discard, work, "no-colon", true, false); err == nil ||
 		!strings.Contains(err.Error(), "expected <commit>:<path>") {
 		t.Errorf("bad spec error = %v", err)
 	}
