@@ -37,7 +37,8 @@
       {
         "command": "tomeGraph.show",
         "category": "Tome",
-        "title": "Show Repository Graph"
+        "title": "Show Repository Graph",
+        "icon": "$(graph)"
       },
       {
         "command": "tomeGraph.refresh",
@@ -51,6 +52,19 @@
       }
     ],
     "menus": {
+      "scm/title": [
+        {
+          "command": "tomeGraph.show",
+          "group": "navigation@1"
+        }
+      ],
+      "scm/sourceControl": [
+        {
+          "command": "tomeGraph.show",
+          "when": "scmProvider == tome",
+          "group": "navigation@1"
+        }
+      ],
       "commandPalette": [
         {
           "command": "tomeGraph.fetch",

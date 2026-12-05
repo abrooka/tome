@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { readTomeConfig, TomeConfig } from "./configFile";
 import { CommitDetails, CommitFileChange, GraphPanel } from "./graphPanel";
 import { buildState, GraphState, RepoSummary } from "./model";
+import { TomeScmProvider } from "./scmProvider";
 import * as tome from "./tomeCli";
 
 const FILE_LIMIT = 300;
@@ -17,6 +18,7 @@ interface ResolvedRepo {
 let extensionUri: vscode.Uri;
 let output: vscode.OutputChannel;
 let statusBar: vscode.StatusBarItem;
+let scm: TomeScmProvider | undefined;
 let lastState: GraphState | undefined;
 let refreshing = false;
 let refreshQueued = false;
@@ -30,6 +32,10 @@ export function activate(context: vscode.ExtensionContext): void {
   statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = "tomeGraph.show";
   context.subscriptions.push(statusBar);
+  updateStatusBar(undefined);
+
+  scm = new TomeScmProvider();
+  context.subscriptions.push(scm);
 
   context.subscriptions.push(
     vscode.commands.registerCommand("tomeGraph.show", () => {
@@ -40,6 +46,14 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("tomeGraph.fetch", () => {
       void fetchRemote();
+    }),
+    vscode.commands.registerCommand("tomeGraph.commit", () => {
+      void commitFromScm();
+    }),
+    vscode.commands.registerCommand("tomeGraph.openChange", (relativePath: unknown) => {
+      if (typeof relativePath === "string" && relativePath !== "") {
+        void openFile(relativePath);
+      }
     }),
   );
 
@@ -140,7 +154,8 @@ async function refresh(showErrors: boolean): Promise<void> {
     const repo = await resolveRepo();
     if (!repo) {
       lastState = undefined;
-      statusBar.hide();
+      updateStatusBar(undefined);
+      scm?.update(undefined, undefined);
       await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", false);
       GraphPanel.current?.setError(
         "No TOME repository found in this workspace. Open a working copy or set \"tomeGraph.repositoryPath\".",
@@ -198,11 +213,13 @@ async function refresh(showErrors: boolean): Promise<void> {
     GraphPanel.current?.resetDetails();
     GraphPanel.current?.setState(state);
     updateStatusBar(state);
+    scm?.update(state, repo.root);
     await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", serverMode);
   } catch (error) {
     const message = messageOf(error);
     lastState = undefined;
-    statusBar.hide();
+    updateStatusBar(undefined);
+    scm?.update(undefined, undefined);
     output.appendLine(`[refresh] ${message}`);
     GraphPanel.current?.setError(message);
     if (showErrors) {
@@ -236,8 +253,16 @@ function summarizeRepo(repo: ResolvedRepo): RepoSummary {
   };
 }
 
-function updateStatusBar(state: GraphState): void {
-  const parts: string[] = [`$(git-branch) ${state.branch}`];
+function updateStatusBar(state: GraphState | undefined): void {
+  statusBar.command = "tomeGraph.show";
+  if (!state) {
+    statusBar.text = "$(graph) Tome Graph";
+    statusBar.tooltip = "Open the Tome graph";
+    statusBar.show();
+    return;
+  }
+
+  const parts: string[] = [`$(graph) Tome: ${state.branch}`];
   if (state.upstream) {
     if (state.upstream.ahead > 0) {
       parts.push(`$(arrow-up) ${state.upstream.ahead}`);
@@ -287,6 +312,43 @@ async function showGraph(): Promise<void> {
     panel.setState(lastState);
   }
   await refresh(false);
+}
+
+async function commitFromScm(): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    return;
+  }
+  const message = (scm?.inputBoxValue() ?? "").trim();
+  if (message === "") {
+    void vscode.window.showWarningMessage(
+      "Tome Graph: enter a commit message in the Source Control input box first.",
+    );
+    return;
+  }
+
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "tome commit",
+        cancellable: false,
+      },
+      async () => {
+        const text = await tome.commit(cliOptions(repo.root), message);
+        if (text.trim() !== "") {
+          output.appendLine(text.trim());
+        }
+      },
+    );
+    scm?.clearInput();
+    await refresh(true);
+  } catch (error) {
+    const text = messageOf(error);
+    output.appendLine(`[commit] ${text}`);
+    void vscode.window.showErrorMessage(`Tome commit failed: ${text}`);
+  }
 }
 
 async function fetchRemote(): Promise<void> {
