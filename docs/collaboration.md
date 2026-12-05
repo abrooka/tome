@@ -119,6 +119,10 @@ coordination layer:
   one with all its objects;
 - per-repository object and byte quotas on uploads.
 
+Read routes never create a repository: GET and HEAD against an unknown
+repository return 404 and leave storage untouched, while the first object,
+commit or ref write creates it.
+
 The server re-hashes each object upload and rejects content that does not match
 its key, then checks existence and sizes when a ref is advanced. Commit bundles
 are validated by re-encoding the commit and manifest and comparing hashes.

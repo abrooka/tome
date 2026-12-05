@@ -98,6 +98,9 @@ manual and can be rewritten as items land.
 - Branch inventory: `GET /v1/repos/{repo}/refs` returns the repository's
   branches with their commits and revisions; `tome remote branches [repo]`
   prints them.
+- Read-only server routes open an existing repository only: a missing
+  repository makes GET and HEAD fail with 404 instead of creating empty
+  metadata, while object, commit and ref writes still create it on first use.
 
 ## Known gaps
 
@@ -116,11 +119,10 @@ manual and can be rewritten as items land.
   interrupted delete can leave metadata that points at removed objects.
 - Quota usage is counted per server process and covers objects only; metadata
   and in-flight uploads are not part of the count.
-- Read routes against a repository that does not exist create its metadata
-  directory on the server, so browsing or listing a missing repository leaves
-  an empty one behind.
 
 ## Next milestones
 
-1. Read-only requests must not create repositories: return 404 for missing
-   repositories on GET and HEAD routes, and create metadata only on writes.
+1. Make repository deletion safe against concurrent requests: move the
+   repository directory out of the serving root in one rename, close its
+   handle, then delete the moved tree, so readers holding the handle finish on
+   the moved files and new requests see a missing repository.
