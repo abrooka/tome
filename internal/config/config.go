@@ -8,6 +8,8 @@ import (
 	"unicode"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/abrooka/tome/internal/chunker"
 )
 
 const (
@@ -51,8 +53,9 @@ type Author struct {
 }
 
 type Chunk struct {
-	Threshold int64 `toml:"threshold"`
-	Size      int64 `toml:"size"`
+	Chunker   string `toml:"chunker"`
+	Threshold int64  `toml:"threshold"`
+	Size      int64  `toml:"size"`
 }
 
 type Index struct {
@@ -73,6 +76,7 @@ func Default(mode, remotePath string) *Config {
 			Path: remotePath,
 		},
 		Chunk: Chunk{
+			Chunker:   chunker.Fixed,
 			Threshold: DefaultChunkThreshold,
 			Size:      DefaultChunkSize,
 		},
@@ -91,6 +95,9 @@ func Load(path string) (*Config, error) {
 	}
 	if c.Chunk.Size == 0 {
 		c.Chunk.Size = DefaultChunkSize
+	}
+	if c.Chunk.Chunker == "" {
+		c.Chunk.Chunker = chunker.Fixed
 	}
 	if c.Index.Mode == "" {
 		c.Index.Mode = IndexAuto
@@ -156,6 +163,9 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("unknown mode %q", c.Mode)
 	}
 
+	if !chunker.Valid(c.Chunk.Chunker) {
+		return fmt.Errorf("unknown chunk.chunker %q", c.Chunk.Chunker)
+	}
 	if c.Chunk.Size <= 0 {
 		return fmt.Errorf("chunk.size must be positive")
 	}

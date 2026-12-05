@@ -180,8 +180,12 @@ func (f FileIndex) validate() error {
 		if chunk.Size <= 0 {
 			return fmt.Errorf("chunk %d: invalid size %d", i, chunk.Size)
 		}
-		if chunk.Size > f.ChunkSize {
-			return fmt.Errorf("chunk %d: size %d exceeds chunk size %d", i, chunk.Size, f.ChunkSize)
+		maxChunk := f.ChunkSize
+		if f.Chunker == "fastcdc" {
+			maxChunk *= 4
+		}
+		if chunk.Size > maxChunk {
+			return fmt.Errorf("chunk %d: size %d exceeds chunker maximum %d", i, chunk.Size, maxChunk)
 		}
 		if f.Chunker == "fixed" && i < len(f.Chunks)-1 && chunk.Size != f.ChunkSize {
 			return fmt.Errorf("chunk %d: size %d, fixed chunker requires %d", i, chunk.Size, f.ChunkSize)

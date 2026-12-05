@@ -103,3 +103,46 @@ func TestRunInitServerMode(t *testing.T) {
 		t.Errorf("working database: %v", err)
 	}
 }
+
+func TestRunInitFastCDC(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	remote := filepath.Join(root, "remote")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	opts := initOptions{mode: config.ModeLocal, remote: remote, chunker: "fastcdc"}
+	if err := runInit(context.Background(), &out, work, opts); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(filepath.Join(work, ".tome", "config.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.Chunk.Chunker != "fastcdc" {
+		t.Errorf("chunker = %q, want fastcdc", cfg.Chunk.Chunker)
+	}
+
+	repo, err := db.Open(filepath.Join(remote, "_meta", "repo.db"))
+	if err != nil {
+		t.Fatalf("open repo db: %v", err)
+	}
+	defer func() { _ = repo.Close() }()
+
+	var chunkerName string
+	if err := repo.QueryRow("SELECT chunker FROM repo WHERE id = 1").Scan(&chunkerName); err != nil {
+		t.Fatalf("read repo: %v", err)
+	}
+	if chunkerName != "fastcdc" {
+		t.Errorf("repo chunker = %q, want fastcdc", chunkerName)
+	}
+
+	if err := runInit(context.Background(), &out, filepath.Join(root, "bad"), initOptions{
+		mode: config.ModeLocal, remote: remote, chunker: "bogus",
+	}); err == nil {
+		t.Error("expected unknown chunker error")
+	}
+}

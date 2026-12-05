@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/hash"
 )
@@ -155,4 +157,75 @@ func TestCommitChunksLargeFiles(t *testing.T) {
 	// The manifest must still reference the whole-file hash.
 	changes := status(t, r)
 	expectChanges(t, changes, nil)
+}
+
+func TestCommitFastCDCChunks(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	r.Config.Chunk.Chunker = chunker.FastCDC
+	r.Config.Chunk.Threshold = 16
+	r.Config.Chunk.Size = 16
+
+	content := make([]byte, 4096)
+	x := uint64(7)
+	for i := range content {
+		x ^= x << 13
+		x ^= x >> 7
+		x ^= x << 17
+		content[i] = byte(x)
+	}
+	writeFile(t, r, "big.bin", string(content))
+	sum := hash.Bytes(content)
+
+	if _, err := r.Commit(ctx, "fastcdc", CommitOptions{}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+
+	var layout string
+	var chunkerName string
+	var chunkSize, chunkCount int64
+	err := r.repoDB.QueryRow(`
+		SELECT layout, chunker, chunk_size, chunk_count FROM files WHERE file_hash = ?`, sum).
+		Scan(&layout, &chunkerName, &chunkSize, &chunkCount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if layout != "chunked" || chunkerName != chunker.FastCDC || chunkSize != 16 || chunkCount < 2 {
+		t.Fatalf("file row = %s %q %d %d", layout, chunkerName, chunkSize, chunkCount)
+	}
+
+	rows, err := r.repoDB.Query(`
+		SELECT chunk_hash, chunk_size FROM file_chunks WHERE file_hash = ? ORDER BY seq`, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+
+	var rebuilt []byte
+	for rows.Next() {
+		var chunkHash string
+		var size int64
+		if err := rows.Scan(&chunkHash, &size); err != nil {
+			t.Fatal(err)
+		}
+		data := readObject(t, r, chunkHash)
+		if int64(len(data)) != size {
+			t.Fatalf("chunk object size %d, want %d", len(data), size)
+		}
+		rebuilt = append(rebuilt, data...)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(rebuilt, content) {
+		t.Error("rebuilt content differs from source")
+	}
+
+	report, err := r.Verify(ctx)
+	if err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+	if len(report.Issues) != 0 {
+		t.Fatalf("issues = %v", report.Issues)
+	}
 }

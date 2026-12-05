@@ -119,3 +119,101 @@ func TestAssembleRejectsSizeMismatch(t *testing.T) {
 		t.Error("expected size mismatch error")
 	}
 }
+
+func randomContent(seed uint64, n int) []byte {
+	b := make([]byte, n)
+	x := seed
+	for i := range b {
+		x ^= x << 13
+		x ^= x >> 7
+		x ^= x << 17
+		b[i] = byte(x)
+	}
+	return b
+}
+
+func TestFastCDCChunksReassemble(t *testing.T) {
+	content := randomContent(1, 1<<20)
+	chunks, err := SplitWith(bytes.NewReader(content), FastCDC, 4096)
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(chunks) < 4 {
+		t.Fatalf("got %d chunks, want several", len(chunks))
+	}
+	var total int64
+	for i, c := range chunks {
+		total += c.Size
+		if c.Size > 4*4096 {
+			t.Errorf("chunk %d size %d exceeds maximum", i, c.Size)
+		}
+		if i < len(chunks)-1 && c.Size < 4096/4 {
+			t.Errorf("chunk %d size %d below minimum", i, c.Size)
+		}
+	}
+	if total != int64(len(content)) {
+		t.Errorf("chunks total %d, want %d", total, len(content))
+	}
+
+	var out bytes.Buffer
+	if _, err := Assemble(&out, chunks, fetcher(chunkMap(content, chunks))); err != nil {
+		t.Fatalf("assemble: %v", err)
+	}
+	if !bytes.Equal(out.Bytes(), content) {
+		t.Error("assembled content differs")
+	}
+}
+
+func TestFastCDCDeterministic(t *testing.T) {
+	content := randomContent(2, 200<<10)
+	a, err := SplitWith(bytes.NewReader(content), FastCDC, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := SplitWith(bytes.NewReader(content), FastCDC, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a) != len(b) {
+		t.Fatalf("chunk counts differ: %d vs %d", len(a), len(b))
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			t.Fatalf("chunk %d differs between runs", i)
+		}
+	}
+}
+
+func TestFastCDCResyncsAfterInsertion(t *testing.T) {
+	content := randomContent(3, 1<<20)
+	original, err := SplitWith(bytes.NewReader(content), FastCDC, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shifted := append([]byte("inserted bytes!"), content...)
+	modified, err := SplitWith(bytes.NewReader(shifted), FastCDC, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := make(map[string]bool, len(original))
+	for _, c := range original {
+		seen[c.Hash] = true
+	}
+	shared := 0
+	for _, c := range modified {
+		if seen[c.Hash] {
+			shared++
+		}
+	}
+	if shared < len(original)/2 {
+		t.Errorf("only %d of %d chunks shared after insertion", shared, len(original))
+	}
+}
+
+func TestIterateRejectsUnknownChunker(t *testing.T) {
+	if _, err := SplitWith(bytes.NewReader(nil), "bogus", 4); err == nil {
+		t.Error("expected unknown chunker error")
+	}
+}

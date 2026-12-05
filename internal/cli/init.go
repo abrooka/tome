@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 )
@@ -25,6 +26,7 @@ type initOptions struct {
 	endpoint string
 	repo     string
 	token    string
+	chunker  string
 }
 
 func newInitCmd() *cobra.Command {
@@ -48,6 +50,7 @@ func newInitCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.endpoint, "endpoint", "", "server URL (server mode)")
 	cmd.Flags().StringVar(&opts.repo, "repo", "", "repository name on the server (server mode)")
 	cmd.Flags().StringVar(&opts.token, "token", "", "bearer token sent to the server (server mode)")
+	cmd.Flags().StringVar(&opts.chunker, "chunker", chunker.Fixed, "chunking algorithm: fixed or fastcdc")
 
 	return cmd
 }
@@ -113,6 +116,10 @@ func runInit(ctx context.Context, out io.Writer, worktree string, opts initOptio
 	}
 
 	cfg.Author.Name = defaultAuthorName()
+	if opts.chunker == "" {
+		opts.chunker = chunker.Fixed
+	}
+	cfg.Chunk.Chunker = opts.chunker
 	if err := config.Save(configPath, cfg); err != nil {
 		return err
 	}
@@ -133,7 +140,7 @@ func runInit(ctx context.Context, out io.Writer, worktree string, opts initOptio
 		}
 		if err := db.InitRepo(ctx, repoDB, db.RepoOptions{
 			RepoID:         repoID,
-			Chunker:        "fixed",
+			Chunker:        cfg.Chunk.Chunker,
 			ChunkThreshold: cfg.Chunk.Threshold,
 			ChunkSize:      cfg.Chunk.Size,
 			FormatVersion:  1,

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/db"
 	tomehash "github.com/abrooka/tome/internal/hash"
 	"github.com/abrooka/tome/internal/meta"
@@ -158,29 +159,28 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 	}
 	defer func() { _ = f.Close() }()
 
+	algorithm := r.Config.Chunk.Chunker
+	if algorithm == "" {
+		algorithm = chunker.Fixed
+	}
 	chunkSize := r.Config.Chunk.Size
-	buf := make([]byte, chunkSize)
 	total := sha256.New()
 	var records []db.ChunkRecord
 	var indexChunks []meta.Chunk
 
-	for seq := 0; ; seq++ {
-		n, err := io.ReadFull(f, buf)
-		if n > 0 {
-			total.Write(buf[:n])
-			sum := tomehash.Bytes(buf[:n])
-			if err := r.ensureObject(ctx, objectKey(sum), bytes.NewReader(buf[:n]), int64(n)); err != nil {
-				return db.FileRecord{}, err
-			}
-			records = append(records, db.ChunkRecord{Seq: seq, Hash: sum, Size: int64(n)})
-			indexChunks = append(indexChunks, meta.Chunk{Hash: sum, Size: int64(n)})
+	err = chunker.Iterate(f, algorithm, chunkSize, func(data []byte) error {
+		total.Write(data)
+		sum := tomehash.Bytes(data)
+		if err := r.ensureObject(ctx, objectKey(sum), bytes.NewReader(data), int64(len(data))); err != nil {
+			return err
 		}
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			break
-		}
-		if err != nil {
-			return db.FileRecord{}, err
-		}
+		seq := len(records)
+		records = append(records, db.ChunkRecord{Seq: seq, Hash: sum, Size: int64(len(data))})
+		indexChunks = append(indexChunks, meta.Chunk{Hash: sum, Size: int64(len(data))})
+		return nil
+	})
+	if err != nil {
+		return db.FileRecord{}, err
 	}
 
 	if got := hex.EncodeToString(total.Sum(nil)); got != e.File {
@@ -189,7 +189,7 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 
 	index := meta.FileIndex{
 		ChunkSize: chunkSize,
-		Chunker:   "fixed",
+		Chunker:   algorithm,
 		Chunks:    indexChunks,
 		File:      e.File,
 		Schema:    meta.SchemaVersion,
@@ -203,7 +203,7 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 		Hash:      e.File,
 		Size:      e.Size,
 		Layout:    "chunked",
-		Chunker:   "fixed",
+		Chunker:   algorithm,
 		ChunkSize: chunkSize,
 		Chunks:    records,
 	}, nil

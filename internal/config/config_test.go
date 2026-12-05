@@ -76,3 +76,34 @@ func TestValidate(t *testing.T) {
 		t.Errorf("valid server config rejected: %v", err)
 	}
 }
+
+func TestChunkerDefaultsAndValidation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	body := `
+mode = "local"
+
+[remote]
+type = "file"
+path = "/srv/tome"
+`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got.Chunk.Chunker != "fixed" {
+		t.Errorf("default chunker = %q, want fixed", got.Chunk.Chunker)
+	}
+
+	got.Chunk.Chunker = "bogus"
+	if err := got.Validate(); err == nil {
+		t.Error("expected unknown chunker error")
+	}
+
+	got.Chunk.Chunker = "fastcdc"
+	if err := got.Validate(); err != nil {
+		t.Errorf("fastcdc rejected: %v", err)
+	}
+}
