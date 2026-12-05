@@ -153,7 +153,9 @@ known. The default is to refuse rather than discard work.
 file below a directory, and refreshes the stat entries without switching
 branches. Every target is validated before anything is written; a file whose
 current bytes differ from the snapshot is only replaced with `--force`, and a
-file that already matches is accepted as is.
+file that already matches is accepted as is. `--dry-run` reports the same
+classification -- files to write, files that already match, and files blocked
+by local changes -- without writing anything.
 
 ### Restoring file times
 

@@ -56,6 +56,7 @@ tome switch -                          # back to the previous branch
 tome show main:asset.psd > copy.psd   # read without checking out
 tome ls main                          # size and path per snapshot entry
 tome diff                             # work tree vs branch head
+tome restore --dry-run main:asset.psd # report what a restore would write
 tome restore --force main:asset.psd   # one file back into the work tree
 ```
 

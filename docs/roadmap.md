@@ -208,6 +208,9 @@ manual and can be rewritten as items land.
   creating a local ref or touching the work tree.
 - Switch preview as JSON: `tome switch <branch> --dry-run --json` returns
   `already_on`, `branch`, `files`, `conflicts` and `commit`.
+- Restore preview: `tome restore <commit>:<path> --dry-run` reports the files
+  it would write, the files that already match, and the files blocked by
+  local changes, without writing anything.
 
 ## Known gaps
 
@@ -215,5 +218,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Restore preview: `tome restore <commit>:<path> --dry-run` reports the files
-   it would write and which of them differ from the work tree.
+1. Restore preview as JSON: `tome restore <commit>:<path> --dry-run --json`
+   returns the commit and the target paths split into `files`, `unchanged`
+   and `blocked`.

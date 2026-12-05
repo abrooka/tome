@@ -51,6 +51,7 @@ tome switch -                          # 回到上一个分支
 tome show main:asset.psd > copy.psd   # 不检出直接读取
 tome ls main                          # 每行的快照大小与路径
 tome diff                             # 工作树与分支头比较
+tome restore --dry-run main:asset.psd # 预览还原会写入哪些文件
 tome restore --force main:asset.psd   # 把一个文件写回工作树
 ```
 
