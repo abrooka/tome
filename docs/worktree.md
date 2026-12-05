@@ -1,0 +1,132 @@
+# Working Copy, Index and Checkout
+
+The working copy is the user's directory tree. TOME keeps a local stat index to
+avoid re-hashing unchanged files, and a checkout journal so that switching
+branches is resumable.
+
+## Stat index
+
+Purpose: decide whether a file needs to be hashed before `status`, `commit`
+or `switch`.
+
+Each entry records:
+
+- `path`
+- `size`
+- `mtime_ns`
+- `ctime_ns` — POSIX change time, or Windows `ChangeTime`
+- `file_id` — device/inode on POSIX, volume serial/file id on Windows
+- `file_hash`
+- `index_written_at`
+
+A file is considered unchanged only when size, mtime, change time and file
+identity all match; otherwise it is re-hashed and the result compared with the
+recorded hash.
+
+### Detecting edits that preserve size and mtime
+
+Changing file content without changing its size, then restoring its mtime,
+must still be detected. `size` + `mtime` alone cannot do this (Git has the same
+known limitation). TOME includes the change time in the signature:
+
+- Linux/macOS: `ctime` is updated on content writes and by `utimes`; ordinary
+  tools cannot restore it.
+- Windows: NTFS/ReFS `ChangeTime` (`FILE_BASIC_INFO.ChangeTime`) is updated by
+  writes and by `SetFileTime`; it cannot be set back through normal APIs. Use
+  `ChangeTime`, not creation time.
+- If the filesystem cannot expose a reliable change time, the repository
+  switches to strict mode instead of silently trusting the stat cache.
+
+Threat model: this protects against tools and backups restoring mtime. It does
+not protect against root-level filesystem tampering, which is out of scope.
+
+### Index modes
+
+- `auto` (default) — probe the filesystem at init/reopen. Use the stat cache
+  only when change time and nanosecond timestamps are reliable; otherwise use
+  `strict`.
+- `strict` — always hash content during status/commit. Correct on any
+  filesystem, slower.
+- `fast` — size and mtime only; opt-in, and documented as not detecting the
+  mtime-restore case.
+- `tome status --deep` and `tome commit --deep` force hashing regardless of
+  mode.
+- Racy timestamps: if a recorded mtime is not older than `index_written_at`,
+  the file is re-hashed even if the rest of the signature matches.
+
+## Commit flow
+
+1. Scan the work tree, applying `.tomeignore` rules.
+2. For each tracked path, update the stat index and hash when needed.
+3. Build the manifest from current file hashes and metadata.
+4. Write manifest, file indexes and chunks/objects to storage.
+5. Update the branch ref last (local database or server).
+
+Ignored files are invisible to status, commit and checkout deletion. The ignore
+file uses gitignore-style patterns.
+
+## Checkout
+
+1. Resolve the target manifest.
+2. Ensure every required object and chunk is present in the local cache;
+   download and verify the missing ones.
+3. Preflight the destination. All target paths must be writable and
+   replaceable; on Windows, detect open handles before touching anything.
+4. Write each file as a temporary file in its target directory, set its times,
+   then rename it over the destination. On POSIX this is an atomic rename; on
+   Windows use `MoveFileEx`/`ReplaceFile` with write-through.
+5. Delete tracked files that are absent from the target manifest. Untracked
+   files are never deleted.
+6. Record the new stat entries **after** the file times have been applied.
+7. Journal the operation so an interrupted checkout can resume.
+
+### Copy, not move, and never hardlink
+
+Files are materialized from the local object cache as copies. This keeps the
+immutable cache intact for switching back, offline use, verification and
+rollback; the cost is roughly twice the disk space for checked-out files.
+
+- Try a copy-on-write clone first (`clonefile` on APFS, `FICLONE` on
+  btrfs/XFS, block cloning on ReFS); fall back to a normal copy.
+- Never hardlink: in-place edits by applications would corrupt the immutable
+  object.
+- `tome gc --max-size` bounds the cache instead of trading correctness for
+  space.
+
+### Dirty work tree
+
+`switch` and `pull` refuse to overwrite tracked files that have local
+modifications unless `--force` is given. Untracked files are ignored. The exact
+confirmation flow is an open UX detail, but the default is to refuse rather
+than discard work.
+
+### Restoring file times
+
+Unlike Git, TOME restores file timestamps on checkout:
+
+- `mtime` is taken from the manifest and applied to the materialized file
+  (UTC, nanosecond precision where the filesystem allows).
+- Creation time is best effort: it can be set on Windows; Linux does not allow
+  setting it from user space.
+- Applying times changes `ctime`/`ChangeTime`, so the stat entry is recorded
+  after this step.
+
+## Windows specifics
+
+- Open files: preflight by attempting an exclusive open of each target path.
+  Collect all locked paths and abort before modifying anything; support retry.
+  This is a normal case for the target audience (for example, an open PSD).
+- Long paths: enable long path awareness and use `\\?\` prefixes.
+- Case-insensitive filesystems: detect case-only path collisions at commit
+  time, since both cannot coexist on disk.
+- Reserved names and characters: report and refuse.
+- Replacing files: `MoveFileEx`/`ReplaceFile` with write-through; failures due
+  to antivirus or open handles are retried or reported with the path list.
+
+## Paths and Unicode
+
+- Stored as UTF-8 with `/` separators; converted at the filesystem boundary.
+- Reject `\`, absolute paths and `..`.
+- Normalize to NFC for comparison; macOS may return NFD from the filesystem.
+- Symlinks, hardlinks, alternate data streams and sparse files are out of
+  scope for v1 and reported as unsupported rather than silently followed.
