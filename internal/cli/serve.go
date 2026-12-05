@@ -25,6 +25,7 @@ type serveOptions struct {
 	token       string
 	aclPath     string
 	auditPath   string
+	quota       server.Quota
 	s3          s3Options
 }
 
@@ -48,6 +49,9 @@ func newServeCmd() *cobra.Command {
 			if opts.storageRoot == "" {
 				return errors.New("--storage is required")
 			}
+			if opts.quota.Objects < 0 || opts.quota.Bytes < 0 {
+				return errors.New("quota limits must not be negative")
+			}
 			return runServe(cmd.Context(), opts, cmd.OutOrStdout())
 		},
 	}
@@ -57,6 +61,8 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.token, "token", "", "bearer token required on every request except health")
 	cmd.Flags().StringVar(&opts.aclPath, "acl", "", "file mapping repository names to bearer tokens")
 	cmd.Flags().StringVar(&opts.auditPath, "audit", "", "append a line per request to this file")
+	cmd.Flags().Int64Var(&opts.quota.Objects, "quota-objects", 0, "maximum stored objects per repository (0 = unlimited)")
+	cmd.Flags().Int64Var(&opts.quota.Bytes, "quota-bytes", 0, "maximum stored object bytes per repository (0 = unlimited)")
 
 	cmd.Flags().StringVar(&opts.s3.bucket, "s3-bucket", "", "store objects in this S3-compatible bucket")
 	cmd.Flags().StringVar(&opts.s3.endpoint, "s3-endpoint", "s3.amazonaws.com", "S3-compatible endpoint host")
@@ -89,6 +95,7 @@ func runServe(ctx context.Context, opts serveOptions, out io.Writer) error {
 		}
 		srv.SetStoreFactory(factory)
 	}
+	srv.SetQuota(opts.quota)
 
 	if opts.auditPath != "" {
 		audit, err := os.OpenFile(opts.auditPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)

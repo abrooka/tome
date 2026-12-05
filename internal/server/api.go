@@ -279,7 +279,11 @@ func (s *Server) putObject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	exists := false
+	var oldSize int64
 	if info, err := handle.store.Stat(ctx, handle.objectKey(hash)); err == nil {
+		exists = true
+		oldSize = info.Size
 		if info.Size == r.ContentLength {
 			writeJSON(w, http.StatusOK, map[string]string{"status": "exists"})
 			return
@@ -289,14 +293,31 @@ func (s *Server) putObject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	newObjects := int64(1)
+	newBytes := r.ContentLength
+	if exists {
+		newObjects = 0
+		newBytes -= oldSize
+	}
+	if err := handle.reserveQuota(ctx, s.quota, newObjects, newBytes); err != nil {
+		if errors.Is(err, errQuotaExceeded) {
+			writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
 	digest := sha256.New()
 	body := io.TeeReader(r.Body, digest)
 	if err := handle.store.Put(ctx, handle.objectKey(hash), body, r.ContentLength); err != nil {
+		handle.resetQuota()
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if got := hex.EncodeToString(digest.Sum(nil)); got != hash {
 		_ = handle.store.Delete(ctx, handle.objectKey(hash))
+		handle.resetQuota()
 		writeError(w, http.StatusBadRequest, "content hash "+got+" does not match "+hash)
 		return
 	}

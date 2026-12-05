@@ -18,6 +18,7 @@ type Server struct {
 	acl     acl
 	audit   io.Writer
 	repos   *repos
+	quota   Quota
 }
 
 // New returns a server storing repositories under root. A non-empty token is
@@ -45,6 +46,12 @@ func New(version, root, token, aclPath string) (*Server, error) {
 // must be called before Handler.
 func (s *Server) SetStoreFactory(f func(repoID, dir string) (storage.Store, error)) {
 	s.repos.newStore = f
+}
+
+// SetQuota bounds each repository independently. Zero fields are unlimited.
+// It must be called before Handler.
+func (s *Server) SetQuota(q Quota) {
+	s.quota = q
 }
 
 // Close releases the open repository databases.

@@ -76,6 +76,10 @@ func (s *Server) gcRepo(w http.ResponseWriter, r *http.Request) {
 
 func collectGarbage(ctx context.Context, handle *repoHandle, dryRun bool, grace time.Duration) (sweepResult, error) {
 	var result sweepResult
+	if !dryRun {
+		// Objects are deleted outside quota accounting; recount on next upload.
+		defer handle.resetQuota()
+	}
 
 	cutoff := time.Now().Add(-grace).UnixNano()
 	prune, keptFiles, err := unreachableMetadata(ctx, handle, cutoff)

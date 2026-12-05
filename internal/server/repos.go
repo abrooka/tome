@@ -35,6 +35,11 @@ type repoHandle struct {
 	dir   string
 	db    *sql.DB
 	store storage.Store
+
+	quotaMu     sync.Mutex
+	quotaLoaded bool
+	objectCount int64
+	objectBytes int64
 }
 
 func newRepos(root string) *repos {
