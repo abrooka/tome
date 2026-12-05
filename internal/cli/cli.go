@@ -35,7 +35,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newPushCmd())
 	cmd.AddCommand(newRebaseCmd())
 	cmd.AddCommand(newGCCmd())
-	addStubCommands(cmd)
+	cmd.AddCommand(newRemoteCmd())
 
 	return cmd
 }
