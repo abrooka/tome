@@ -57,7 +57,7 @@ func TestRunGCBoundsCache(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runGC(ctx, &out, work, true, time.Hour, 10, true); err != nil {
+	if err := runGC(ctx, &out, io.Discard, work, true, time.Hour, 10, true); err != nil {
 		t.Fatalf("gc --dry-run --json: %v", err)
 	}
 	var plan gcJSON
@@ -73,7 +73,7 @@ func TestRunGCBoundsCache(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runGC(ctx, &out, work, false, time.Hour, 10, false); err != nil {
+	if err := runGC(ctx, &out, io.Discard, work, false, time.Hour, 10, false); err != nil {
 		t.Fatalf("gc: %v", err)
 	}
 	if !strings.Contains(out.String(), "removed 1 cached objects (5 bytes), 1 remain (10 bytes)") {
@@ -84,7 +84,7 @@ func TestRunGCBoundsCache(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runGC(ctx, &out, work, false, time.Hour, -1, false); err == nil ||
+	if err := runGC(ctx, &out, io.Discard, work, false, time.Hour, -1, false); err == nil ||
 		!strings.Contains(err.Error(), "must not be negative") {
 		t.Errorf("negative max-size error = %v", err)
 	}
@@ -138,7 +138,7 @@ func TestRunGCTrimsLocalCacheInServerMode(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runGC(ctx, &out, src, false, time.Hour, 0, false); err != nil {
+	if err := runGC(ctx, &out, io.Discard, src, false, time.Hour, 0, false); err != nil {
 		t.Fatalf("gc: %v", err)
 	}
 	if !strings.Contains(out.String(), "on the server") ||
@@ -153,7 +153,7 @@ func TestRunGCTrimsLocalCacheInServerMode(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runGC(ctx, &out, src, false, time.Hour, 0, true); err != nil {
+	if err := runGC(ctx, &out, io.Discard, src, false, time.Hour, 0, true); err != nil {
 		t.Fatalf("gc --json: %v", err)
 	}
 	var report gcJSON

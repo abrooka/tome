@@ -126,6 +126,44 @@ func objectPath(r *Repo, sum string) string {
 	return filepath.Join(r.RemotePath(), "objects", sum[:2], sum)
 }
 
+func TestGCReportsProgress(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "orphan.txt", "orphan")
+	if _, err := r.Commit(ctx, "orphan", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.repoDB.ExecContext(ctx, "DELETE FROM refs"); err != nil {
+		t.Fatal(err)
+	}
+
+	var events []GCProgress
+	r.GCProgress = func(p GCProgress) { events = append(events, p) }
+
+	if _, err := r.GC(ctx, GCOptions{DryRun: true}); err != nil {
+		t.Fatalf("GC dry-run: %v", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("dry run reported %d progress events", len(events))
+	}
+
+	if _, err := r.GC(ctx, GCOptions{}); err != nil {
+		t.Fatalf("GC: %v", err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("events = %+v, want one metadata and one object event", events)
+	}
+	if events[0].Stage != "metadata" || events[0].Commits != 1 ||
+		events[0].Manifests != 1 || events[0].Files != 1 {
+		t.Errorf("metadata event = %+v", events[0])
+	}
+	if events[1].Stage != "objects" || events[1].Objects != 1 || events[1].Total != 1 ||
+		events[1].Bytes != int64(len("orphan")) {
+		t.Errorf("object event = %+v", events[1])
+	}
+}
+
 func TestGCGraceKeepsFreshObjects(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()

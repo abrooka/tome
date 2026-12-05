@@ -224,3 +224,73 @@ func (t *migrateTracker) done(object string, copied int64) {
 		t.fn(MigrateProgress{Object: object, Objects: t.objects, Total: t.total, Bytes: t.bytes})
 	}
 }
+
+// GCProgress reports local garbage collection work finished. Stage is
+// "metadata" after the unreachable commits, manifests and files are pruned,
+// or "objects" after each storage object is deleted. Commits, Manifests and
+// Files count pruned metadata; Objects counts deleted objects, Total is how
+// many the pass will delete and Bytes counts the bytes deleted.
+type GCProgress struct {
+	Stage     string
+	Commits   int
+	Manifests int
+	Files     int
+	Objects   int
+	Total     int
+	Bytes     int64
+}
+
+// GCProgressFunc receives local gc updates. A nil func disables them.
+type GCProgressFunc func(GCProgress)
+
+// gcTracker counts pruned metadata and deleted objects.
+type gcTracker struct {
+	fn        GCProgressFunc
+	commits   int
+	manifests int
+	files     int
+	objects   int
+	total     int
+	bytes     int64
+}
+
+func newGCTracker(fn GCProgressFunc, total int) *gcTracker {
+	return &gcTracker{fn: fn, total: total}
+}
+
+func (t *gcTracker) metadata(commits, manifests, files int) {
+	if t == nil {
+		return
+	}
+	t.commits, t.manifests, t.files = commits, manifests, files
+	if t.fn != nil {
+		t.fn(GCProgress{
+			Stage:     "metadata",
+			Commits:   t.commits,
+			Manifests: t.manifests,
+			Files:     t.files,
+			Objects:   t.objects,
+			Total:     t.total,
+			Bytes:     t.bytes,
+		})
+	}
+}
+
+func (t *gcTracker) deleted(size int64) {
+	if t == nil {
+		return
+	}
+	t.objects++
+	t.bytes += size
+	if t.fn != nil {
+		t.fn(GCProgress{
+			Stage:     "objects",
+			Commits:   t.commits,
+			Manifests: t.manifests,
+			Files:     t.files,
+			Objects:   t.objects,
+			Total:     t.total,
+			Bytes:     t.bytes,
+		})
+	}
+}

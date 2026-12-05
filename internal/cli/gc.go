@@ -28,7 +28,8 @@ func newGCCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runGC(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun, grace, maxSize, asJSON)
+			return runGC(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(),
+				worktree, dryRun, grace, maxSize, asJSON)
 		},
 	}
 
@@ -63,7 +64,7 @@ type gcJSON struct {
 	Cache  gcCacheJSON  `json:"cache"`
 }
 
-func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, grace time.Duration, maxSize int64, asJSON bool) error {
+func runGC(ctx context.Context, out, progress io.Writer, worktree string, dryRun bool, grace time.Duration, maxSize int64, asJSON bool) error {
 	if maxSize < 0 {
 		return errors.New("--max-size must not be negative")
 	}
@@ -109,6 +110,7 @@ func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, gra
 		return nil
 	}
 
+	r.GCProgress = newGCReporter(progress)
 	result, err := r.GC(ctx, repo.GCOptions{DryRun: dryRun, Grace: grace, CacheMaxBytes: maxSize})
 	if err != nil {
 		return err

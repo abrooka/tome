@@ -83,13 +83,16 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 		return result, nil
 	}
 
+	tracker := newGCTracker(r.GCProgress, len(garbage))
 	if err := db.PruneMetadata(ctx, r.repoDB, prune); err != nil {
 		return result, err
 	}
+	tracker.metadata(len(prune.Commits), len(prune.Manifests), len(prune.Files))
 	for _, obj := range garbage {
 		if err := r.store.Delete(ctx, obj.Key); err != nil {
 			return result, fmt.Errorf("delete %s: %w", obj.Key, err)
 		}
+		tracker.deleted(obj.Size)
 	}
 	return result, nil
 }

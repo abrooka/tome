@@ -183,3 +183,30 @@ func newMigrateReporter(w io.Writer) repo.MigrateProgressFunc {
 			p.Object, p.Objects, p.Total, p.Bytes)
 	}
 }
+
+// newGCReporter adapts local gc callbacks to throttled progress lines. The
+// pruned metadata line always shows, and the last deleted object always
+// reports.
+func newGCReporter(w io.Writer) repo.GCProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.GCProgress) {
+		if p.Stage == "metadata" {
+			if p.Commits == 0 && p.Manifests == 0 && p.Files == 0 {
+				return
+			}
+			fmt.Fprintf(w, "gc: pruned %d commits, %d manifests, %d files\n",
+				p.Commits, p.Manifests, p.Files)
+			return
+		}
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval && p.Objects < p.Total {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "gc: deleted %d/%d objects, %d bytes\n",
+			p.Objects, p.Total, p.Bytes)
+	}
+}

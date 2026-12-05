@@ -52,6 +52,10 @@ type Repo struct {
 	// Nil leaves reporting off.
 	MigrateProgress MigrateProgressFunc
 
+	// GCProgress receives pruning updates while a local gc runs. Nil leaves
+	// reporting off and previews never report.
+	GCProgress GCProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store
