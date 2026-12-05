@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -81,5 +82,39 @@ func TestExportDryRun(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "extra.txt")); err != nil {
 		t.Errorf("clean dry run removed extra.txt: %v", err)
+	}
+
+	type exportJSON struct {
+		Commit    string `json:"commit"`
+		Files     int    `json:"files"`
+		Unchanged int    `json:"unchanged"`
+		Removed   int    `json:"removed"`
+		Blocked   bool   `json:"blocked"`
+	}
+	got = run("--dry-run", "--json", "main", out)
+	var plan exportJSON
+	if err := json.Unmarshal([]byte(got), &plan); err != nil {
+		t.Fatalf("decode: %v\n%s", err, got)
+	}
+	if len(plan.Commit) != 64 || plan.Files != 1 || plan.Unchanged != 0 ||
+		plan.Removed != 0 || !plan.Blocked {
+		t.Errorf("json plan = %+v", plan)
+	}
+
+	got = run("--dry-run", "--json", "--clean", "main", out)
+	if err := json.Unmarshal([]byte(got), &plan); err != nil {
+		t.Fatalf("decode: %v\n%s", err, got)
+	}
+	if plan.Removed != 1 || plan.Blocked {
+		t.Errorf("clean json plan = %+v", plan)
+	}
+
+	cmd := newExportCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--json", "main", out})
+	if err := cmd.Execute(); err == nil ||
+		!strings.Contains(err.Error(), "--json applies to --dry-run") {
+		t.Errorf("json without dry-run error = %v", err)
 	}
 }
