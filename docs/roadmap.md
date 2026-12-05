@@ -174,6 +174,9 @@ manual and can be rewritten as items land.
   cached objects, oldest first, until the local cache fits; content any local
   ref reaches is always kept, so unpushed commits remain pushable. gc reports
   the bytes removed and the cache size after the trim.
+- History and branch listings as JSON: `tome log --json` prints commits with
+  author, date, message and an `unpushed` flag; `tome branch --json` prints
+  each ref with its commit, update time and whether it is checked out.
 
 ## Known gaps
 
@@ -183,5 +186,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Machine-readable history: `tome log --json` and `tome branch --json` print
-   commits, timestamps and unpushed markers for scripting.
+1. Administration output as JSON: `tome remote list --json` and `tome verify
+   --json` report repository usage and verification results for scripts.
