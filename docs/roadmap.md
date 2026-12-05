@@ -221,6 +221,10 @@ manual and can be rewritten as items land.
   changes that block it unless `--force` is given.
 - Rebase preview as JSON: `tome rebase --dry-run --json` returns
   `up_to_date`, `commits`, `files`, `conflicts` and `blocked`.
+- Export preview: `tome export <commit> <dir> --dry-run` classifies the
+  entries against the target directory as files to write, files already
+  matching and entries `--clean` would remove, and reports a non-empty
+  directory that would block the export, without touching the directory.
 
 ## Known gaps
 
@@ -228,6 +232,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Export preview: `tome export <commit> <dir> --dry-run` reports the files
-   it would write, which of them already match, and which target paths block
-   the export.
+1. Export preview as JSON: `tome export <commit> <dir> --dry-run --json`
+   returns `commit`, `files`, `unchanged`, `removed` and `blocked`.
