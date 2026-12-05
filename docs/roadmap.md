@@ -15,7 +15,8 @@ manual and can be rewritten as items land.
 - `status` with stat-index reuse and change detection against the branch head.
 - `commit`: threshold chunking, object upload, manifest/commit/ref written in
   one transaction.
-- `log` over the linear commit chain.
+- `log` over the linear commit chain, starting at the current branch or at a
+  branch name or commit prefix.
 - Current branch persisted in `config.toml` (`branch`, default `main`);
   `commit`, `status` and `log` follow it.
 - `branch`: list refs, create a branch at the current head, delete a branch
@@ -145,9 +146,9 @@ manual and can be rewritten as items land.
 - `diff`: `tome diff [<commit>] [<commit>]` prints added, modified (with old
   and new size) and deleted paths sorted by path; default compares the work
   tree with the branch head.
-- Lookup fetches on demand: `show`, `ls` and `diff` resolve a branch or commit
-  prefix against upstream refs, and in server mode fetch the missing branch
-  (or the current branch for a bare prefix) before failing.
+- Lookup fetches on demand: `show`, `ls`, `diff` and `log` resolve a branch or
+  commit prefix against upstream refs, and in server mode fetch the missing
+  branch (or the current branch for a bare prefix) before failing.
 
 ## Known gaps
 
@@ -157,6 +158,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome log [<commit>]` should accept a branch name or commit hash prefix,
-   using the same fetch-on-demand resolution as `show`, instead of only the
-   current branch.
+1. `tome switch -` should return to the previously checked-out branch, like
+   switching between two branches without retyping names.
