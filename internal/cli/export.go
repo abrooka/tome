@@ -66,6 +66,10 @@ func newExportCmd() *cobra.Command {
 				return nil
 			}
 
+			if !dryRun {
+				r.Progress = newProgressReporter(cmd.ErrOrStderr(), "export")
+			}
+
 			count, err := r.Export(cmd.Context(), args[0], args[1], repo.ExportOptions{
 				Force: force,
 				Clean: clean,

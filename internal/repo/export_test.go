@@ -24,12 +24,21 @@ func TestExportMaterializesCommit(t *testing.T) {
 	}
 
 	out := filepath.Join(t.TempDir(), "out")
+	var updates []Progress
+	r.Progress = func(p Progress) { updates = append(updates, p) }
 	count, err := r.Export(ctx, BranchMain, out, ExportOptions{})
 	if err != nil {
 		t.Fatalf("Export: %v", err)
 	}
 	if count != 3 {
 		t.Errorf("exported %d files, want 3", count)
+	}
+	if len(updates) != 3 {
+		t.Fatalf("progress updates = %+v", updates)
+	}
+	if last := updates[len(updates)-1]; last.Path != "dir/b.txt" || last.Files != 3 ||
+		last.Total != 3 || last.Bytes != int64(len("alpha")+len("0123456789")+len("beta")) {
+		t.Errorf("last progress = %+v", last)
 	}
 	if got := readDirFile(t, out, "a.txt"); got != "alpha" {
 		t.Errorf("a.txt = %q", got)

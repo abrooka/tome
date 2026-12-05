@@ -108,11 +108,13 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 
 	count := 0
 	exportID := newCheckoutID()
+	progress := newProgressTracker(r.Progress, len(entries))
 	for _, e := range entries {
 		abs := filepath.Join(absDir, filepath.FromSlash(e.Path))
-		if err := r.materialize(ctx, e, abs, checkoutTempPath(abs, "export-"+exportID, int64(count)), nil); err != nil {
+		if err := r.materialize(ctx, e, abs, checkoutTempPath(abs, "export-"+exportID, int64(count)), progress); err != nil {
 			return count, fmt.Errorf("%s: %w", e.Path, err)
 		}
+		progress.done(e.Path)
 		count++
 	}
 	return count, nil

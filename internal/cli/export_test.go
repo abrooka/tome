@@ -109,7 +109,20 @@ func TestExportDryRun(t *testing.T) {
 		t.Errorf("clean json plan = %+v", plan)
 	}
 
+	target := filepath.Join(root, "mirror")
+	var progress bytes.Buffer
 	cmd := newExportCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(&progress)
+	cmd.SetArgs([]string{"main", target})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	if !strings.Contains(progress.String(), "export a.txt: 1/1 files, 5 bytes written") {
+		t.Errorf("export progress = %q", progress.String())
+	}
+
+	cmd = newExportCmd()
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs([]string{"--json", "main", out})
