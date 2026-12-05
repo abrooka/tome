@@ -124,11 +124,12 @@ manual and can be rewritten as items land.
 - Untracked collisions compare content: a file whose hash and mode already
   match the target manifest entry is accepted by `switch` and `pull` instead
   of requiring `--force`.
+- `pull` without a recorded checkout compares the work tree with an empty
+  baseline, so a fresh working copy (for example after `fetch`) fast-forwards
+  instead of reporting every target file as a local deletion.
 
 ## Known gaps
 
-- A working copy with no recorded checkout (never committed, switched or
-  pulled) cannot fast-forward; `pull --force` populates it.
 - Replays written before an aborted rebase stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Byte quotas bound objects only; metadata counts toward reported usage but
@@ -136,7 +137,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `pull` on a working copy with no recorded checkout should fast-forward:
-   compare the work tree with an empty baseline so an empty or already
-   matching tree populates without `--force`, while differing untracked
-   content still blocks.
+1. Byte quotas should cover repository metadata too: count `_meta` files
+   against `--quota-bytes` on upload and refresh the cached usage after
+   metadata writes, so metadata growth is bounded like object growth.

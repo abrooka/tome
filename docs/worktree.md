@@ -119,7 +119,9 @@ be snapshotted as a mixed tree.
 `pull` fast-forwards the work tree to the current branch head. Dirty detection
 compares the work tree with `checkout_state`, so files that are merely stale
 after an external commit are updated instead of being reported as local
-changes. A working copy with no recorded checkout must use `pull --force`.
+changes. A working copy with no recorded checkout is compared against an empty
+baseline, so `pull` populates an empty or already matching tree; untracked
+content that differs from the target still blocks.
 
 ### Copy, not move, and never hardlink
 
