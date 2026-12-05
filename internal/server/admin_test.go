@@ -126,6 +126,33 @@ func TestListRefs(t *testing.T) {
 	}
 }
 
+func TestReadsDoNotCreateRepos(t *testing.T) {
+	f := newFixture(t, "token")
+	hash := strings.Repeat("a", 64)
+	paths := []string{
+		"/v1/repos/ghost/refs/main",
+		"/v1/repos/ghost/refs",
+		"/v1/repos/ghost/objects/" + hash,
+		"/v1/repos/ghost/commits/" + hash,
+	}
+	for _, path := range paths {
+		f.expect(f.do(http.MethodGet, path, nil), http.StatusNotFound)
+		f.expect(f.do(http.MethodHead, path, nil), http.StatusNotFound)
+	}
+	if _, err := os.Stat(filepath.Join(f.srv.repos.root, "ghost")); !os.IsNotExist(err) {
+		t.Errorf("read requests created the repository: %v", err)
+	}
+	if list := f.repoList(); len(list.Repos) != 0 {
+		t.Errorf("repos after reads = %v, want none", list.Repos)
+	}
+
+	payload := []byte("ghost payload")
+	f.expect(f.do(http.MethodPut, "/v1/repos/ghost/objects/"+hashOf(payload), payload), http.StatusOK)
+	if list := f.repoList(); len(list.Repos) != 1 || list.Repos[0].Name != "ghost" {
+		t.Errorf("repos after upload = %v, want [ghost]", list.Repos)
+	}
+}
+
 func TestAdminRequiresServerToken(t *testing.T) {
 	f := newFixture(t, "token")
 	f.expect(f.tokenRequest(http.MethodGet, "/v1/repos", ""), http.StatusUnauthorized)
@@ -139,8 +166,21 @@ func TestAdminRequiresServerToken(t *testing.T) {
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
-	if status := getWithToken(t, ts.URL, "/v1/repos/demo/refs/main", "scoped"); status != http.StatusNotFound {
-		t.Fatalf("create repo status = %d", status)
+	payload := []byte("demo")
+	sum := sha256.Sum256(payload)
+	req, err := http.NewRequest(http.MethodPut,
+		ts.URL+"/v1/repos/demo/objects/"+hex.EncodeToString(sum[:]), strings.NewReader(string(payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer scoped")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("create repo status = %d, want 200", resp.StatusCode)
 	}
 	if status := getWithToken(t, ts.URL, "/v1/repos", ""); status != http.StatusUnauthorized {
 		t.Errorf("anonymous list status = %d, want 401", status)
@@ -152,12 +192,12 @@ func TestAdminRequiresServerToken(t *testing.T) {
 		t.Errorf("admin list status = %d, want 200", status)
 	}
 
-	req, err := http.NewRequest(http.MethodDelete, ts.URL+"/v1/repos/demo", nil)
+	req, err = http.NewRequest(http.MethodDelete, ts.URL+"/v1/repos/demo", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Authorization", "Bearer scoped")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

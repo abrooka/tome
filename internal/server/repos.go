@@ -17,7 +17,10 @@ import (
 	"github.com/abrooka/tome/internal/storage/folder"
 )
 
-var errInvalidRepo = errors.New("invalid repository name")
+var (
+	errInvalidRepo  = errors.New("invalid repository name")
+	errRepoNotFound = errors.New("repository not found")
+)
 
 type repos struct {
 	root string
@@ -62,6 +65,33 @@ func (rs *repos) get(ctx context.Context, id string) (*repoHandle, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "_meta"), 0o755); err != nil {
 		return nil, err
 	}
+	return rs.openLocked(ctx, id, dir)
+}
+
+// openExisting returns an existing repository without creating one. A repository with
+// no metadata yields errRepoNotFound.
+func (rs *repos) openExisting(ctx context.Context, id string) (*repoHandle, error) {
+	if !validRepoID(id) {
+		return nil, errInvalidRepo
+	}
+
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if h, ok := rs.open[id]; ok {
+		return h, nil
+	}
+
+	dir := filepath.Join(rs.root, id)
+	if _, err := os.Stat(filepath.Join(dir, "_meta", "repo.db")); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, errRepoNotFound
+		}
+		return nil, err
+	}
+	return rs.openLocked(ctx, id, dir)
+}
+
+func (rs *repos) openLocked(ctx context.Context, id, dir string) (*repoHandle, error) {
 	d, err := db.Open(filepath.Join(dir, "_meta", "repo.db"))
 	if err != nil {
 		return nil, err

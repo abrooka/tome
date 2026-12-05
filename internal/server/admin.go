@@ -42,7 +42,7 @@ func (s *Server) listRepos(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	statuses := make([]repoStatus, 0, len(names))
 	for _, name := range names {
-		handle, err := s.repos.get(ctx, name)
+		handle, err := s.repos.openExisting(ctx, name)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return

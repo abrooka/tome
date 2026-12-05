@@ -79,7 +79,7 @@ type putRefRequest struct {
 }
 
 func (s *Server) putRef(w http.ResponseWriter, r *http.Request) {
-	handle, branch, ok := s.repoAndBranch(w, r)
+	handle, branch, ok := s.writeRepoAndBranch(w, r)
 	if !ok {
 		return
 	}
@@ -282,7 +282,7 @@ func (s *Server) getObject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putObject(w http.ResponseWriter, r *http.Request) {
-	handle, ok := s.repoHandle(w, r)
+	handle, ok := s.writeRepoHandle(w, r)
 	if !ok {
 		return
 	}
@@ -365,7 +365,7 @@ func (s *Server) getCommit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putCommit(w http.ResponseWriter, r *http.Request) {
-	handle, ok := s.repoHandle(w, r)
+	handle, ok := s.writeRepoHandle(w, r)
 	if !ok {
 		return
 	}
@@ -418,21 +418,62 @@ func (s *Server) putCommit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "stored"})
 }
 
-// repoAndBranch resolves the repository and validates the branch name.
+// repoAndBranch resolves an existing repository and validates the branch name.
 func (s *Server) repoAndBranch(w http.ResponseWriter, r *http.Request) (handle *repoHandle, branch string, ok bool) {
 	handle, ok = s.repoHandle(w, r)
 	if !ok {
 		return nil, "", false
 	}
-	branch = r.PathValue("branch")
-	if !config.ValidBranchName(branch) {
-		writeError(w, http.StatusBadRequest, "invalid branch name")
+	branch, ok = branchFromPath(w, r)
+	if !ok {
 		return nil, "", false
 	}
 	return handle, branch, true
 }
 
+// writeRepoAndBranch resolves the repository for a write, creating it when
+// absent.
+func (s *Server) writeRepoAndBranch(w http.ResponseWriter, r *http.Request) (handle *repoHandle, branch string, ok bool) {
+	handle, ok = s.writeRepoHandle(w, r)
+	if !ok {
+		return nil, "", false
+	}
+	branch, ok = branchFromPath(w, r)
+	if !ok {
+		return nil, "", false
+	}
+	return handle, branch, true
+}
+
+func branchFromPath(w http.ResponseWriter, r *http.Request) (string, bool) {
+	branch := r.PathValue("branch")
+	if !config.ValidBranchName(branch) {
+		writeError(w, http.StatusBadRequest, "invalid branch name")
+		return "", false
+	}
+	return branch, true
+}
+
+// repoHandle opens an existing repository and returns 404 when it is absent.
 func (s *Server) repoHandle(w http.ResponseWriter, r *http.Request) (*repoHandle, bool) {
+	handle, err := s.repos.openExisting(r.Context(), r.PathValue("repo"))
+	if errors.Is(err, errInvalidRepo) {
+		writeError(w, http.StatusBadRequest, "invalid repository name")
+		return nil, false
+	}
+	if errors.Is(err, errRepoNotFound) {
+		writeError(w, http.StatusNotFound, "repository does not exist")
+		return nil, false
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return nil, false
+	}
+	return handle, true
+}
+
+// writeRepoHandle opens a repository for a write, creating it on first use.
+func (s *Server) writeRepoHandle(w http.ResponseWriter, r *http.Request) (*repoHandle, bool) {
 	handle, err := s.repos.get(r.Context(), r.PathValue("repo"))
 	if errors.Is(err, errInvalidRepo) {
 		writeError(w, http.StatusBadRequest, "invalid repository name")
