@@ -29,6 +29,9 @@ TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
   actions.
 - **Branch filter.** Click a branch in the Branches section to show only its
   history; click again (or the filter chip) to clear.
+- **Commit and branch actions.** Right-click a commit to create a branch at
+  that commit, switch to a branch pointing at it, or copy its hash.
+  Right-click a branch to switch, rename or delete it, or copy its head hash.
 - **Refresh on save** and on window focus, plus manual Refresh. Server-mode
   repositories also get a Fetch button.
 
@@ -44,6 +47,20 @@ appear in the Source Control view alongside Git:
 - The provider toolbar offers the graph, refresh and (server mode) fetch
   actions.
 - TOME has no staging area: every listed change goes into the next snapshot.
+
+## Commit and branch actions
+
+Right-click a commit row to:
+
+- **Create Branch Here…** — prompts for a name and runs
+  `tome branch <name> <commit>`.
+- **Switch to `<branch>`** — shown for every local branch pointing at that
+  commit except the current one.
+- **Copy Commit Hash**.
+
+Right-click a branch in the Branches section to switch to it, rename it, delete
+it (with a confirmation and a force fallback when the CLI reports unreachable
+commits), or copy its head hash.
 
 ## Requirements
 

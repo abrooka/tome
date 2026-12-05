@@ -41,7 +41,8 @@ tome status
 tome commit -m "first snapshot"
 tome log
 
-tome branch alt
+tome branch alt                        # 基于当前分支头创建分支
+tome branch old <commit>               # 基于指定提交创建分支
 tome switch --dry-run alt              # 预览切换会变更的文件
 tome switch alt
 # ... 修改文件 ...

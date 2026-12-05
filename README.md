@@ -46,7 +46,8 @@ tome status
 tome commit -m "first snapshot"
 tome log
 
-tome branch alt
+tome branch alt                        # branch at the current head
+tome branch old <commit>               # branch at an earlier commit
 tome switch --dry-run alt              # report the files a switch would change
 tome switch alt
 # ... edit files ...
