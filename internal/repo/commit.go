@@ -39,6 +39,11 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 	if strings.TrimSpace(r.Config.Author.Name) == "" {
 		return "", errors.New("author name is not configured")
 	}
+	if _, err := db.LatestOpenCheckout(ctx, r.meta); err == nil {
+		return "", errors.New("a checkout is incomplete; run tome switch or tome pull to resume it")
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return "", err
+	}
 
 	entries, err := r.snapshot(ctx, opts.Deep)
 	if err != nil {

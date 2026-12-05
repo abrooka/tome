@@ -26,6 +26,12 @@ type GCResult struct {
 func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	result := GCResult{DryRun: opts.DryRun}
 
+	if _, err := db.LatestOpenCheckout(ctx, r.meta); err == nil {
+		return result, errors.New("a checkout is in progress; resume it before gc")
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return result, err
+	}
+
 	refs, err := db.ListRefs(ctx, r.repoDB)
 	if err != nil {
 		return result, err

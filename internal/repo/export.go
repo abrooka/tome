@@ -61,8 +61,10 @@ func (r *Repo) Export(ctx context.Context, target, dir string, opts ExportOption
 	}
 
 	count := 0
+	exportID := newCheckoutID()
 	for _, e := range entries {
-		if err := r.materialize(ctx, e, filepath.Join(absDir, filepath.FromSlash(e.Path))); err != nil {
+		abs := filepath.Join(absDir, filepath.FromSlash(e.Path))
+		if err := r.materialize(ctx, e, abs, checkoutTempPath(abs, "export-"+exportID, int64(count))); err != nil {
 			return count, fmt.Errorf("%s: %w", e.Path, err)
 		}
 		count++

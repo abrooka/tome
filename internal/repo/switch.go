@@ -7,16 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/fsinfo"
-	"github.com/abrooka/tome/internal/worktree"
 )
 
 var (
@@ -32,6 +31,9 @@ type SwitchOptions struct {
 func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) error {
 	if !config.ValidBranchName(name) {
 		return fmt.Errorf("invalid branch name %q", name)
+	}
+	if err := r.resumeCheckout(ctx); err != nil {
+		return err
 	}
 	if name == r.Config.Branch {
 		return ErrAlreadyOnBranch
@@ -67,7 +69,7 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 		}
 	}
 
-	if err := r.checkout(ctx, current, target); err != nil {
+	if err := r.checkout(ctx, ref.CommitHash, current, target); err != nil {
 		return err
 	}
 	if err := r.recordCheckout(ctx, ref.CommitHash); err != nil {
@@ -81,54 +83,66 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 	return nil
 }
 
-func (r *Repo) checkout(ctx context.Context, current map[string]db.ManifestEntry, target []db.ManifestEntry) error {
+// checkout plans and records a journal, then executes it. Paths that already
+// match the target are not journaled; deletes run after writes.
+func (r *Repo) checkout(ctx context.Context, targetCommit string, current map[string]db.ManifestEntry, target []db.ManifestEntry) error {
 	index, err := db.LoadWorkIndex(ctx, r.meta)
 	if err != nil {
 		return err
 	}
 
+	id := newCheckoutID()
+	now := time.Now().UnixNano()
 	targetPaths := make(map[string]bool, len(target))
-	var upserts []db.WorkIndexEntry
+	var ops []db.CheckoutOp
 	for _, e := range target {
 		targetPaths[e.Path] = true
 		abs := r.absPath(e.Path)
-
 		if entry, ok := index[e.Path]; ok && upToDate(entry, abs, e) {
 			continue
 		}
-		if err := r.materialize(ctx, e, abs); err != nil {
-			return fmt.Errorf("%s: %w", e.Path, err)
-		}
-
-		info, err := fsinfo.Stat(abs)
-		if err != nil {
-			return err
-		}
-		upserts = append(upserts, db.WorkIndexEntry{
+		seq := int64(len(ops))
+		ops = append(ops, db.CheckoutOp{
+			ID:          checkoutOpID(id, seq),
+			CheckoutID:  id,
+			Seq:         seq,
 			Path:        e.Path,
-			PathFold:    worktree.FoldPath(e.Path),
-			Size:        info.Size,
-			MTimeNS:     info.MTimeNS,
-			CTimeNS:     info.CTimeNS,
-			FileID:      info.FileID,
-			Mode:        e.Mode,
+			Action:      "write",
 			FileHash:    e.FileHash,
-			IndexedAtNS: time.Now().UnixNano(),
+			TempPath:    checkoutTempPath(abs, id, seq),
+			State:       "pending",
+			UpdatedAtNS: now,
 		})
 	}
 
 	var stale []string
 	for path := range current {
-		if targetPaths[path] {
-			continue
+		if !targetPaths[path] {
+			stale = append(stale, path)
 		}
-		if err := os.Remove(r.absPath(path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("delete %s: %w", path, err)
-		}
-		stale = append(stale, path)
+	}
+	sort.Strings(stale)
+	for _, path := range stale {
+		seq := int64(len(ops))
+		ops = append(ops, db.CheckoutOp{
+			ID:          checkoutOpID(id, seq),
+			CheckoutID:  id,
+			Seq:         seq,
+			Path:        path,
+			Action:      "delete",
+			State:       "pending",
+			UpdatedAtNS: now,
+		})
+	}
+	if len(ops) == 0 {
+		return nil
 	}
 
-	return db.UpdateWorkIndex(ctx, r.meta, upserts, stale)
+	rec := db.CheckoutRecord{ID: id, TargetCommit: targetCommit, State: "running", StartedAtNS: now}
+	if err := db.StartCheckout(ctx, r.meta, rec, ops); err != nil {
+		return err
+	}
+	return r.runCheckout(ctx, rec, target, ops)
 }
 
 func upToDate(entry db.WorkIndexEntry, abs string, e db.ManifestEntry) bool {
@@ -146,46 +160,44 @@ func upToDate(entry db.WorkIndexEntry, abs string, e db.ManifestEntry) bool {
 		info.FileID == entry.FileID
 }
 
-func (r *Repo) materialize(ctx context.Context, e db.ManifestEntry, abs string) error {
-	dir := filepath.Dir(abs)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func (r *Repo) materialize(ctx context.Context, e db.ManifestEntry, abs, tmp string) error {
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-
-	tmp, err := os.CreateTemp(dir, ".tome-checkout-*")
+	_ = os.Remove(tmp)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
+	defer func() { _ = os.Remove(tmp) }()
 
-	written, err := r.copyContent(ctx, e, tmp)
+	written, err := r.copyContent(ctx, e, f)
 	if err != nil {
-		_ = tmp.Close()
+		_ = f.Close()
 		return err
 	}
 	if written != e.Size {
-		_ = tmp.Close()
+		_ = f.Close()
 		return fmt.Errorf("wrote %d bytes, want %d", written, e.Size)
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
 		return err
 	}
-	if err := tmp.Close(); err != nil {
+	if err := f.Close(); err != nil {
 		return err
 	}
 
-	if err := os.Chmod(tmpName, os.FileMode(e.Mode)); err != nil {
+	if err := os.Chmod(tmp, os.FileMode(e.Mode)); err != nil {
 		return err
 	}
 	if e.MTimeNS != 0 {
 		mtime := time.Unix(0, e.MTimeNS)
-		if err := os.Chtimes(tmpName, mtime, mtime); err != nil {
+		if err := os.Chtimes(tmp, mtime, mtime); err != nil {
 			return err
 		}
 	}
-	return os.Rename(tmpName, abs)
+	return os.Rename(tmp, abs)
 }
 
 // copyContent writes the file bytes and verifies the whole-file hash.

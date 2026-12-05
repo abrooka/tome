@@ -19,6 +19,10 @@ type PullResult struct {
 
 // Pull fast-forwards the work tree to the current branch head.
 func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
+	if err := r.resumeCheckout(ctx); err != nil {
+		return PullResult{}, err
+	}
+
 	ref, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
 	if errors.Is(err, db.ErrNotFound) {
 		return PullResult{UpToDate: true}, nil
@@ -63,7 +67,7 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 		return PullResult{}, err
 	}
 
-	if err := r.checkout(ctx, current, target); err != nil {
+	if err := r.checkout(ctx, ref.CommitHash, current, target); err != nil {
 		return PullResult{}, err
 	}
 	if err := r.recordCheckout(ctx, ref.CommitHash); err != nil {
