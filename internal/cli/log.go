@@ -16,6 +16,7 @@ import (
 
 func newLogCmd() *cobra.Command {
 	var limit int
+	var asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "log [<commit>]",
@@ -33,15 +34,29 @@ func newLogCmd() *cobra.Command {
 			if len(args) == 1 {
 				ref = args[0]
 			}
-			return runLog(cmd.Context(), cmd.OutOrStdout(), worktree, ref, limit)
+			return runLog(cmd.Context(), cmd.OutOrStdout(), worktree, ref, limit, asJSON)
 		},
 	}
 
 	cmd.Flags().IntVarP(&limit, "max-count", "n", 0, "limit the number of commits")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the history as JSON")
 	return cmd
 }
 
-func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int) error {
+type logAuthorJSON struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+type logCommitJSON struct {
+	Hash     string        `json:"hash"`
+	Author   logAuthorJSON `json:"author"`
+	Date     string        `json:"date"`
+	Message  string        `json:"message"`
+	Unpushed bool          `json:"unpushed"`
+}
+
+func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int, asJSON bool) error {
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -65,6 +80,20 @@ func runLog(ctx context.Context, out io.Writer, worktree, ref string, limit int)
 	unpushed, err := r.UnpushedCommits(ctx, markerRef)
 	if err != nil {
 		return err
+	}
+
+	if asJSON {
+		history := make([]logCommitJSON, len(commits))
+		for i, c := range commits {
+			history[i] = logCommitJSON{
+				Hash:     c.Hash,
+				Author:   logAuthorJSON{Name: c.AuthorName, Email: c.AuthorEmail},
+				Date:     time.Unix(0, c.CreatedAtNS).UTC().Format(time.RFC3339),
+				Message:  c.Message,
+				Unpushed: unpushed[c.Hash],
+			}
+		}
+		return writeJSON(out, history)
 	}
 
 	if len(commits) == 0 {

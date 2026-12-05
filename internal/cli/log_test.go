@@ -3,12 +3,14 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abrooka/tome/internal/repo"
 	"github.com/abrooka/tome/internal/server"
@@ -47,7 +49,7 @@ func TestRunLogAtCommit(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runLog(ctx, &out, work, "", 1); err != nil {
+	if err := runLog(ctx, &out, work, "", 1, false); err != nil {
 		t.Fatalf("log: %v", err)
 	}
 	if !strings.Contains(out.String(), "second") || strings.Contains(out.String(), "first") {
@@ -55,14 +57,30 @@ func TestRunLogAtCommit(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runLog(ctx, &out, work, first[:8], 0); err != nil {
+	if err := runLog(ctx, &out, work, "", 0, true); err != nil {
+		t.Fatalf("log json: %v", err)
+	}
+	var history []logCommitJSON
+	if err := json.Unmarshal(out.Bytes(), &history); err != nil {
+		t.Fatalf("decode log json: %v", err)
+	}
+	if len(history) != 2 || history[0].Message != "second" || history[1].Message != "first" ||
+		history[0].Hash == "" || history[0].Unpushed {
+		t.Errorf("json history = %+v", history)
+	}
+	if _, err := time.Parse(time.RFC3339, history[0].Date); err != nil {
+		t.Errorf("date %q: %v", history[0].Date, err)
+	}
+
+	out.Reset()
+	if err := runLog(ctx, &out, work, first[:8], 0, false); err != nil {
 		t.Fatalf("log at commit: %v", err)
 	}
 	if !strings.Contains(out.String(), "first") || strings.Contains(out.String(), "second") {
 		t.Errorf("log at prefix = %q", out.String())
 	}
 
-	if err := runLog(ctx, io.Discard, work, "nosuchbranch", 0); err == nil ||
+	if err := runLog(ctx, io.Discard, work, "nosuchbranch", 0, false); err == nil ||
 		!strings.Contains(err.Error(), "unknown commit") {
 		t.Errorf("missing ref error = %v", err)
 	}
@@ -112,7 +130,7 @@ func TestRunLogMarksUnpushedCommits(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runLog(ctx, &out, src, "", 0); err != nil {
+	if err := runLog(ctx, &out, src, "", 0, false); err != nil {
 		t.Fatalf("log: %v", err)
 	}
 	if got := strings.Count(out.String(), " (unpushed)"); got != 1 {
@@ -120,5 +138,17 @@ func TestRunLogMarksUnpushedCommits(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "    second") || !strings.Contains(out.String(), "    first") {
 		t.Errorf("log output = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runLog(ctx, &out, src, "", 0, true); err != nil {
+		t.Fatalf("log json: %v", err)
+	}
+	var history []logCommitJSON
+	if err := json.Unmarshal(out.Bytes(), &history); err != nil {
+		t.Fatalf("decode log json: %v", err)
+	}
+	if len(history) != 2 || !history[0].Unpushed || history[1].Unpushed {
+		t.Errorf("json history = %+v", history)
 	}
 }

@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -13,7 +15,7 @@ import (
 )
 
 func newBranchCmd() *cobra.Command {
-	var deleteFlag, moveFlag bool
+	var deleteFlag, moveFlag, asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "branch [name]",
@@ -31,6 +33,9 @@ func newBranchCmd() *cobra.Command {
 			}
 			if !deleteFlag && !moveFlag && len(args) > 1 {
 				return errors.New("usage: tome branch [name]")
+			}
+			if asJSON && (deleteFlag || moveFlag || len(args) > 0) {
+				return errors.New("--json applies to the branch listing only")
 			}
 
 			worktree, err := os.Getwd()
@@ -65,34 +70,63 @@ func newBranchCmd() *cobra.Command {
 				return nil
 			}
 
-			refs, err := r.Branches(cmd.Context())
-			if err != nil {
-				return err
-			}
-			if len(refs) == 0 {
-				fmt.Fprintln(out, "no branches yet")
-				return nil
-			}
-			for _, ref := range refs {
-				marker := "  "
-				if ref.Name == r.Config.Branch {
-					marker = "* "
-				}
-				var notes []string
-				if ref.UpdatedAtNS != 0 {
-					notes = append(notes, "updated "+time.Unix(0, ref.UpdatedAtNS).UTC().Format("2006-01-02 15:04:05"))
-				}
-				line := fmt.Sprintf("%s%s", marker, ref.Name)
-				if len(notes) > 0 {
-					line += "  (" + strings.Join(notes, ", ") + ")"
-				}
-				fmt.Fprintln(out, line)
-			}
-			return nil
+			return listBranches(cmd.Context(), out, r, asJSON)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&deleteFlag, "delete", "d", false, "delete a branch")
 	cmd.Flags().BoolVarP(&moveFlag, "move", "m", false, "rename a branch")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the branch listing as JSON")
 	return cmd
+}
+
+type branchJSON struct {
+	Name      string `json:"name"`
+	Commit    string `json:"commit"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+	Current   bool   `json:"current"`
+}
+
+func listBranches(ctx context.Context, out io.Writer, r *repo.Repo, asJSON bool) error {
+	refs, err := r.Branches(ctx)
+	if err != nil {
+		return err
+	}
+
+	if asJSON {
+		branches := make([]branchJSON, len(refs))
+		for i, ref := range refs {
+			entry := branchJSON{
+				Name:    ref.Name,
+				Commit:  ref.CommitHash,
+				Current: ref.Name == r.Config.Branch,
+			}
+			if ref.UpdatedAtNS != 0 {
+				entry.UpdatedAt = time.Unix(0, ref.UpdatedAtNS).UTC().Format(time.RFC3339)
+			}
+			branches[i] = entry
+		}
+		return writeJSON(out, branches)
+	}
+
+	if len(refs) == 0 {
+		fmt.Fprintln(out, "no branches yet")
+		return nil
+	}
+	for _, ref := range refs {
+		marker := "  "
+		if ref.Name == r.Config.Branch {
+			marker = "* "
+		}
+		var notes []string
+		if ref.UpdatedAtNS != 0 {
+			notes = append(notes, "updated "+time.Unix(0, ref.UpdatedAtNS).UTC().Format("2006-01-02 15:04:05"))
+		}
+		line := fmt.Sprintf("%s%s", marker, ref.Name)
+		if len(notes) > 0 {
+			line += "  (" + strings.Join(notes, ", ") + ")"
+		}
+		fmt.Fprintln(out, line)
+	}
+	return nil
 }
