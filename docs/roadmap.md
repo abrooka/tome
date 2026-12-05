@@ -159,6 +159,9 @@ manual and can be rewritten as items land.
 - `switch` to an upstream-only branch: in server mode a branch with no local
   ref is fetched (or the fetched upstream ref is reused) and the local ref is
   created at that commit before checkout.
+- Upstream status: `tome status` compares the local branch with the fetched
+  upstream ref and reports ahead, behind, diverged or up to date without
+  contacting the server.
 
 ## Known gaps
 
@@ -168,5 +171,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome status` should report how the current branch relates to its upstream
-   in server mode: how many commits are ahead and behind the fetched head.
+1. `tome log` should mark commits that the upstream ref does not reach, so
+   unpushed work is visible without running `tome status` first.

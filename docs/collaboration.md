@@ -62,6 +62,9 @@ Server-side validation before accepting a ref update:
 - `tome pull` fetches first, fast-forwards the local branch when the local
   head is an ancestor of the server head, and checks out the result. If the
   local branch has commits the server does not, pull refuses.
+- `tome status` compares the local branch with the upstream ref and reports
+  ahead, behind, diverged or up to date. It reads local metadata only and does
+  not contact the server.
 - `tome push` requires the server head to be in the local history; otherwise
   it tells the user to pull first.
 
