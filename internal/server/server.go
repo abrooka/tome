@@ -55,6 +55,9 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", s.health)
 
+	mux.HandleFunc("GET /v1/repos", s.listRepos)
+	mux.HandleFunc("DELETE /v1/repos/{repo}", s.deleteRepo)
+
 	mux.HandleFunc("GET /v1/repos/{repo}/refs/{branch...}", s.getRef)
 	mux.HandleFunc("PUT /v1/repos/{repo}/refs/{branch...}", s.putRef)
 
@@ -78,8 +81,8 @@ func (s *Server) authorized(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if s.tokenAllowed(got, r.URL.Path) {
+		got := bearerToken(r)
+		if s.tokenAllowed(got, r.URL.Path) || s.adminAllowed(got) {
 			next.ServeHTTP(w, r)
 			return
 		}

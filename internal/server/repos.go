@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -90,6 +92,73 @@ func (rs *repos) close() error {
 		delete(rs.open, id)
 	}
 	return errors.Join(errs...)
+}
+
+// list returns the repositories that have metadata on disk, sorted by name.
+func (rs *repos) list() ([]string, error) {
+	entries, err := os.ReadDir(rs.root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		id := entry.Name()
+		if !entry.IsDir() || !validRepoID(id) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(rs.root, id, "_meta", "repo.db")); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return nil, err
+		}
+		names = append(names, id)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// remove deletes a repository's objects through its store and then its
+// metadata directory. It reports whether the repository existed.
+func (rs *repos) remove(ctx context.Context, id string) (bool, error) {
+	dir := filepath.Join(rs.root, id)
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+
+	rs.mu.Lock()
+	h := rs.open[id]
+	delete(rs.open, id)
+	rs.mu.Unlock()
+	if h != nil {
+		_ = h.db.Close()
+	}
+
+	store := storage.Store(nil)
+	if h != nil {
+		store = h.store
+	} else {
+		var err error
+		store, err = rs.newStoreFor(id, dir)
+		if err != nil {
+			return true, err
+		}
+	}
+	objects, err := store.List(ctx, "objects/")
+	if err != nil {
+		return true, err
+	}
+	for _, obj := range objects {
+		if err := store.Delete(ctx, obj.Key); err != nil {
+			return true, err
+		}
+	}
+	return true, os.RemoveAll(dir)
 }
 
 func validRepoID(id string) bool {

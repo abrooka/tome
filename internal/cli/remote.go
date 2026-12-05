@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -15,6 +18,8 @@ func newRemoteCmd() *cobra.Command {
 		Short: "Manage the remote storage",
 	}
 	cmd.AddCommand(newRemoteMigrateCmd())
+	cmd.AddCommand(newRemoteListCmd())
+	cmd.AddCommand(newRemoteRemoveCmd())
 	return cmd
 }
 
@@ -53,4 +58,79 @@ func newRemoteMigrateCmd() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func newRemoteListCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "list",
+		Short: "List repositories on the server",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			worktree, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			return runRemoteList(cmd.Context(), cmd.OutOrStdout(), worktree)
+		},
+	}
+}
+
+func runRemoteList(ctx context.Context, out io.Writer, worktree string) error {
+	r, err := repo.Open(worktree)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+
+	names, err := r.ListRemoteRepos(ctx)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		fmt.Fprintln(out, "no repositories")
+		return nil
+	}
+	for _, name := range names {
+		fmt.Fprintln(out, name)
+	}
+	return nil
+}
+
+func newRemoteRemoveCmd() *cobra.Command {
+	var confirmed bool
+
+	cmd := &cobra.Command{
+		Use:   "remove <repo>",
+		Short: "Delete a repository from the server",
+		Long: "Delete a repository's objects, commits and metadata from the server. " +
+			"Working copies that still point at it keep their local data.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !confirmed {
+				return errors.New("removing a repository deletes its objects and history; use --yes")
+			}
+			worktree, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			return runRemoteRemove(cmd.Context(), cmd.OutOrStdout(), worktree, args[0])
+		},
+	}
+
+	cmd.Flags().BoolVar(&confirmed, "yes", false, "confirm deletion")
+	return cmd
+}
+
+func runRemoteRemove(ctx context.Context, out io.Writer, worktree, name string) error {
+	r, err := repo.Open(worktree)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+
+	if err := r.DeleteRemoteRepo(ctx, name); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "removed repository %s\n", name)
+	return nil
 }

@@ -302,6 +302,24 @@ func (r *Repo) RemoteGC(ctx context.Context, dryRun bool) (remote.GCResult, erro
 	return r.remoteClient().GC(ctx, dryRun, nil)
 }
 
+// ListRemoteRepos returns every repository on the server. It requires the
+// server token.
+func (r *Repo) ListRemoteRepos(ctx context.Context) ([]string, error) {
+	if err := r.requireServerMode("remote list"); err != nil {
+		return nil, err
+	}
+	return r.remoteClient().ListRepos(ctx)
+}
+
+// DeleteRemoteRepo removes a repository's objects and metadata from the
+// server. It requires the server token.
+func (r *Repo) DeleteRemoteRepo(ctx context.Context, name string) error {
+	if err := r.requireServerMode("remote remove"); err != nil {
+		return err
+	}
+	return r.remoteClient().DeleteRepo(ctx, name)
+}
+
 func (r *Repo) remoteClient() *remote.Client {
 	return remote.New(r.Config.Remote.Endpoint, r.Config.Remote.Repo, r.Config.Remote.Token)
 }

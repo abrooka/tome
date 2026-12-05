@@ -256,6 +256,38 @@ func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult,
 	return result, nil
 }
 
+// ListRepos returns every repository on the server. It requires the server or
+// administrative token.
+func (c *Client) ListRepos(ctx context.Context) ([]string, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.baseURL+"/v1/repos", nil, -1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := checkStatus(resp); err != nil {
+		return nil, err
+	}
+	var body struct {
+		Repos []string `json:"repos"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return nil, err
+	}
+	return body.Repos, nil
+}
+
+// DeleteRepo removes a repository's objects and metadata from the server. It
+// requires the server or administrative token.
+func (c *Client) DeleteRepo(ctx context.Context, repo string) error {
+	target := c.baseURL + "/v1/repos/" + url.PathEscape(repo)
+	resp, err := c.do(ctx, http.MethodDelete, target, nil, -1)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return checkStatus(resp)
+}
+
 func checkStatus(resp *http.Response) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
