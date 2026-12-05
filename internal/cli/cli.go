@@ -29,6 +29,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newLogCmd())
 	cmd.AddCommand(newShowCmd())
 	cmd.AddCommand(newLSCmd())
+	cmd.AddCommand(newDiffCmd())
 	cmd.AddCommand(newBranchCmd())
 	cmd.AddCommand(newSwitchCmd())
 	cmd.AddCommand(newExportCmd())
