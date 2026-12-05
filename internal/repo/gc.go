@@ -70,7 +70,7 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	result.Objects = len(garbage)
 	result.ObjectBytes = bytes
 
-	cacheTrim, err := r.trimObjectCache(reachable.objects, opts.CacheMaxBytes, opts.DryRun)
+	cacheTrim, err := r.trimObjectCache(reachable.objects, opts.CacheMaxBytes, opts.DryRun, r.GCProgress)
 	if err != nil {
 		return result, err
 	}

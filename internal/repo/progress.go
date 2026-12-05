@@ -227,9 +227,10 @@ func (t *migrateTracker) done(object string, copied int64) {
 
 // GCProgress reports local garbage collection work finished. Stage is
 // "metadata" after the unreachable commits, manifests and files are pruned,
-// or "objects" after each storage object is deleted. Commits, Manifests and
-// Files count pruned metadata; Objects counts deleted objects, Total is how
-// many the pass will delete and Bytes counts the bytes deleted.
+// "objects" after each storage object is deleted, or "cache" after each
+// unreferenced cached object is evicted. Commits, Manifests and Files count
+// pruned metadata; Objects counts deleted or evicted objects, Total is how
+// many that stage will process and Bytes counts the bytes removed.
 type GCProgress struct {
 	Stage     string
 	Commits   int
@@ -292,6 +293,30 @@ func (t *gcTracker) deleted(size int64) {
 			Total:     t.total,
 			Bytes:     t.bytes,
 		})
+	}
+}
+
+// cacheTracker counts evicted cache entries and reports each one, tagged as
+// the "cache" stage of gc progress.
+type cacheTracker struct {
+	fn      GCProgressFunc
+	entries int
+	total   int
+	bytes   int64
+}
+
+func newCacheTracker(fn GCProgressFunc, total int) *cacheTracker {
+	return &cacheTracker{fn: fn, total: total}
+}
+
+func (t *cacheTracker) evicted(size int64) {
+	if t == nil {
+		return
+	}
+	t.entries++
+	t.bytes += size
+	if t.fn != nil {
+		t.fn(GCProgress{Stage: "cache", Objects: t.entries, Total: t.total, Bytes: t.bytes})
 	}
 }
 

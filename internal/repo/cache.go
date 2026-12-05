@@ -267,7 +267,7 @@ func (r *Repo) cacheFiles() ([]cacheFile, error) {
 // A zero maxBytes removes every unprotected entry. Entries keep protects are
 // never removed; if they alone exceed maxBytes the result reports the
 // remaining size as it is.
-func (r *Repo) trimObjectCache(keep map[string]bool, maxBytes int64, dryRun bool) (CacheTrim, error) {
+func (r *Repo) trimObjectCache(keep map[string]bool, maxBytes int64, dryRun bool, progress GCProgressFunc) (CacheTrim, error) {
 	files, err := r.cacheFiles()
 	if err != nil {
 		return CacheTrim{DryRun: dryRun}, err
@@ -288,6 +288,7 @@ func (r *Repo) trimObjectCache(keep map[string]bool, maxBytes int64, dryRun bool
 		return evict[i].key < evict[j].key
 	})
 
+	tracker := newCacheTracker(progress, len(evict))
 	for _, f := range evict {
 		if maxBytes > 0 && trim.RemainingBytes <= maxBytes {
 			break
@@ -296,6 +297,7 @@ func (r *Repo) trimObjectCache(keep map[string]bool, maxBytes int64, dryRun bool
 			if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return trim, fmt.Errorf("remove cached object %s: %w", f.key, err)
 			}
+			tracker.evicted(f.size)
 		}
 		trim.Removed++
 		trim.RemovedBytes += f.size
@@ -331,11 +333,12 @@ func (r *Repo) removeEmptyCacheDirs() error {
 // TrimCache bounds the local object cache by evicting entries no local ref
 // reaches, oldest first. Objects a local branch needs are never removed, so
 // unpushed commits keep the content their push will upload. It works in both
-// modes; a zero maxBytes evicts every unreferenced entry.
+// modes; a zero maxBytes evicts every unreferenced entry. Evictions report
+// through GCProgress when it is set.
 func (r *Repo) TrimCache(ctx context.Context, maxBytes int64, dryRun bool) (CacheTrim, error) {
 	reachable, err := r.reachableSets(ctx)
 	if err != nil {
 		return CacheTrim{DryRun: dryRun}, err
 	}
-	return r.trimObjectCache(reachable.objects, maxBytes, dryRun)
+	return r.trimObjectCache(reachable.objects, maxBytes, dryRun, r.GCProgress)
 }

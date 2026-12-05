@@ -52,9 +52,11 @@ func TestGCReporter(t *testing.T) {
 	report(repo.GCProgress{Stage: "metadata", Commits: 2, Manifests: 1, Files: 3})
 	report(repo.GCProgress{Stage: "objects", Objects: 1, Total: 2, Bytes: 10})
 	report(repo.GCProgress{Stage: "objects", Objects: 2, Total: 2, Bytes: 30})
+	report(repo.GCProgress{Stage: "cache", Objects: 1, Total: 1, Bytes: 5})
 	want := "gc: pruned 2 commits, 1 manifests, 3 files\n" +
 		"gc: deleted 1/2 objects, 10 bytes\n" +
-		"gc: deleted 2/2 objects, 30 bytes\n"
+		"gc: deleted 2/2 objects, 30 bytes\n" +
+		"gc: evicted 1/1 cached objects, 5 bytes\n"
 	if out.String() != want {
 		t.Errorf("progress = %q, want %q", out.String(), want)
 	}

@@ -206,6 +206,11 @@ func newGCReporter(w io.Writer) repo.GCProgressFunc {
 			return
 		}
 		last = now
+		if p.Stage == "cache" {
+			fmt.Fprintf(w, "gc: evicted %d/%d cached objects, %d bytes\n",
+				p.Objects, p.Total, p.Bytes)
+			return
+		}
 		fmt.Fprintf(w, "gc: deleted %d/%d objects, %d bytes\n",
 			p.Objects, p.Total, p.Bytes)
 	}

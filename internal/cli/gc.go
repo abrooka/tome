@@ -79,6 +79,7 @@ func runGC(ctx context.Context, out, progress io.Writer, worktree string, dryRun
 	if dryRun {
 		verb = "would remove"
 	}
+	r.GCProgress = newGCReporter(progress)
 
 	if r.Config.Mode == config.ModeServer {
 		result, err := r.RemoteGC(ctx, dryRun)
@@ -110,7 +111,6 @@ func runGC(ctx context.Context, out, progress io.Writer, worktree string, dryRun
 		return nil
 	}
 
-	r.GCProgress = newGCReporter(progress)
 	result, err := r.GC(ctx, repo.GCOptions{DryRun: dryRun, Grace: grace, CacheMaxBytes: maxSize})
 	if err != nil {
 		return err

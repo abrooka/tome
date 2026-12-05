@@ -73,11 +73,15 @@ func TestRunGCBoundsCache(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runGC(ctx, &out, io.Discard, work, false, time.Hour, 10, false); err != nil {
+	var progress bytes.Buffer
+	if err := runGC(ctx, &out, &progress, work, false, time.Hour, 10, false); err != nil {
 		t.Fatalf("gc: %v", err)
 	}
 	if !strings.Contains(out.String(), "removed 1 cached objects (5 bytes), 1 remain (10 bytes)") {
 		t.Errorf("gc output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "gc: evicted 1/1 cached objects, 5 bytes") {
+		t.Errorf("gc progress = %q", progress.String())
 	}
 	if _, err := os.Stat(stalePath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("stale cache entry still exists")
@@ -138,12 +142,16 @@ func TestRunGCTrimsLocalCacheInServerMode(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runGC(ctx, &out, io.Discard, src, false, time.Hour, 0, false); err != nil {
+	var progress bytes.Buffer
+	if err := runGC(ctx, &out, &progress, src, false, time.Hour, 0, false); err != nil {
 		t.Fatalf("gc: %v", err)
 	}
 	if !strings.Contains(out.String(), "on the server") ||
 		!strings.Contains(out.String(), "removed 1 cached objects (3 bytes), 1 remain (7 bytes)") {
 		t.Errorf("gc output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "gc: evicted 1/1 cached objects, 3 bytes") {
+		t.Errorf("gc progress = %q", progress.String())
 	}
 	if _, err := os.Stat(stalePath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("stale cache entry still exists")
