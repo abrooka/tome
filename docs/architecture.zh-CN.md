@@ -39,6 +39,7 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 （因此可以离线提交），并通过 `/v1` 与服务端交换提交包；推送会先补齐服务端缺失的对象。
 服务端要求时，`--token` 用于认证客户端。客户端从不写存储层的 `_meta/` 目录。服务端
 （`tome serve --storage <dir>`）拥有存储层，可以在一个根目录下托管多个仓库。
+`tome clone <endpoint> <repo> <dir>` 一步完成此类工作副本的初始化与分支检出。
 
 ### 单一二进制
 

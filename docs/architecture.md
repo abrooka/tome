@@ -53,7 +53,9 @@ work offline, and exchanges commit bundles with the server over `/v1`; push
 uploads any objects the server is missing first. `--token` authenticates the
 client if the server requires it. Clients never write the storage layer's
 `_meta/` directory. The server (`tome serve --storage <dir>`) owns the storage
-layer and can host many repositories under one root.
+layer and can host many repositories under one root. `tome clone <endpoint>
+<repo> <dir>` initializes such a working copy and checks out the branch in one
+step.
 
 ### One binary
 

@@ -77,6 +77,9 @@ manual and can be rewritten as items land.
   `.tome/objects` cache instead of uploading them, so they succeed while the
   server is unreachable. `push` uploads every object the server is missing
   before the bundles and reports how many it sent.
+- `clone`: `tome clone <endpoint> <repo> <dir>` initializes a server-mode
+  working copy, pulls the branch and checks it out; a failed clone removes the
+  destination it created.
 
 ## Known gaps
 
@@ -92,7 +95,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome clone <endpoint> <repo> <dir>`: initialize a server-mode working copy,
-   fetch the branch and check it out in one step.
-2. Parallel chunk transfer: upload and download large files with a bounded
+1. Parallel chunk transfer: upload and download large files with a bounded
    number of concurrent chunk requests.
