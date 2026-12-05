@@ -89,6 +89,7 @@ Day to day in server mode:
 tome status        # includes ahead/behind against the fetched upstream
 tome fetch         # download branch metadata without touching the work tree
 tome pull          # fast-forward the branch and check it out
+tome pull --dry-run # report the commits and files a pull would change
 tome rebase        # replay local commits onto the server head
 tome push --dry-run # report what a push would upload
 tome log           # unpushed commits are marked

@@ -191,6 +191,9 @@ manual and can be rewritten as items land.
 - Branch selection on clone: `tome clone --branch <name>` checks out a branch
   other than the default; a missing branch fails and removes the new
   directory.
+- Pull preview: `tome pull --dry-run` fetches like a real pull and reports the
+  commits it would fast-forward and the files it would change, without moving
+  the branch ref or touching the work tree.
 
 ## Known gaps
 
@@ -200,5 +203,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Pull preview: `tome pull --dry-run` reports the commits it would
-   fast-forward and the files it would change without touching the work tree.
+1. Pull conflict preview: before checking out, `tome pull --dry-run` also
+   lists which local paths would block the fast-forward.

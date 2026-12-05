@@ -84,6 +84,7 @@ tome clone http://server:8080 demo ./demo --token secret
 tome status        # 包含与已获取上游的领先/落后信息
 tome fetch         # 只下载分支元数据，不触碰工作树
 tome pull          # 快进分支并检出
+tome pull --dry-run # 预览拉取会应用的提交和变更的文件
 tome rebase        # 把本地提交重放到服务端头
 tome push --dry-run # 预览推送会上传的内容
 tome log           # 未推送的提交会被标记
