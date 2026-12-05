@@ -119,13 +119,16 @@ days).
 
 ## Download and local cache
 
-- Missing objects are fetched into `.tome/tmp`, hash-verified, then atomically
-  renamed into `.tome/objects`.
-- Chunked files: fetch the file index, fetch missing chunks in parallel,
-  assemble into a temporary file while verifying the whole-file hash, then
-  rename the result. Chunks stay in the cache for reuse.
-- The local cache is content-addressed and immutable. It is safe to delete and
-  re-download at any time.
+- Objects are cached under `.tome/objects/<aa>/<hash>`, mirroring the remote
+  layout. Reads prefer the cache and fall back to the backend.
+- On a remote read the bytes are streamed to the destination and to a temp file
+  in the cache directory, which is renamed into place at end of stream. Cache
+  writes are best effort and never fail a checkout.
+- Verification happens on use: chunk reads verify each chunk hash and every
+  checkout verifies the whole-file hash. A failed check evicts the cached
+  object so the next attempt fetches it from the backend again.
+- The cache is content-addressed and rebuildable: it is safe to delete at any
+  time. `tome gc` also prunes cached objects not reachable from any ref.
 
 ## Deduplication
 

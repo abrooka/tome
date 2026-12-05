@@ -39,6 +39,9 @@ manual and can be rewritten as items land.
 - Resumable checkout: `switch` and `pull` journal each planned write and delete
   in `checkouts`/`checkout_ops`, resume an open journal before retrying, and
   `commit` refuses while one is open.
+- Local object cache: reads prefer `.tome/objects`, remote reads fill it while
+  streaming, hash mismatches evict the entry, and `gc` prunes unreachable
+  cached objects.
 
 ## Known gaps
 
@@ -50,8 +53,6 @@ manual and can be rewritten as items land.
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
-- `commit` uploads objects but does not populate the local object cache
-  (`.tome/objects`). Checkout/fetch will own that.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
   still needs a transfer representation.
 - Local mode writes the authoritative `repo.db` directly, so `fetch` and
@@ -62,4 +63,3 @@ manual and can be rewritten as items land.
 
 1. `fetch` / `push` against the server API.
 2. Object storage adapters and server mode.
-3. Local object cache population.
