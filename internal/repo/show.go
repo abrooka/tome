@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 
+	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 )
 
@@ -18,9 +19,15 @@ type ManifestFile struct {
 }
 
 // manifestAt resolves ref, a branch name or commit hash prefix, and returns the
-// commit hash with its manifest entries.
+// commit hash with its manifest entries. In server mode a ref that is missing
+// locally is fetched from the server first.
 func (r *Repo) manifestAt(ctx context.Context, ref string) (string, []db.ManifestEntry, error) {
 	hash, err := r.resolveCommit(ctx, ref)
+	if err != nil && r.Config.Mode == config.ModeServer {
+		if fetchErr := r.fetchForLookup(ctx, ref); fetchErr == nil {
+			hash, err = r.resolveCommit(ctx, ref)
+		}
+	}
 	if err != nil {
 		return "", nil, err
 	}

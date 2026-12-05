@@ -111,6 +111,65 @@ func TestListFilesReturnsSortedPaths(t *testing.T) {
 	}
 }
 
+func TestShowFetchesMissingBranchFromServer(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	source, dir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, dir, "asset.bin", "remote payload")
+	mainHash, err := source.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	serverWriteFile(t, dir, "alt.bin", "alt payload")
+	if _, err := source.Commit(ctx, "alt commit", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, _ := newServerWorktree(t, ts.URL, "demo", "")
+	var buf bytes.Buffer
+	if err := reader.Show(ctx, "main", "asset.bin", &buf); err != nil {
+		t.Fatalf("Show main: %v", err)
+	}
+	if buf.String() != "remote payload" {
+		t.Errorf("main content = %q", buf.String())
+	}
+
+	buf.Reset()
+	if err := reader.Show(ctx, "alt", "alt.bin", &buf); err != nil {
+		t.Fatalf("Show alt: %v", err)
+	}
+	if buf.String() != "alt payload" {
+		t.Errorf("alt content = %q", buf.String())
+	}
+
+	buf.Reset()
+	if err := reader.Show(ctx, mainHash[:8], "asset.bin", &buf); err != nil {
+		t.Fatalf("Show prefix: %v", err)
+	}
+	if buf.String() != "remote payload" {
+		t.Errorf("prefix content = %q", buf.String())
+	}
+}
+
 func TestShowRejectsUnknownPathAndCommit(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()

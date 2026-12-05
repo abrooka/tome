@@ -28,6 +28,12 @@ type FetchResult struct {
 // Fetch downloads commit metadata for the current branch without touching the
 // work tree or the local branch. It updates the upstream ref.
 func (r *Repo) Fetch(ctx context.Context) (FetchResult, error) {
+	return r.fetchBranch(ctx, r.Config.Branch)
+}
+
+// fetchBranch downloads commit metadata for branch without touching the work
+// tree or any local branch. It updates that branch's upstream ref.
+func (r *Repo) fetchBranch(ctx context.Context, branch string) (FetchResult, error) {
 	if err := r.requireServerMode("fetch"); err != nil {
 		return FetchResult{}, err
 	}
@@ -36,9 +42,9 @@ func (r *Repo) Fetch(ctx context.Context) (FetchResult, error) {
 	}
 
 	client := r.remoteClient()
-	ref, err := client.GetRef(ctx, r.Config.Branch)
+	ref, err := client.GetRef(ctx, branch)
 	if errors.Is(err, remote.ErrRefNotFound) {
-		return FetchResult{}, fmt.Errorf("%w: %s", ErrRemoteBranchMissing, r.Config.Branch)
+		return FetchResult{}, fmt.Errorf("%w: %s", ErrRemoteBranchMissing, branch)
 	}
 	if err != nil {
 		return FetchResult{}, err
@@ -88,10 +94,22 @@ func (r *Repo) Fetch(ctx context.Context) (FetchResult, error) {
 	}
 
 	now := time.Now().UnixNano()
-	if err := db.SetUpstreamRef(ctx, r.repoDB, r.Config.Branch, ref.Commit, ref.Rev, now); err != nil {
+	if err := db.SetUpstreamRef(ctx, r.repoDB, branch, ref.Commit, ref.Rev, now); err != nil {
 		return FetchResult{}, err
 	}
 	return FetchResult{UpToDate: fetched == 0, CommitHash: ref.Commit}, nil
+}
+
+// fetchForLookup downloads metadata for a ref that a read-only command could
+// not resolve locally. A commit prefix cannot name a branch, so it fetches the
+// current branch instead.
+func (r *Repo) fetchForLookup(ctx context.Context, ref string) error {
+	if validCommitPrefix(ref) {
+		_, err := r.Fetch(ctx)
+		return err
+	}
+	_, err := r.fetchBranch(ctx, ref)
+	return err
 }
 
 type PushResult struct {

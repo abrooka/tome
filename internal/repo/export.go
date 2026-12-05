@@ -126,6 +126,13 @@ func (r *Repo) resolveCommit(ctx context.Context, target string) (string, error)
 	if !errors.Is(err, db.ErrNotFound) {
 		return "", err
 	}
+	upstream, uerr := db.GetUpstreamRef(ctx, r.repoDB, target)
+	if uerr == nil {
+		return upstream.CommitHash, nil
+	}
+	if !errors.Is(uerr, db.ErrNotFound) {
+		return "", uerr
+	}
 	if !validCommitPrefix(target) {
 		return "", fmt.Errorf("unknown commit %q", target)
 	}
