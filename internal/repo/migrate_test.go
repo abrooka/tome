@@ -238,3 +238,33 @@ func countObjects(t *testing.T, root string) int {
 	}
 	return n
 }
+
+func TestMigrateReportsProgress(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	var updates []MigrateProgress
+	r.MigrateProgress = func(p MigrateProgress) { updates = append(updates, p) }
+	dest := filepath.Join(t.TempDir(), "new-remote")
+	if _, err := r.MigrateRemote(ctx, dest); err != nil {
+		t.Fatalf("MigrateRemote: %v", err)
+	}
+
+	total := countObjects(t, dest)
+	if len(updates) != total {
+		t.Fatalf("updates = %d, want one per object (%d)", len(updates), total)
+	}
+	last := updates[len(updates)-1]
+	if last.Objects != total || last.Total != total || last.Bytes == 0 {
+		t.Errorf("last update = %+v, want %d/%d objects and copied bytes", last, total, total)
+	}
+	for _, p := range updates {
+		if p.Total != total {
+			t.Fatalf("update = %+v, want total %d", p, total)
+		}
+	}
+}

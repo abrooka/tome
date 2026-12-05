@@ -116,3 +116,20 @@ func newCommitReporter(w io.Writer) repo.CommitProgressFunc {
 			p.Path, p.Files, p.Total, p.Bytes)
 	}
 }
+
+// newMigrateReporter adapts migration callbacks to throttled progress lines.
+func newMigrateReporter(w io.Writer) repo.MigrateProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.MigrateProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval && p.Objects < p.Total {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "migrate %s: %d/%d objects, %d bytes copied\n",
+			p.Object, p.Objects, p.Total, p.Bytes)
+	}
+}

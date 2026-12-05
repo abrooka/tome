@@ -164,3 +164,40 @@ func (t *commitTracker) done(path string, size int64) {
 		t.fn(CommitProgress{Path: path, Files: t.files, Total: t.total, Bytes: t.bytes})
 	}
 }
+
+// MigrateProgress reports remote objects copied so far. Object names the
+// object just processed, Objects counts the objects processed, Total is how
+// many the remote holds, and Bytes counts the bytes copied (objects already
+// present add nothing).
+type MigrateProgress struct {
+	Object  string
+	Objects int
+	Total   int
+	Bytes   int64
+}
+
+// MigrateProgressFunc receives migration updates. A nil func disables them.
+type MigrateProgressFunc func(MigrateProgress)
+
+// migrateTracker counts processed objects and reports each one.
+type migrateTracker struct {
+	fn      MigrateProgressFunc
+	objects int
+	total   int
+	bytes   int64
+}
+
+func newMigrateTracker(fn MigrateProgressFunc, total int) *migrateTracker {
+	return &migrateTracker{fn: fn, total: total}
+}
+
+func (t *migrateTracker) done(object string, copied int64) {
+	if t == nil {
+		return
+	}
+	t.objects++
+	t.bytes += copied
+	if t.fn != nil {
+		t.fn(MigrateProgress{Object: object, Objects: t.objects, Total: t.total, Bytes: t.bytes})
+	}
+}

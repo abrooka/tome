@@ -44,6 +44,10 @@ type Repo struct {
 	// leaves reporting off.
 	CommitProgress CommitProgressFunc
 
+	// MigrateProgress receives object copy updates while remote migration runs.
+	// Nil leaves reporting off.
+	MigrateProgress MigrateProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

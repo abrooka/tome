@@ -125,3 +125,45 @@ func TestRemoteListAndRemove(t *testing.T) {
 		t.Errorf("second remove error = %v", err)
 	}
 }
+
+func TestRemoteMigratePrintsProgress(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	remote := filepath.Join(root, "remote")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := runInit(ctx, io.Discard, work, initOptions{mode: "local", remote: remote}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "a.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "first", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(work)
+	var out, progress bytes.Buffer
+	cmd := newRemoteMigrateCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(&progress)
+	cmd.SetArgs([]string{filepath.Join(root, "new-remote")})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if !strings.Contains(out.String(), "copied 1 objects (5 bytes)") {
+		t.Errorf("migrate output = %q", out.String())
+	}
+	if !strings.Contains(progress.String(), "1/1 objects, 5 bytes copied") {
+		t.Errorf("migrate progress = %q", progress.String())
+	}
+}

@@ -45,6 +45,7 @@ func newRemoteMigrateCmd() *cobra.Command {
 			}
 			defer func() { _ = r.Close() }()
 
+			r.MigrateProgress = newMigrateReporter(cmd.ErrOrStderr())
 			result, err := r.MigrateRemote(cmd.Context(), args[0])
 			if err != nil {
 				return err

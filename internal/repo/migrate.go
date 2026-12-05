@@ -68,6 +68,13 @@ func (r *Repo) MigrateRemote(ctx context.Context, dest string) (MigrateResult, e
 	if err != nil {
 		return result, err
 	}
+	total := 0
+	for _, info := range objects {
+		if _, ok := objectSum(info.Key); ok {
+			total++
+		}
+	}
+	progress := newMigrateTracker(r.MigrateProgress, total)
 	for _, info := range objects {
 		sum, ok := objectSum(info.Key)
 		if !ok {
@@ -80,8 +87,10 @@ func (r *Repo) MigrateRemote(ctx context.Context, dest string) (MigrateResult, e
 		if copied {
 			result.Copied++
 			result.Bytes += info.Size
+			progress.done(sum, info.Size)
 		} else {
 			result.Skipped++
+			progress.done(sum, 0)
 		}
 	}
 
