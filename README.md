@@ -1,6 +1,6 @@
 # TOME -- Tracked Object Manifest Engine
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md)
 
 TOME (pronounced /toʊm/, like "home" with a T) versions large binary
 assets -- design files, video, archives, game assets -- with Git-like
