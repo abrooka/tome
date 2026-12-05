@@ -88,6 +88,9 @@ manual and can be rewritten as items land.
   /v1/repos/{repo}` deletes one with its objects and metadata; both require
   the server token (or the ACL `*` token) and are exposed as `tome remote
   list` and `tome remote remove <repo> --yes`.
+- Wire-compatibility checks: `/v1/health` advertises the storage format, and
+  `fetch` and `push` reject servers whose format differs from the client's.
+  Servers without the field report format 0 and are assumed compatible.
 
 ## Known gaps
 
@@ -107,6 +110,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Wire-compatibility checks: advertise the storage format version in
-   `/v1/health` and refuse fetches and pushes before client and server formats
-   diverge.
+1. Repository quotas: per-repository object count and byte limits checked on
+   upload and reported when a limit is hit.

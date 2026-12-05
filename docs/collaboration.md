@@ -178,9 +178,10 @@ later push recreates it.
   Credentials come from the `AWS_*` environment variables.
 - A server host can also act as a client of another remote (for example,
   cloning from a second server); that is just another repository endpoint.
-- The HTTP API is versioned (`/v1`) with a minimum supported client version.
-- The on-disk format is versioned by `_meta/format`; both client and server
-  refuse to operate on an unsupported format and offer migration.
+- `GET /v1/health` reports the server's `version` and storage `format`.
+  `fetch` and `push` check the format first and refuse to exchange data when
+  the server's format differs from the client's; a server that predates the
+  field reports format 0 and is assumed compatible.
 - Local mode relies on SQLite transactions and a single writer. A metadata
   database on an unreliable network share is not supported; use server mode
   there.
