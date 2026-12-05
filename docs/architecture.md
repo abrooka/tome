@@ -76,7 +76,7 @@ Working copy:
 <worktree>/
 ├── .tome/
 │   ├── config.toml    # remote, author, chunker settings, index mode
-│   ├── meta.db        # local cache + working index (rebuildable)
+│   ├── meta.db        # working DB: stat index, journal, caches (rebuildable)
 │   ├── objects/       # immutable local object cache
 │   └── tmp/           # staging for atomic downloads, uploads and assembly
 └── ... user files
@@ -92,7 +92,7 @@ Storage layer:
 │   ├── commits/<aa>/<hash>.json        # commit objects
 │   ├── manifests/<aa>/<hash>.json      # snapshot manifests
 │   ├── files/<aa>/<file-hash>.json     # chunk lists for chunked files
-│   └── meta.db                         # local mode only: authoritative metadata
+│   └── repo.db                         # local mode only: authoritative metadata
 ├── objects/
 │   ├── <aa>/<hash>                     # immutable whole files and chunks
 │   └── tmp/<uuid>                      # upload staging
@@ -142,15 +142,16 @@ Entries are sorted by path. Change detection uses the path and file hash only;
 
 ## Data model overview
 
-The local SQLite database stores two groups of tables:
+Two SQLite databases share one schema (see [SQLite Schema](schema.md)):
 
-- Repository metadata mirrored or cached from the authoritative source:
-  refs, commits, manifests, manifest entries, file indexes, chunks.
-- Local-only working state: stat index, checkout journal, object cache,
-  pending uploads.
+- `repo.db` — authoritative metadata: refs, commits, manifests, manifest
+  entries, files and chunks. In local mode it lives in the storage layer; in
+  server mode it is owned by the server.
+- `.tome/meta.db` — working state for one work tree: stat index, checkout
+  journal, object cache, pending uploads, plus a cache of repository tables.
 
-In local mode the authoritative database lives in the storage layer; the local
-database remains a cache and never becomes the source of truth.
+The working database is always rebuildable and never becomes the source of
+truth.
 
 ## Paths
 

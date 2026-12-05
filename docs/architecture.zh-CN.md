@@ -60,7 +60,7 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 <worktree>/
 ├── .tome/
 │   ├── config.toml    # remote, author, chunker settings, index mode
-│   ├── meta.db        # local cache + working index (rebuildable)
+│   ├── meta.db        # working DB: stat index, journal, caches (rebuildable)
 │   ├── objects/       # immutable local object cache
 │   └── tmp/           # staging for atomic downloads, uploads and assembly
 └── ... user files
@@ -76,7 +76,7 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 │   ├── commits/<aa>/<hash>.json        # commit objects
 │   ├── manifests/<aa>/<hash>.json      # snapshot manifests
 │   ├── files/<aa>/<file-hash>.json     # chunk lists for chunked files
-│   └── meta.db                         # local mode only: authoritative metadata
+│   └── repo.db                         # local mode only: authoritative metadata
 ├── objects/
 │   ├── <aa>/<hash>                     # immutable whole files and chunks
 │   └── tmp/<uuid>                      # upload staging
@@ -124,12 +124,14 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 
 ## 数据模型概览
 
-本地 SQLite 数据库存储两组表：
+两个 SQLite 数据库共用一套 schema（见 [SQLite Schema](schema.md)）：
 
-- 从权威来源镜像或缓存的仓库元数据：引用、提交、清单、清单条目、文件索引、分块。
-- 仅本地的工作状态：状态索引、检出日志、对象缓存、待上传。
+- `repo.db` —— 权威元数据：引用、提交、清单、清单条目、文件与分块。本地模式下位于
+  存储层；服务端模式下由服务端持有。
+- `.tome/meta.db` —— 单个工作树的工作状态：状态索引、检出日志、对象缓存、待上传，
+  外加仓库表的缓存。
 
-本地模式下权威数据库位于存储层；本地数据库始终是缓存，永远不会成为事实来源。
+工作库始终可重建，永远不会成为事实来源。
 
 ## 路径
 
