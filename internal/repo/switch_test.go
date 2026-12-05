@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/server"
 )
 
@@ -374,6 +375,136 @@ func TestSwitchDashWithoutPreviousBranch(t *testing.T) {
 	}
 	if err := r.Switch(ctx, "-", SwitchOptions{}); !errors.Is(err, ErrNoPrevious) {
 		t.Errorf("switch - error = %v", err)
+	}
+}
+
+func TestSwitchDryRunReportsChanges(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "v1")
+	first, err := r.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "a.txt", "v2")
+	writeFile(t, r, "b.txt", "beta")
+	second, err := r.Commit(ctx, "second", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "main", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := r.SwitchDryRun(ctx, "alt", false)
+	if err != nil {
+		t.Fatalf("SwitchDryRun: %v", err)
+	}
+	if plan.AlreadyOn || plan.Branch != "alt" || plan.Files != 2 ||
+		plan.CommitHash != second || len(plan.Conflicts) != 0 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if got := readWorkFile(t, r, "a.txt"); got != "v1" {
+		t.Errorf("a.txt = %q after a dry run, want v1", got)
+	}
+	if _, err := os.Stat(filepath.Join(r.Worktree, "b.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("b.txt appeared in the work tree after a dry run")
+	}
+	if r.Config.Branch != "main" {
+		t.Errorf("branch = %q after a dry run, want main", r.Config.Branch)
+	}
+	if got := checkoutState(t, r); got != first {
+		t.Errorf("checkout state = %s, want %s", got, first)
+	}
+
+	writeFile(t, r, "a.txt", "local")
+	dirty, err := r.SwitchDryRun(ctx, "alt", false)
+	if err != nil {
+		t.Fatalf("dry run with local changes: %v", err)
+	}
+	if len(dirty.Conflicts) != 1 || dirty.Conflicts[0] != "a.txt" {
+		t.Fatalf("conflicts = %v, want a.txt", dirty.Conflicts)
+	}
+	forced, err := r.SwitchDryRun(ctx, "alt", true)
+	if err != nil {
+		t.Fatalf("forced dry run: %v", err)
+	}
+	if len(forced.Conflicts) != 0 {
+		t.Errorf("forced conflicts = %v, want none", forced.Conflicts)
+	}
+	writeFile(t, r, "a.txt", "v1")
+
+	plan, err = r.SwitchDryRun(ctx, "main", false)
+	if err != nil {
+		t.Fatalf("dry run on the current branch: %v", err)
+	}
+	if !plan.AlreadyOn || plan.Branch != "main" {
+		t.Errorf("current-branch plan = %+v", plan)
+	}
+	if _, err := r.SwitchDryRun(ctx, "nope", false); err == nil ||
+		!strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("missing branch error = %v", err)
+	}
+}
+
+func TestSwitchDryRunFetchesWithoutLocalRef(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	source, dir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, dir, "a.txt", "main")
+	if _, err := source.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	serverWriteFile(t, dir, "a.txt", "alt")
+	if _, err := source.Commit(ctx, "alt commit", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, readerDir := newServerWorktree(t, ts.URL, "demo", "")
+	plan, err := reader.SwitchDryRun(ctx, "alt", false)
+	if err != nil {
+		t.Fatalf("SwitchDryRun: %v", err)
+	}
+	if plan.Branch != "alt" || plan.Files != 1 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if _, err := db.GetRef(ctx, reader.repoDB, "alt"); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("dry run created a local ref: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(readerDir, "a.txt")); !os.IsNotExist(err) {
+		t.Errorf("dry run wrote a.txt: %v", err)
+	}
+	if err := reader.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatalf("Switch: %v", err)
+	}
+	if got := serverReadFile(t, readerDir, "a.txt"); got != "alt" {
+		t.Errorf("a.txt = %q, want alt", got)
 	}
 }
 

@@ -29,6 +29,99 @@ type SwitchOptions struct {
 	Force bool
 }
 
+// SwitchPlan reports what a switch would change in the work tree.
+type SwitchPlan struct {
+	AlreadyOn  bool
+	Branch     string
+	Files      int
+	Conflicts  []string
+	CommitHash string
+}
+
+// SwitchDryRun reports the files a switch would change and the local paths
+// that would block it, without creating a local ref, touching the work tree or
+// changing the current branch. In server mode it fetches an upstream-only
+// branch first.
+func (r *Repo) SwitchDryRun(ctx context.Context, name string, force bool) (SwitchPlan, error) {
+	branch := name
+	if name == "-" {
+		if r.Config.PreviousBranch == "" {
+			return SwitchPlan{}, ErrNoPrevious
+		}
+		branch = r.Config.PreviousBranch
+	}
+	if !config.ValidBranchName(branch) {
+		return SwitchPlan{}, fmt.Errorf("invalid branch name %q", branch)
+	}
+	if branch == r.Config.Branch {
+		return SwitchPlan{AlreadyOn: true, Branch: branch}, nil
+	}
+
+	hash, err := r.switchTarget(ctx, branch)
+	if err != nil {
+		return SwitchPlan{}, err
+	}
+	commit, err := db.GetCommit(ctx, r.repoDB, hash)
+	if errors.Is(err, db.ErrNotFound) {
+		return SwitchPlan{}, fmt.Errorf("branch %q points to missing commit %s", branch, hash)
+	}
+	if err != nil {
+		return SwitchPlan{}, err
+	}
+	target, err := db.ListManifestEntries(ctx, r.repoDB, commit.ManifestHash)
+	if err != nil {
+		return SwitchPlan{}, err
+	}
+	current, err := r.baselineEntries(ctx)
+	if err != nil {
+		return SwitchPlan{}, err
+	}
+
+	var conflicts []string
+	if !force {
+		conflicts, err = r.blockedPaths(ctx, current, entryMap(target))
+		if err != nil {
+			return SwitchPlan{}, err
+		}
+	}
+	return SwitchPlan{
+		Branch:     branch,
+		Files:      countManifestChanges(current, target),
+		Conflicts:  conflicts,
+		CommitHash: hash,
+	}, nil
+}
+
+// switchTarget resolves a branch to its commit without creating a local ref.
+// In server mode a branch that exists only upstream is fetched.
+func (r *Repo) switchTarget(ctx context.Context, branch string) (string, error) {
+	ref, err := db.GetRef(ctx, r.repoDB, branch)
+	if err == nil {
+		return ref.CommitHash, nil
+	}
+	if !errors.Is(err, db.ErrNotFound) {
+		return "", err
+	}
+	if r.Config.Mode != config.ModeServer {
+		return "", fmt.Errorf("branch %q does not exist", branch)
+	}
+
+	upstream, err := db.GetUpstreamRef(ctx, r.repoDB, branch)
+	if errors.Is(err, db.ErrNotFound) {
+		if _, err := r.fetchBranch(ctx, branch); err != nil {
+			if errors.Is(err, ErrRemoteBranchMissing) {
+				return "", fmt.Errorf("branch %q does not exist", branch)
+			}
+			return "", err
+		}
+		upstream, err = db.GetUpstreamRef(ctx, r.repoDB, branch)
+	}
+	if err != nil {
+		return "", err
+	}
+	return upstream.CommitHash, nil
+}
+
 // Switch changes the current branch and checks out its snapshot. The name "-"
 // switches to the branch that was checked out before this one.
 func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) error {
