@@ -259,6 +259,8 @@ manual and can be rewritten as items land.
   while it checks the local cache, throttled like the other progress lines.
 - Commit progress: `tome commit` reports the snapshot files stored against
   the total and the bytes staged, throttled like checkout progress.
+- Migration progress: `tome remote migrate` reports objects processed against
+  the total and bytes copied while it moves a remote.
 
 ## Known gaps
 
@@ -266,5 +268,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Migration progress: `tome remote migrate` reports objects copied and bytes
-   transferred while it copies a remote.
+1. Migration dry run: `tome remote migrate --dry-run` reports the objects to
+   copy, the objects already present, and the byte total without writing.

@@ -206,5 +206,7 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 - `tome remote migrate <path>` copies every object and the repository metadata
   to a new local remote, hashing each object as it goes. Objects already
   present at the destination are re-hashed instead of copied, so an interrupted
-  migration resumes. The working copy configuration moves to the new remote;
-  the old remote stays untouched until the user removes it.
+  migration resumes. While it copies, it reports objects processed against the
+  total and bytes copied to a terminal's standard error. The working copy
+  configuration moves to the new remote; the old remote stays untouched until
+  the user removes it.
