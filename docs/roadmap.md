@@ -32,6 +32,8 @@ manual and can be rewritten as items land.
   (`--force` overrides).
 - `gc`: prune commits, manifests and files unreachable from refs, then delete
   their storage objects; `--dry-run` reports counts without changes.
+- `.tomeignore`: gitignore-style ignore file in the work tree root, applied to
+  scanning so ignored paths are invisible to status, commit and dirty checks.
 
 ## Known gaps
 
@@ -44,10 +46,8 @@ manual and can be rewritten as items land.
 - `export --force` overwrites tracked paths but leaves unrelated files in the
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
-  unless `--force`. `.tomeignore` will relax this.
+  unless `--force`; `.tomeignore` is the way to exclude scratch files.
 - `branch` cannot delete, rename or move a branch yet.
-- `.tomeignore` is not implemented; every regular file outside `.tome` is
-  tracked.
 - `commit` uploads objects but does not populate the local object cache
   (`.tome/objects`). Checkout/fetch will own that.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
@@ -60,5 +60,5 @@ manual and can be rewritten as items land.
 
 1. `fetch` / `push` against the server API.
 2. Object storage adapters and server mode.
-3. `.tomeignore` and branch deletion/rename.
+3. Branch deletion and rename.
 4. Resumable checkout journal.

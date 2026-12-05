@@ -62,8 +62,24 @@ not protect against root-level filesystem tampering, which is out of scope.
 4. Write manifest, file indexes and chunks/objects to storage.
 5. Update the branch ref last (local database or server).
 
-Ignored files are invisible to status, commit and checkout deletion. The ignore
-file uses gitignore-style patterns.
+### `.tomeignore`
+
+A `.tomeignore` file in the work tree root excludes paths from scanning, so
+ignored files are invisible to status, commit, checkout deletion and dirty
+checks. The syntax is a gitignore subset:
+
+- blank lines and `#` comments;
+- `!` negation, `\#`/`\!` for literal leading characters;
+- a leading `/` anchors the pattern at the work tree root;
+- a trailing `/` matches directories only;
+- `*` and `?` match within one path segment; a bare pattern matches that
+  segment at any depth, a pattern containing `/` is root-anchored;
+- `**` as a whole segment matches any number of segments;
+- the last matching rule wins, and nothing below an ignored directory can be
+  re-included.
+
+`.tomeignore` is itself tracked like any other file, so ignore rules are
+versioned with the content they describe.
 
 ## Checkout
 
@@ -104,9 +120,10 @@ rollback; the cost is roughly twice the disk space for checked-out files.
 ### Dirty work tree
 
 `switch` and `pull` refuse to overwrite tracked files that have local
-modifications unless `--force` is given. Untracked files count as additions
-today, so they also block switching or pulling until `.tomeignore` lands. The
-default is to refuse rather than discard work.
+modifications unless `--force` is given. Untracked files count as additions,
+so they also block switching or pulling; add them to `.tomeignore` to keep
+scratch files out of the work tree's tracked view. The default is to refuse
+rather than discard work.
 
 ### Restoring file times
 
