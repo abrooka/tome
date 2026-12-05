@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/abrooka/tome/internal/db"
@@ -41,9 +42,22 @@ func (r *Repo) baselineEntries(ctx context.Context) (map[string]db.ManifestEntry
 // Other untracked files are not blocking, except that a nil target treats every
 // untracked path as blocking.
 func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline, target map[string]db.ManifestEntry) error {
-	entries, err := r.snapshot(ctx, false)
+	blocked, err := r.blockedPaths(ctx, baseline, target)
 	if err != nil {
 		return err
+	}
+	if len(blocked) > 0 {
+		return fmt.Errorf("%w: commit them or use --force", ErrDirtyWorkTree)
+	}
+	return nil
+}
+
+// blockedPaths returns the sorted paths that keep the work tree from being
+// reconciled with the target, using the same rules as ensureCleanWorkTree.
+func (r *Repo) blockedPaths(ctx context.Context, baseline, target map[string]db.ManifestEntry) ([]string, error) {
+	entries, err := r.snapshot(ctx, false)
+	if err != nil {
+		return nil, err
 	}
 	snapshot := make(map[string]meta.Entry, len(entries))
 	for _, e := range entries {
@@ -66,10 +80,8 @@ func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline, target map[str
 			}
 		}
 	}
-	if len(blocked) > 0 {
-		return fmt.Errorf("%w: commit them or use --force", ErrDirtyWorkTree)
-	}
-	return nil
+	sort.Strings(blocked)
+	return blocked, nil
 }
 
 // entryMap indexes manifest entries by path.

@@ -23,12 +23,14 @@ type PullPlan struct {
 	UpToDate   bool
 	Commits    int
 	Files      int
+	Conflicts  []string
 	CommitHash string
 }
 
-// PullDryRun reports the commits a pull would fast-forward and the files it
-// would change without moving the branch ref or touching the work tree. In
-// server mode it fetches the branch first, like a real pull.
+// PullDryRun reports the commits a pull would fast-forward, the files it would
+// change and the local paths that would block it without moving the branch ref
+// or touching the work tree. In server mode it fetches the branch first, like
+// a real pull.
 func (r *Repo) PullDryRun(ctx context.Context, force bool) (PullPlan, error) {
 	local, hasLocal := db.Ref{}, false
 	localRef, err := db.GetRef(ctx, r.repoDB, r.Config.Branch)
@@ -99,8 +101,10 @@ func (r *Repo) PullDryRun(ctx context.Context, force bool) (PullPlan, error) {
 	if !hasBaseline {
 		guardBase = map[string]db.ManifestEntry{}
 	}
+	var conflicts []string
 	if !force {
-		if err := r.ensureCleanWorkTree(ctx, guardBase, entryMap(targetEntries)); err != nil {
+		conflicts, err = r.blockedPaths(ctx, guardBase, entryMap(targetEntries))
+		if err != nil {
 			return PullPlan{}, err
 		}
 	}
@@ -112,6 +116,7 @@ func (r *Repo) PullDryRun(ctx context.Context, force bool) (PullPlan, error) {
 	return PullPlan{
 		Commits:    commits,
 		Files:      countManifestChanges(current, targetEntries),
+		Conflicts:  conflicts,
 		CommitHash: target,
 	}, nil
 }

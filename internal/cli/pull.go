@@ -51,6 +51,13 @@ func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun 
 		}
 		fmt.Fprintf(out, "would fast-forward %d commit%s, change %d file%s; branch would move to %s\n",
 			plan.Commits, plural(plan.Commits), plan.Files, plural(plan.Files), shortHash(plan.CommitHash))
+		if len(plan.Conflicts) > 0 {
+			fmt.Fprintf(out, "would be blocked by %d local change%s:\n",
+				len(plan.Conflicts), plural(len(plan.Conflicts)))
+			for _, path := range plan.Conflicts {
+				fmt.Fprintf(out, "  %s\n", path)
+			}
+		}
 		return nil
 	}
 

@@ -81,6 +81,20 @@ func TestRunPullDryRun(t *testing.T) {
 		t.Errorf("asset.bin = %q after a dry run, want first", data)
 	}
 
+	if err := os.WriteFile(filepath.Join(dst, "asset.bin"), []byte("local"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := runPull(ctx, &out, dst, false, true); err != nil {
+		t.Fatalf("pull dry-run with local changes: %v", err)
+	}
+	if !strings.Contains(out.String(), "would be blocked by 1 local change:\n  asset.bin\n") {
+		t.Errorf("blocked dry-run output = %q", out.String())
+	}
+	if err := os.WriteFile(filepath.Join(dst, "asset.bin"), []byte("first"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	out.Reset()
 	if err := runPull(ctx, &out, dst, false, false); err != nil {
 		t.Fatalf("pull: %v", err)

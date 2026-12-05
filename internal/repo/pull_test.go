@@ -324,11 +324,19 @@ func TestPullDryRunReportsChanges(t *testing.T) {
 	}
 
 	writeFile(t, r1, "a.txt", "local")
-	if _, err := r1.PullDryRun(ctx, false); !errors.Is(err, ErrDirtyWorkTree) {
-		t.Fatalf("dry run error = %v, want ErrDirtyWorkTree", err)
+	dirty, err := r1.PullDryRun(ctx, false)
+	if err != nil {
+		t.Fatalf("dry run with local changes: %v", err)
 	}
-	if _, err := r1.PullDryRun(ctx, true); err != nil {
+	if len(dirty.Conflicts) != 1 || dirty.Conflicts[0] != "a.txt" {
+		t.Fatalf("conflicts = %v, want a.txt", dirty.Conflicts)
+	}
+	forced, err := r1.PullDryRun(ctx, true)
+	if err != nil {
 		t.Fatalf("forced dry run: %v", err)
+	}
+	if len(forced.Conflicts) != 0 {
+		t.Errorf("forced conflicts = %v, want none", forced.Conflicts)
 	}
 
 	if _, err := r1.Pull(ctx, PullOptions{Force: true}); err != nil {
