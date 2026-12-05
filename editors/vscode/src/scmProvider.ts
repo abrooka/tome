@@ -36,7 +36,7 @@ export class TomeScmProvider implements vscode.Disposable {
       return;
     }
 
-    sourceControl.inputBox.placeholder = `Message (tome commit -m) \u2014 ${state.branch}`;
+    sourceControl.inputBox.placeholder = `Message (\u2713 above or Ctrl+Enter to commit) \u2014 ${state.branch}`;
     sourceControl.count = state.changes.length;
     changes.resourceStates = state.changes.map((change) => ({
       resourceUri: vscode.Uri.joinPath(vscode.Uri.file(root), change.path),
@@ -72,7 +72,7 @@ export class TomeScmProvider implements vscode.Disposable {
     this.root = root;
 
     const sourceControl = vscode.scm.createSourceControl("tome", "Tome", vscode.Uri.file(root));
-    sourceControl.inputBox.placeholder = "Message (tome commit -m)";
+    sourceControl.inputBox.placeholder = "Message (\u2713 above or Ctrl+Enter to commit)";
     sourceControl.inputBox.value = this.message;
     sourceControl.inputBox.visible = true;
     sourceControl.acceptInputCommand = { command: "tomeGraph.commit", title: "Commit" };

@@ -59,7 +59,10 @@
         "command": "tomeGraph.commit",
         "category": "Tome",
         "title": "Commit",
-        "icon": "$(check)"
+        "icon": {
+          "light": "media/commit-light.svg",
+          "dark": "media/commit-dark.svg"
+        }
       }
     ],
     "menus": {
