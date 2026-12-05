@@ -211,6 +211,14 @@ manual and can be rewritten as items land.
 - Restore preview: `tome restore <commit>:<path> --dry-run` reports the files
   it would write, the files that already match, and the files blocked by
   local changes, without writing anything.
+- Restore preview as JSON: `tome restore <commit>:<path> --dry-run --json`
+  returns the commit and the target paths split into `files`, `unchanged`
+  and `blocked`.
+- Rebase preview: `tome rebase --dry-run` fetches the server head and
+  simulates the replay without writing commits, moving the branch or touching
+  the work tree; it reports the commits to replay, the files the checkout
+  would change, the paths that would need a conflict choice, and the local
+  changes that block it unless `--force` is given.
 
 ## Known gaps
 
@@ -218,6 +226,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Restore preview as JSON: `tome restore <commit>:<path> --dry-run --json`
-   returns the commit and the target paths split into `files`, `unchanged`
-   and `blocked`.
+1. Rebase preview as JSON: `tome rebase --dry-run --json` returns
+   `up_to_date`, `commits`, `files`, `conflicts` and `blocked`.

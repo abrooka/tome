@@ -155,7 +155,8 @@ branches. Every target is validated before anything is written; a file whose
 current bytes differ from the snapshot is only replaced with `--force`, and a
 file that already matches is accepted as is. `--dry-run` reports the same
 classification -- files to write, files that already match, and files blocked
-by local changes -- without writing anything.
+by local changes -- without writing anything; with `--json` it returns the
+commit and the same three lists.
 
 ### Restoring file times
 

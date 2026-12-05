@@ -93,6 +93,7 @@ tome fetch         # download branch metadata without touching the work tree
 tome pull          # fast-forward the branch and check it out
 tome pull --dry-run # report the commits, files and blockers a pull would change
 tome rebase        # replay local commits onto the server head
+tome rebase --dry-run # report the replay and conflicts without rebasing
 tome push --dry-run # report what a push would upload
 tome log           # unpushed commits are marked
 ```
@@ -126,8 +127,8 @@ in an S3-compatible store.
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
-listings, `verify`, `gc`, `pull --dry-run`, `push --dry-run` and
-`switch --dry-run` accept `--json` for machine-readable output.
+listings, `verify`, `gc`, `pull --dry-run`, `push --dry-run`, `switch --dry-run`
+and `restore --dry-run` accept `--json` for machine-readable output.
 
 ## How data is stored
 

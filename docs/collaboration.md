@@ -123,7 +123,11 @@ mutually exclusive. Rebasing rewrites commit hashes, preserves author and
 timestamps, and never rewrites blobs. The work tree is updated to the new head
 after rebase, using the normal checkout rules. Aborting leaves the branch
 where it was; replay commits written before the abort are removed immediately,
-along with manifests only they referenced.
+along with manifests only they referenced. `tome rebase --dry-run` fetches the
+server head and simulates the replay without writing commits, moving the
+branch or touching the work tree; it reports the commits to replay, the files
+the checkout would change, the paths that would need a conflict choice, and
+the local changes that block it unless `--force` is given.
 
 ## Server responsibilities
 

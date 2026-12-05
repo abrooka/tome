@@ -88,6 +88,7 @@ tome fetch         # 只下载分支元数据，不触碰工作树
 tome pull          # 快进分支并检出
 tome pull --dry-run # 预览拉取会应用的提交、变更的文件和阻挡项
 tome rebase        # 把本地提交重放到服务端头
+tome rebase --dry-run # 预览重放与冲突，不实际重放
 tome push --dry-run # 预览推送会上传的内容
 tome log           # 未推送的提交会被标记
 ```
@@ -120,8 +121,8 @@ tome log           # 未推送的提交会被标记
 
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
 `log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`verify`、`gc`、
-`pull --dry-run`、`push --dry-run` 以及 `switch --dry-run` 支持 `--json`，输出可供
-其他程序解析。
+`pull --dry-run`、`push --dry-run`、`switch --dry-run` 以及 `restore --dry-run`
+支持 `--json`，输出可供其他程序解析。
 
 ## 数据如何存储
 
