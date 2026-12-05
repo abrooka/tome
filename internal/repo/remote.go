@@ -124,6 +124,31 @@ func (r *Repo) resolveCommitForRead(ctx context.Context, ref string) (string, er
 	return hash, err
 }
 
+// ensureLocalBranch creates a local ref for a branch that only exists on the
+// server, using the upstream ref when present and fetching the branch
+// otherwise.
+func (r *Repo) ensureLocalBranch(ctx context.Context, name string) error {
+	upstream, err := db.GetUpstreamRef(ctx, r.repoDB, name)
+	if errors.Is(err, db.ErrNotFound) {
+		if _, err := r.fetchBranch(ctx, name); err != nil {
+			return err
+		}
+		if upstream, err = db.GetUpstreamRef(ctx, r.repoDB, name); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+
+	if err := db.CreateRef(ctx, r.repoDB, name, upstream.CommitHash, time.Now().UnixNano(), r.Config.Author.Name); err != nil {
+		if _, getErr := db.GetRef(ctx, r.repoDB, name); getErr == nil {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
 type PushResult struct {
 	UpToDate   bool
 	Uploaded   int

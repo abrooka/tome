@@ -3,12 +3,15 @@ package repo
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/server"
 )
 
 func TestBranchCreateAndList(t *testing.T) {
@@ -371,5 +374,58 @@ func TestSwitchDashWithoutPreviousBranch(t *testing.T) {
 	}
 	if err := r.Switch(ctx, "-", SwitchOptions{}); !errors.Is(err, ErrNoPrevious) {
 		t.Errorf("switch - error = %v", err)
+	}
+}
+
+func TestSwitchChecksOutUpstreamOnlyBranch(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	source, dir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, dir, "a.txt", "main")
+	if _, err := source.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	serverWriteFile(t, dir, "alt.txt", "alt")
+	if _, err := source.Commit(ctx, "alt commit", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Push(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, readerDir := newServerWorktree(t, ts.URL, "demo", "")
+	if err := reader.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatalf("Switch alt: %v", err)
+	}
+	if reader.Config.Branch != "alt" {
+		t.Errorf("branch = %q", reader.Config.Branch)
+	}
+	if got := serverReadFile(t, readerDir, "alt.txt"); got != "alt" {
+		t.Errorf("alt.txt = %q", got)
+	}
+	if got := serverReadFile(t, readerDir, "a.txt"); got != "main" {
+		t.Errorf("a.txt = %q", got)
+	}
+	expectChanges(t, status(t, reader), nil)
+
+	if err := reader.Switch(ctx, "nosuchbranch", SwitchOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("missing branch error = %v", err)
 	}
 }

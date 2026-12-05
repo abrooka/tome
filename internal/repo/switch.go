@@ -50,6 +50,15 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 	}
 
 	ref, err := db.GetRef(ctx, r.repoDB, branch)
+	if errors.Is(err, db.ErrNotFound) && r.Config.Mode == config.ModeServer {
+		switch ensureErr := r.ensureLocalBranch(ctx, branch); {
+		case ensureErr == nil:
+			ref, err = db.GetRef(ctx, r.repoDB, branch)
+		case errors.Is(ensureErr, ErrRemoteBranchMissing):
+		default:
+			return ensureErr
+		}
+	}
 	if errors.Is(err, db.ErrNotFound) {
 		return fmt.Errorf("branch %q does not exist", branch)
 	}
