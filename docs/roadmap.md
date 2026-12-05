@@ -60,10 +60,10 @@ manual and can be rewritten as items land.
 - S3/COS/OSS adapters: `tome serve --s3-bucket <bucket>` gives each repository
   a key prefix in an S3-compatible bucket while metadata stays on disk;
   endpoint, region, path-style and plain HTTP are configurable.
-- Server-side `gc`: `tome gc` in server mode marks objects referenced by any
-  commit in the server database (so unpushed uploads are safe) and deletes
-  unreferenced objects older than a 24h grace period; `--dry-run` reports
-  counts.
+- Server-side `gc`: `tome gc` in server mode prunes commits no ref reaches
+  once their metadata is older than a 24h grace period, then the manifests and
+  files they leave unreferenced, then objects nothing references; unpushed
+  uploads are safe and `--dry-run` reports counts.
 
 ## Known gaps
 
@@ -79,13 +79,10 @@ manual and can be rewritten as items land.
   the server is unreachable; there is no offline queue.
 - Rebase has no scripted conflict policy: every conflict is answered on the
   terminal. Replays written before an abort stay in local metadata until gc.
-- Server `gc` only sweeps objects: commit, manifest and file metadata is never
-  pruned, so deleted branches and abandoned pushes still cost metadata space.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 
 ## Next milestones
 
-1. Prune server commit, manifest and file metadata unreachable from any
-   commit.
-2. Guard local `gc` against a commit that has uploaded objects but not yet
+1. Guard local `gc` against a commit that has uploaded objects but not yet
    updated its ref.
+2. Content-defined chunking alongside the fixed chunker.

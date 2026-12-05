@@ -36,7 +36,7 @@ PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = OFF;
 PRAGMA busy_timeout = 5000;
 PRAGMA application_id = 0x544F4D45;  -- "TOME"
-PRAGMA user_version = 1;
+PRAGMA user_version = 3;  -- latest embedded migration
 ```
 
 WAL requires a local filesystem. A repository database on an unreliable
@@ -67,18 +67,20 @@ CREATE TABLE refs (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE commits (
-    hash          TEXT PRIMARY KEY,
-    parent_hash   TEXT,                        -- NULL for the root commit
-    manifest_hash TEXT NOT NULL,
-    author_name   TEXT NOT NULL,
-    author_email  TEXT,
-    message       TEXT NOT NULL,
-    created_at_ns INTEGER NOT NULL
+    hash           TEXT PRIMARY KEY,
+    parent_hash    TEXT,                       -- NULL for the root commit
+    manifest_hash  TEXT NOT NULL,
+    author_name    TEXT NOT NULL,
+    author_email   TEXT,
+    message        TEXT NOT NULL,
+    created_at_ns  INTEGER NOT NULL,           -- author timestamp
+    received_at_ns INTEGER NOT NULL            -- when this database received it
 ) STRICT;
 
 CREATE INDEX commits_parent   ON commits(parent_hash);
 CREATE INDEX commits_created  ON commits(created_at_ns);
 CREATE INDEX commits_manifest ON commits(manifest_hash);
+CREATE INDEX commits_received ON commits(received_at_ns);
 
 CREATE TABLE manifests (
     hash        TEXT PRIMARY KEY,
@@ -128,6 +130,9 @@ CREATE INDEX file_chunks_hash ON file_chunks(chunk_hash);
 
 - `commits` has no branch column. Branches are pointers; rebasing rewrites
   commit hashes without touching manifests.
+- `received_at_ns` is when the metadata reached this database, not when the
+  commit was authored. The server prunes commits that no ref reaches once
+  this timestamp is older than the garbage-collection grace period.
 - `refs.rev` is the compare-and-swap revision. Local mode updates it in a
   transaction; server mode performs the same check server-side.
 - `manifests` and `manifest_entries` are shared by every commit with the same

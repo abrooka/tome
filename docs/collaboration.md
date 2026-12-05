@@ -122,19 +122,19 @@ are validated by re-encoding the commit and manifest and comparing hashes.
 
 ## Remote garbage collection
 
-`tome gc` in server mode asks the server to sweep objects:
+`tome gc` in server mode asks the server to prune metadata and objects:
 
-1. Mark every object referenced by any commit bundle in the server database,
-   whether or not a branch ref points at the commit. Commits a client has
-   uploaded but not pushed therefore protect their objects.
-2. Delete unreachable objects once they are older than a grace period
-   (24 hours by default). Fresh uploads are never touched, so a commit that is
+1. Walk branch refs to find the commits they reach. A commit no ref reaches is
+   pruned once its metadata has been on the server longer than a grace period
+   (24 hours by default), so a commit that is uploaded but not yet pushed
+   survives while its push is in flight.
+2. Manifests and files that no remaining commit references are pruned with
+   them. Metadata is removed before objects, so a crash leaves unreferenced
+   objects rather than metadata pointing at missing objects.
+3. Delete objects that no remaining commit references and that are older than
+   the grace period. Fresh uploads are never touched, so a commit that is
    still uploading its objects is safe.
-3. `--dry-run` reports what would be removed without deleting anything.
-
-The server never prunes commit, manifest or file metadata yet, so deleted
-branches and abandoned pushes still cost metadata space. Sweeping that
-metadata is future work.
+4. `--dry-run` reports what would be pruned and removed.
 
 ## Authentication and trust
 

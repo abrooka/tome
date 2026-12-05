@@ -30,7 +30,7 @@ PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = OFF;
 PRAGMA busy_timeout = 5000;
 PRAGMA application_id = 0x544F4D45;  -- "TOME"
-PRAGMA user_version = 1;
+PRAGMA user_version = 3;  -- 最新的内置迁移
 ```
 
 WAL 需要本地文件系统。不支持把仓库数据库放在不可靠的网络共享上；这种情况请使用服务端
@@ -72,6 +72,7 @@ CREATE TABLE commits (
 
 CREATE INDEX commits_parent   ON commits(parent_hash);
 CREATE INDEX commits_created  ON commits(created_at_ns);
+CREATE INDEX commits_received ON commits(received_at_ns);
 CREATE INDEX commits_manifest ON commits(manifest_hash);
 
 CREATE TABLE manifests (
@@ -121,6 +122,8 @@ CREATE INDEX file_chunks_hash ON file_chunks(chunk_hash);
 ### 说明
 
 - `commits` 没有分支列。分支是指针；rebase 会重写提交哈希而不触碰清单。
+- `received_at_ns` 是元数据到达本数据库的时间，而不是提交创作时间。服务端会清理
+  没有引用可达、且该时间早于垃圾回收宽限期的提交。
 - `refs.rev` 是比较并交换的版本号。本地模式在事务中更新它；服务端模式在服务端执行
   同样的检查。
 - `manifests` 和 `manifest_entries` 由具有相同快照的每个提交共享，因此行数增长取决于
