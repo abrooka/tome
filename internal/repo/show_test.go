@@ -86,6 +86,31 @@ func TestShowReassemblesChunkedFile(t *testing.T) {
 	}
 }
 
+func TestListFilesReturnsSortedPaths(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "dir/b.txt", "beta")
+	writeFile(t, r, "a.txt", "alpha")
+	hash, err := r.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, ref := range []string{"main", hash[:8]} {
+		files, err := r.ListFiles(ctx, ref)
+		if err != nil {
+			t.Fatalf("ListFiles(%s): %v", ref, err)
+		}
+		if len(files) != 2 || files[0].Path != "a.txt" || files[1].Path != "dir/b.txt" {
+			t.Fatalf("files = %+v", files)
+		}
+		if files[0].Size != 5 || files[1].Size != 4 {
+			t.Errorf("sizes = %d, %d", files[0].Size, files[1].Size)
+		}
+	}
+}
+
 func TestShowRejectsUnknownPathAndCommit(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
