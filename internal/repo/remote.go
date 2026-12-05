@@ -2,8 +2,12 @@ package repo
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"time"
 
 	"github.com/abrooka/tome/internal/config"
@@ -88,13 +92,14 @@ func (r *Repo) Fetch(ctx context.Context) (FetchResult, error) {
 
 type PushResult struct {
 	UpToDate   bool
+	Uploaded   int
 	Pushed     int
 	CommitHash string
 }
 
-// Push uploads the commits between the server head and the local branch, then
-// advances the server branch with compare-and-swap. Objects are uploaded when
-// commits are created, so only metadata travels here.
+// Push uploads objects the server is missing, then the commits between the
+// server head and the local branch, then advances the server branch with
+// compare-and-swap.
 func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 	if err := r.requireServerMode("push"); err != nil {
 		return PushResult{}, err
@@ -129,6 +134,11 @@ func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 		return PushResult{UpToDate: true, CommitHash: local.CommitHash}, nil
 	}
 
+	uploaded, err := r.uploadObjects(ctx, chain)
+	if err != nil {
+		return PushResult{}, err
+	}
+
 	for _, hash := range chain {
 		bundle, err := wire.FromCommit(ctx, r.repoDB, hash)
 		if err != nil {
@@ -151,7 +161,82 @@ func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 	if err := db.SetUpstreamRef(ctx, r.repoDB, r.Config.Branch, ref.Commit, ref.Rev, now); err != nil {
 		return PushResult{}, err
 	}
-	return PushResult{Pushed: len(chain), CommitHash: local.CommitHash}, nil
+	return PushResult{Uploaded: uploaded, Pushed: len(chain), CommitHash: local.CommitHash}, nil
+}
+
+// uploadObjects makes sure every object referenced by the commits in chain
+// exists on the server, reading missing ones from the local cache.
+func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
+	uploaded := 0
+	seen := make(map[string]bool)
+
+	upload := func(sum string, size int64) error {
+		if seen[sum] {
+			return nil
+		}
+		seen[sum] = true
+		key := objectKey(sum)
+		info, err := r.store.Stat(ctx, key)
+		if err == nil {
+			if info.Size != size {
+				return fmt.Errorf("object %s has size %d on the server, want %d", sum, info.Size, size)
+			}
+			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		copied, err := r.uploadCachedObject(ctx, key, sum, size)
+		if copied {
+			uploaded++
+		}
+		return err
+	}
+
+	for _, hash := range chain {
+		bundle, err := wire.FromCommit(ctx, r.repoDB, hash)
+		if err != nil {
+			return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+		}
+		indexed := make(map[string]bool, len(bundle.Files))
+		for _, idx := range bundle.Files {
+			indexed[idx.File] = true
+			for _, chunk := range idx.Chunks {
+				if err := upload(chunk.Hash, chunk.Size); err != nil {
+					return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+				}
+			}
+		}
+		for _, entry := range bundle.Manifest.Entries {
+			if indexed[entry.File] {
+				continue
+			}
+			if err := upload(entry.File, entry.Size); err != nil {
+				return uploaded, fmt.Errorf("commit %s: %w", hash, err)
+			}
+		}
+	}
+	return uploaded, nil
+}
+
+func (r *Repo) uploadCachedObject(ctx context.Context, key, sum string, size int64) (bool, error) {
+	rc, err := r.cache.Get(ctx, key)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("object %s is not in the local cache; commit it or pull it again", sum)
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = rc.Close() }()
+
+	h := sha256.New()
+	if err := r.store.Put(ctx, key, io.TeeReader(rc, h), size); err != nil {
+		return false, err
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != sum {
+		return false, fmt.Errorf("cached object %s has hash %s", sum, got)
+	}
+	return true, nil
 }
 
 // localChain returns commits from head down to base, oldest first. An empty

@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/hash"
 	"github.com/abrooka/tome/internal/server"
 )
 
@@ -194,6 +196,104 @@ func TestLocalModeFetchAndPushRejected(t *testing.T) {
 	}
 	if _, err := r.Push(context.Background()); err == nil ||
 		!strings.Contains(err.Error(), "requires server mode") {
+		t.Fatalf("push error = %v", err)
+	}
+}
+
+func TestServerModeCommitStagesObjects(t *testing.T) {
+	storageRoot := t.TempDir()
+	srv, err := server.New("test", storageRoot, "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	if _, err := a.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	sum := hash.Bytes([]byte("alpha"))
+	serverPath := filepath.Join(storageRoot, "demo", "objects", sum[:2], sum)
+	if _, err := os.Stat(serverPath); !os.IsNotExist(err) {
+		t.Fatalf("object reached the server before push: %v", err)
+	}
+	cachePath := filepath.Join(aDir, ".tome", "objects", sum[:2], sum)
+	if _, err := os.Stat(cachePath); err != nil {
+		t.Fatalf("object not staged in the cache: %v", err)
+	}
+
+	result, err := a.Push(ctx)
+	if err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if result.Uploaded != 1 {
+		t.Errorf("uploaded = %d, want 1", result.Uploaded)
+	}
+	if _, err := os.Stat(serverPath); err != nil {
+		t.Fatalf("push did not upload the object: %v", err)
+	}
+
+	b, bDir := newServerWorktree(t, ts.URL, "demo", "")
+	if _, err := b.Pull(ctx, PullOptions{}); err != nil {
+		t.Fatalf("pull: %v", err)
+	}
+	if got := serverReadFile(t, bDir, "a.txt"); got != "alpha" {
+		t.Errorf("a.txt = %q", got)
+	}
+}
+
+func TestServerModeOfflineCommit(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	_ = l.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, "http://"+addr, "demo", "")
+	serverWriteFile(t, aDir, "offline.txt", "queued")
+	if _, err := a.Commit(ctx, "offline", CommitOptions{}); err != nil {
+		t.Fatalf("offline commit: %v", err)
+	}
+
+	sum := hash.Bytes([]byte("queued"))
+	if _, err := os.Stat(filepath.Join(aDir, ".tome", "objects", sum[:2], sum)); err != nil {
+		t.Fatalf("offline commit did not stage the object: %v", err)
+	}
+	expectChanges(t, status(t, a), nil)
+
+	if _, err := a.Push(ctx); err == nil {
+		t.Fatal("push to an unreachable server succeeded")
+	}
+}
+
+func TestServerModePushRequiresCachedObjects(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	if _, err := a.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	sum := hash.Bytes([]byte("alpha"))
+	if err := os.Remove(filepath.Join(aDir, ".tome", "objects", sum[:2], sum)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Push(ctx); err == nil || !strings.Contains(err.Error(), "not in the local cache") {
 		t.Fatalf("push error = %v", err)
 	}
 }

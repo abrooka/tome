@@ -35,6 +35,9 @@ func newPushCmd() *cobra.Command {
 				fmt.Fprintln(out, "already up to date")
 				return nil
 			}
+			if result.Uploaded > 0 {
+				fmt.Fprintf(out, "uploaded %d object%s\n", result.Uploaded, plural(result.Uploaded))
+			}
 			fmt.Fprintf(out, "pushed %d commit%s; branch is at %s\n",
 				result.Pushed, plural(result.Pushed), shortHash(result.CommitHash))
 			return nil

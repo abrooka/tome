@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/abrooka/tome/internal/chunker"
+	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 	tomehash "github.com/abrooka/tome/internal/hash"
 	"github.com/abrooka/tome/internal/meta"
+	"github.com/abrooka/tome/internal/storage"
 	"github.com/abrooka/tome/internal/worktree"
 )
 
@@ -210,8 +212,9 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 }
 
 func (r *Repo) ensureFileObject(ctx context.Context, sum, path string, size int64) error {
+	store := r.objectStore()
 	key := objectKey(sum)
-	info, err := r.store.Stat(ctx, key)
+	info, err := store.Stat(ctx, key)
 	if err == nil {
 		if info.Size != size {
 			return fmt.Errorf("object %s has size %d, want %d", key, info.Size, size)
@@ -228,11 +231,12 @@ func (r *Repo) ensureFileObject(ctx context.Context, sum, path string, size int6
 	}
 	defer func() { _ = f.Close() }()
 
-	return r.store.Put(ctx, key, &verifyReader{r: f, h: sha256.New(), want: sum}, size)
+	return store.Put(ctx, key, &verifyReader{r: f, h: sha256.New(), want: sum}, size)
 }
 
 func (r *Repo) ensureObject(ctx context.Context, key string, body io.Reader, size int64) error {
-	info, err := r.store.Stat(ctx, key)
+	store := r.objectStore()
+	info, err := store.Stat(ctx, key)
 	if err == nil {
 		if info.Size != size {
 			return fmt.Errorf("object %s has size %d, want %d", key, info.Size, size)
@@ -242,7 +246,16 @@ func (r *Repo) ensureObject(ctx context.Context, key string, body io.Reader, siz
 	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return r.store.Put(ctx, key, body, size)
+	return store.Put(ctx, key, body, size)
+}
+
+// objectStore is where commits write objects: the local cache in server mode so
+// a commit does not depend on the server, and the remote itself in local mode.
+func (r *Repo) objectStore() storage.Store {
+	if r.Config.Mode == config.ModeServer {
+		return r.cache
+	}
+	return r.store
 }
 
 func objectKey(sum string) string {

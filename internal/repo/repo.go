@@ -19,7 +19,7 @@ import (
 // BranchMain is the branch a new working copy starts on.
 const BranchMain = config.DefaultBranch
 
-// Repo is an open working copy in local mode.
+// Repo is an open working copy.
 type Repo struct {
 	Worktree string
 	Config   *config.Config
@@ -27,6 +27,7 @@ type Repo struct {
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store
+	cache  storage.Store
 }
 
 // Open loads the working copy configuration and opens its databases.
@@ -46,7 +47,7 @@ func Open(worktree string) (*Repo, error) {
 	}
 
 	var metaDB, repoDB *sql.DB
-	var store storage.Store
+	var store, cache storage.Store
 	switch cfg.Mode {
 	case config.ModeLocal:
 		metaDB, err = openDB(filepath.Join(abs, ".tome", "meta.db"))
@@ -74,6 +75,15 @@ func Open(worktree string) (*Repo, error) {
 			_ = metaDB.Close()
 			return nil, err
 		}
+		// Objects are staged in the local cache (root .tome, so keys stay
+		// objects/<aa>/<hash>); push uploads what the server is missing, so a
+		// commit works while the server is unreachable.
+		cache, err = folder.New(filepath.Join(abs, ".tome"))
+		if err != nil {
+			_ = metaDB.Close()
+			_ = repoDB.Close()
+			return nil, err
+		}
 		store = httpstore.New(cfg.Remote.Endpoint, cfg.Remote.Repo, cfg.Remote.Token)
 	default:
 		return nil, fmt.Errorf("mode %q is not implemented yet", cfg.Mode)
@@ -85,6 +95,7 @@ func Open(worktree string) (*Repo, error) {
 		meta:     metaDB,
 		repoDB:   repoDB,
 		store:    store,
+		cache:    cache,
 	}, nil
 }
 
