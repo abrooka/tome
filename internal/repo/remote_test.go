@@ -291,12 +291,17 @@ func TestServerModeCommitStagesObjects(t *testing.T) {
 		t.Fatalf("object not staged in the cache: %v", err)
 	}
 
+	var uploads []UploadProgress
+	a.UploadProgress = func(p UploadProgress) { uploads = append(uploads, p) }
 	result, err := a.Push(ctx)
 	if err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	if result.Uploaded != 1 {
 		t.Errorf("uploaded = %d, want 1", result.Uploaded)
+	}
+	if len(uploads) != 1 || uploads[0].Object != sum || uploads[0].Objects != 1 || uploads[0].Bytes != 5 {
+		t.Errorf("upload progress = %+v", uploads)
 	}
 	if _, err := os.Stat(serverPath); err != nil {
 		t.Fatalf("push did not upload the object: %v", err)

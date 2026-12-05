@@ -50,3 +50,20 @@ func showProgress(w io.Writer) bool {
 	}
 	return info.Mode()&os.ModeCharDevice != 0
 }
+
+// newUploadReporter adapts push upload callbacks to one throttled line each.
+func newUploadReporter(w io.Writer) repo.UploadProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.UploadProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "upload %d object%s, %d bytes sent\n",
+			p.Objects, plural(p.Objects), p.Bytes)
+	}
+}

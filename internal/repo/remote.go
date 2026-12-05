@@ -227,7 +227,7 @@ func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 		return PushResult{UpToDate: true, CommitHash: target.localHash}, nil
 	}
 
-	uploaded, err := r.uploadObjects(ctx, target.chain)
+	uploaded, err := r.uploadObjects(ctx, target.chain, newUploadTracker(r.UploadProgress))
 	if err != nil {
 		return PushResult{}, err
 	}
@@ -290,7 +290,7 @@ func (r *Repo) PushDryRun(ctx context.Context) (PushPlan, error) {
 
 // uploadObjects makes sure every object referenced by the commits in chain
 // exists on the server, reading missing ones from the local cache.
-func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
+func (r *Repo) uploadObjects(ctx context.Context, chain []string, progress *uploadTracker) (int, error) {
 	uploaded := 0
 	err := r.walkPushObjects(ctx, chain, func(sum string, size int64) error {
 		key := objectKey(sum)
@@ -307,6 +307,7 @@ func (r *Repo) uploadObjects(ctx context.Context, chain []string) (int, error) {
 		copied, err := r.uploadCachedObject(ctx, key, sum, size)
 		if copied {
 			uploaded++
+			progress.done(sum, size)
 		}
 		return err
 	})

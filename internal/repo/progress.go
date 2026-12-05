@@ -75,3 +75,36 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	}
 	return n, err
 }
+
+// UploadProgress reports push uploads finished so far. Object names the
+// object just uploaded, Objects counts uploads and Bytes counts object bytes.
+type UploadProgress struct {
+	Object  string
+	Objects int
+	Bytes   int64
+}
+
+// UploadProgressFunc receives push upload updates. A nil func disables them.
+type UploadProgressFunc func(UploadProgress)
+
+// uploadTracker counts uploaded objects and reports each finished upload.
+type uploadTracker struct {
+	fn      UploadProgressFunc
+	objects int
+	bytes   int64
+}
+
+func newUploadTracker(fn UploadProgressFunc) *uploadTracker {
+	return &uploadTracker{fn: fn}
+}
+
+func (t *uploadTracker) done(object string, size int64) {
+	if t == nil {
+		return
+	}
+	t.objects++
+	t.bytes += size
+	if t.fn != nil {
+		t.fn(UploadProgress{Object: object, Objects: t.objects, Bytes: t.bytes})
+	}
+}

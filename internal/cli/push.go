@@ -24,7 +24,7 @@ func newPushCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runPush(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun, asJSON)
+			return runPush(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), worktree, dryRun, asJSON)
 		},
 	}
 
@@ -41,7 +41,7 @@ type pushPlanJSON struct {
 	Commit      string `json:"commit"`
 }
 
-func runPush(ctx context.Context, out io.Writer, worktree string, dryRun, asJSON bool) error {
+func runPush(ctx context.Context, out, progress io.Writer, worktree string, dryRun, asJSON bool) error {
 	if asJSON && !dryRun {
 		return errors.New("--json applies to --dry-run previews only")
 	}
@@ -50,6 +50,10 @@ func runPush(ctx context.Context, out io.Writer, worktree string, dryRun, asJSON
 		return err
 	}
 	defer func() { _ = r.Close() }()
+
+	if !dryRun {
+		r.UploadProgress = newUploadReporter(progress)
+	}
 
 	if dryRun {
 		plan, err := r.PushDryRun(ctx)

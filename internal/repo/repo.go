@@ -28,6 +28,10 @@ type Repo struct {
 	// files. It is ignored by previews and nil leaves reporting off.
 	Progress ProgressFunc
 
+	// UploadProgress receives object upload updates while push runs. Nil
+	// leaves reporting off.
+	UploadProgress UploadProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store

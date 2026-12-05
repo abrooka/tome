@@ -50,7 +50,7 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runPush(ctx, &out, src, true, false); err != nil {
+	if err := runPush(ctx, &out, io.Discard, src, true, false); err != nil {
 		t.Fatalf("push dry-run: %v", err)
 	}
 	if !strings.Contains(out.String(), "would upload 1 object (7 bytes)") ||
@@ -59,7 +59,7 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, true, true); err != nil {
+	if err := runPush(ctx, &out, io.Discard, src, true, true); err != nil {
 		t.Fatalf("push dry-run --json: %v", err)
 	}
 	var plan struct {
@@ -78,16 +78,20 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, false, false); err != nil {
+	var progress bytes.Buffer
+	if err := runPush(ctx, &out, &progress, src, false, false); err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	if !strings.Contains(out.String(), "uploaded 1 object") ||
 		!strings.Contains(out.String(), "pushed 1 commit; branch is at ") {
 		t.Errorf("push output = %q, want the dry run to have uploaded nothing", out.String())
 	}
+	if !strings.Contains(progress.String(), "upload 1 object, 7 bytes sent") {
+		t.Errorf("push progress = %q", progress.String())
+	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, true, false); err != nil {
+	if err := runPush(ctx, &out, io.Discard, src, true, false); err != nil {
 		t.Fatalf("push dry-run after push: %v", err)
 	}
 	if !strings.Contains(out.String(), "already up to date") {
@@ -95,7 +99,7 @@ func TestRunPushDryRun(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runPush(ctx, &out, src, true, true); err != nil {
+	if err := runPush(ctx, &out, io.Discard, src, true, true); err != nil {
 		t.Fatalf("push dry-run --json after push: %v", err)
 	}
 	var done struct {
@@ -112,7 +116,7 @@ func TestRunPushDryRun(t *testing.T) {
 		t.Errorf("JSON after push = %+v", done)
 	}
 
-	if err := runPush(ctx, &out, src, false, true); err == nil ||
+	if err := runPush(ctx, &out, io.Discard, src, false, true); err == nil ||
 		!strings.Contains(err.Error(), "--json applies to --dry-run") {
 		t.Errorf("push --json error = %v", err)
 	}
