@@ -15,28 +15,31 @@ manual and can be rewritten as items land.
 - `status` with stat-index reuse and change detection against the branch head.
 - `commit`: threshold chunking, object upload, manifest/commit/ref written in
   one transaction.
+- `log` over the linear commit chain.
+- Current branch persisted in `config.toml` (`branch`, default `main`);
+  `commit`, `status` and `log` follow it.
+- `branch`: list refs and create a branch at the current head.
+- `switch`: checkout a snapshot with object hash verification, mtime restore,
+  removal of tracked files missing from the target, and a dirty-tree guard
+  (`--force` overrides).
 
 ## Known gaps
 
-- The current branch is hardcoded to `main`. Persist per-working-copy branch
-  state (for example `.tome/HEAD` or a `branch` config field) before `switch`
-  lands.
+- `switch` has no checkout journal; an interrupted switch leaves a partially
+  materialized tree (`checkouts` and `checkout_ops` are unused).
+- Untracked files count as pending additions, so `switch` refuses unless
+  `--force`. `.tomeignore` will relax this.
+- `branch` cannot delete, rename or move a branch yet.
 - `.tomeignore` is not implemented; every regular file outside `.tome` is
   tracked.
 - `commit` uploads objects but does not populate the local object cache
   (`.tome/objects`). Checkout/fetch will own that.
 - File indexes live only in the `files` and `file_chunks` tables. Server mode
   still needs a transfer representation.
-- No checkout journal or resumability yet (`checkouts` and `checkout_ops` are
-  unused).
 - Server mode, unified server API, and S3/COS/OSS adapters are not implemented.
 
 ## Next milestones
 
-1. `log` — read the linear commit chain for a branch.
-2. `switch` / checkout — verify objects, restore mtimes, delete removed
-   tracked files, refuse dirty trees without `--force`, journal the operation.
-3. `branch` — list and create refs.
-4. `fetch` / `pull` / `push` — local-to-local first, then the server API.
-5. `verify`, `gc`, `export`, `remote migrate`.
-6. Object storage adapters and server mode.
+1. `fetch` / `pull` / `push` — local-to-local first, then the server API.
+2. `verify`, `gc`, `export`, `remote migrate`.
+3. Object storage adapters and server mode.
