@@ -1,0 +1,147 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/BurntSushi/toml"
+)
+
+const (
+	ModeLocal  = "local"
+	ModeServer = "server"
+
+	IndexAuto   = "auto"
+	IndexStrict = "strict"
+	IndexFast   = "fast"
+
+	RemoteFile = "file"
+
+	DefaultChunkThreshold = int64(64 << 20)
+	DefaultChunkSize      = int64(8 << 20)
+)
+
+// Config is the per-working-copy configuration stored in .tome/config.toml.
+type Config struct {
+	Mode   string `toml:"mode"`
+	Remote Remote `toml:"remote"`
+	Author Author `toml:"author"`
+	Chunk  Chunk  `toml:"chunk"`
+	Index  Index  `toml:"index"`
+}
+
+type Remote struct {
+	Type     string `toml:"type"`
+	Path     string `toml:"path,omitempty"`
+	Endpoint string `toml:"endpoint,omitempty"`
+}
+
+type Author struct {
+	Name  string `toml:"name"`
+	Email string `toml:"email"`
+}
+
+type Chunk struct {
+	Threshold int64 `toml:"threshold"`
+	Size      int64 `toml:"size"`
+}
+
+type Index struct {
+	Mode string `toml:"mode"`
+}
+
+// Default returns a config with the v1 defaults.
+func Default(mode, remotePath string) *Config {
+	return &Config{
+		Mode: mode,
+		Remote: Remote{
+			Type: RemoteFile,
+			Path: remotePath,
+		},
+		Chunk: Chunk{
+			Threshold: DefaultChunkThreshold,
+			Size:      DefaultChunkSize,
+		},
+		Index: Index{Mode: IndexAuto},
+	}
+}
+
+// Load reads and validates a config file.
+func Load(path string) (*Config, error) {
+	var c Config
+	if _, err := toml.DecodeFile(path, &c); err != nil {
+		return nil, err
+	}
+	if c.Chunk.Threshold == 0 {
+		c.Chunk.Threshold = DefaultChunkThreshold
+	}
+	if c.Chunk.Size == 0 {
+		c.Chunk.Size = DefaultChunkSize
+	}
+	if c.Index.Mode == "" {
+		c.Index.Mode = IndexAuto
+	}
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// Save writes the config atomically.
+func Save(path string, c *Config) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.toml")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+
+	if err := toml.NewEncoder(tmp).Encode(c); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
+// Validate checks mode, remote and chunk settings.
+func (c *Config) Validate() error {
+	switch c.Mode {
+	case ModeLocal:
+		if c.Remote.Type != RemoteFile {
+			return fmt.Errorf("local mode requires remote.type = %q", RemoteFile)
+		}
+		if c.Remote.Path == "" {
+			return fmt.Errorf("local mode requires remote.path")
+		}
+	case ModeServer:
+		if c.Remote.Endpoint == "" {
+			return fmt.Errorf("server mode requires remote.endpoint")
+		}
+	default:
+		return fmt.Errorf("unknown mode %q", c.Mode)
+	}
+
+	if c.Chunk.Size <= 0 {
+		return fmt.Errorf("chunk.size must be positive")
+	}
+	if c.Chunk.Threshold <= 0 {
+		return fmt.Errorf("chunk.threshold must be positive")
+	}
+
+	switch c.Index.Mode {
+	case IndexAuto, IndexStrict, IndexFast:
+	default:
+		return fmt.Errorf("unknown index.mode %q", c.Index.Mode)
+	}
+	return nil
+}
