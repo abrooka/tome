@@ -38,37 +38,80 @@
         "command": "tomeGraph.show",
         "category": "Tome",
         "title": "Show Repository Graph",
-        "icon": "$(graph)"
+        "icon": {
+          "light": "media/graph-light.svg",
+          "dark": "media/graph-dark.svg"
+        }
       },
       {
         "command": "tomeGraph.refresh",
         "category": "Tome",
-        "title": "Refresh Repository State"
+        "title": "Refresh Repository State",
+        "icon": "$(refresh)"
       },
       {
         "command": "tomeGraph.fetch",
         "category": "Tome",
-        "title": "Fetch Remote Branches"
+        "title": "Fetch Remote Branches",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "tomeGraph.commit",
+        "category": "Tome",
+        "title": "Commit",
+        "icon": "$(check)"
       }
     ],
     "menus": {
       "scm/title": [
         {
+          "command": "tomeGraph.commit",
+          "when": "scmProvider == tome && tomeGraph.hasChanges",
+          "group": "navigation@0"
+        },
+        {
           "command": "tomeGraph.show",
           "group": "navigation@1"
+        },
+        {
+          "command": "tomeGraph.refresh",
+          "when": "scmProvider == tome",
+          "group": "navigation@2"
+        },
+        {
+          "command": "tomeGraph.fetch",
+          "when": "scmProvider == tome && tomeGraph.serverMode",
+          "group": "navigation@3"
         }
       ],
       "scm/sourceControl": [
         {
+          "command": "tomeGraph.commit",
+          "when": "tomeGraph.hasChanges",
+          "group": "navigation@0"
+        },
+        {
           "command": "tomeGraph.show",
-          "when": "scmProvider == tome",
           "group": "navigation@1"
+        },
+        {
+          "command": "tomeGraph.refresh",
+          "group": "navigation@2"
+        },
+        {
+          "command": "tomeGraph.fetch",
+          "when": "tomeGraph.serverMode",
+          "group": "navigation@3"
         }
       ],
       "commandPalette": [
         {
           "command": "tomeGraph.fetch",
           "when": "tomeGraph.serverMode"
+        },
+        {
+          "command": "tomeGraph.commit",
+          "when": "false"
         }
       ]
     },

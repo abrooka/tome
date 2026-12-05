@@ -2,7 +2,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 
 import { readTomeConfig, TomeConfig } from "./configFile";
-import { CommitDetails, CommitFileChange, GraphPanel } from "./graphPanel";
+import { CommitDetails, CommitFileChange, GraphAction, GraphPanel } from "./graphPanel";
 import { buildState, GraphState, RepoSummary } from "./model";
 import { TomeScmProvider } from "./scmProvider";
 import * as tome from "./tomeCli";
@@ -157,6 +157,7 @@ async function refresh(showErrors: boolean): Promise<void> {
       updateStatusBar(undefined);
       scm?.update(undefined, undefined);
       await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", false);
+      await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", false);
       GraphPanel.current?.setError(
         "No TOME repository found in this workspace. Open a working copy or set \"tomeGraph.repositoryPath\".",
       );
@@ -215,11 +216,13 @@ async function refresh(showErrors: boolean): Promise<void> {
     updateStatusBar(state);
     scm?.update(state, repo.root);
     await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", serverMode);
+    await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", state.changes.length > 0);
   } catch (error) {
     const message = messageOf(error);
     lastState = undefined;
     updateStatusBar(undefined);
     scm?.update(undefined, undefined);
+    await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", false);
     output.appendLine(`[refresh] ${message}`);
     GraphPanel.current?.setError(message);
     if (showErrors) {
@@ -256,13 +259,13 @@ function summarizeRepo(repo: ResolvedRepo): RepoSummary {
 function updateStatusBar(state: GraphState | undefined): void {
   statusBar.command = "tomeGraph.show";
   if (!state) {
-    statusBar.text = "$(graph) Tome Graph";
+    statusBar.text = "$(git-branch) Tome Graph";
     statusBar.tooltip = "Open the Tome graph";
     statusBar.show();
     return;
   }
 
-  const parts: string[] = [`$(graph) Tome: ${state.branch}`];
+  const parts: string[] = [`$(git-branch) Tome: ${state.branch}`];
   if (state.upstream) {
     if (state.upstream.ahead > 0) {
       parts.push(`$(arrow-up) ${state.upstream.ahead}`);
@@ -307,11 +310,122 @@ async function showGraph(): Promise<void> {
     fetch: fetchRemote,
     openFile,
     loadDetails: loadCommitDetails,
+    runAction: runGraphAction,
   });
   if (lastState) {
     panel.setState(lastState);
   }
   await refresh(false);
+}
+
+async function runGraphAction(action: GraphAction): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    return;
+  }
+  const options = cliOptions(repo.root);
+
+  try {
+    switch (action.type) {
+      case "copyHash":
+        await vscode.env.clipboard.writeText(action.hash);
+        return;
+      case "createBranch": {
+        const name = await vscode.window.showInputBox({
+          title: "Create Branch",
+          prompt: `New branch at ${action.hash.slice(0, 7)}`,
+          placeHolder: "branch name",
+          validateInput: (value) => (value.trim() === "" ? "Enter a branch name." : undefined),
+        });
+        if (!name) {
+          return;
+        }
+        const branchName = name.trim();
+        await runCli(`tome branch ${branchName}`, () =>
+          tome.createBranch(options, branchName, action.hash),
+        );
+        void vscode.window.showInformationMessage(`Tome: created branch ${branchName}.`);
+        await refresh(false);
+        return;
+      }
+      case "switchBranch": {
+        await runCli(`tome switch ${action.name}`, () => tome.switchBranch(options, action.name));
+        await refresh(false);
+        return;
+      }
+      case "renameBranch": {
+        const name = await vscode.window.showInputBox({
+          title: "Rename Branch",
+          value: action.name,
+          validateInput: (value) => (value.trim() === "" ? "Enter a branch name." : undefined),
+        });
+        if (!name || name.trim() === action.name) {
+          return;
+        }
+        const newName = name.trim();
+        await runCli(`tome branch --move ${action.name} ${newName}`, () =>
+          tome.renameBranch(options, action.name, newName),
+        );
+        await refresh(false);
+        return;
+      }
+      case "deleteBranch": {
+        const confirmed = await vscode.window.showWarningMessage(
+          `Delete branch "${action.name}"?`,
+          { modal: true },
+          "Delete",
+        );
+        if (confirmed !== "Delete") {
+          return;
+        }
+        try {
+          await runCli(`tome branch --delete ${action.name}`, () =>
+            tome.deleteBranch(options, action.name, false),
+          );
+        } catch (error) {
+          if (!messageOf(error).includes("use --force")) {
+            throw error;
+          }
+          const forced = await vscode.window.showWarningMessage(
+            `Branch "${action.name}" has commits no other branch reaches. Delete it anyway?`,
+            { modal: true },
+            "Force Delete",
+          );
+          if (forced !== "Force Delete") {
+            return;
+          }
+          await runCli(`tome branch --delete --force ${action.name}`, () =>
+            tome.deleteBranch(options, action.name, true),
+          );
+        }
+        await refresh(false);
+        return;
+      }
+      default:
+        return;
+    }
+  } catch (error) {
+    const message = messageOf(error);
+    output.appendLine(`[${action.type}] ${message}`);
+    void vscode.window.showErrorMessage(`Tome: ${message}`);
+  }
+}
+
+async function runCli(title: string, action: () => Promise<string>): Promise<void> {
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title,
+      cancellable: false,
+    },
+    async () => {
+      const text = await action();
+      if (text.trim() !== "") {
+        output.appendLine(text.trim());
+      }
+    },
+  );
 }
 
 async function commitFromScm(): Promise<void> {

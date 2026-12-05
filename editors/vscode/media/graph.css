@@ -199,6 +199,9 @@ body {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: inherit;
   font-size: 12px;
   padding: 3px 12px;
@@ -207,6 +210,10 @@ body {
   background: var(--vscode-button-secondaryBackground, #3a3d41);
   color: var(--vscode-button-secondaryForeground, #ffffff);
   cursor: pointer;
+}
+
+.button svg {
+  flex: 0 0 auto;
 }
 
 .button:hover:not(:disabled) {
@@ -721,4 +728,58 @@ body {
   margin-bottom: 8px;
   overflow-wrap: anywhere;
   color: var(--vscode-foreground);
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: 5px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background, #252526));
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.4)));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.context-header {
+  padding: 4px 10px 6px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 10.5px;
+  color: var(--vscode-descriptionForeground);
+  border-bottom: 1px solid var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.25));
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-item {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.context-item:hover,
+.context-item:focus {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
+  color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
+  outline: none;
+}
+
+.context-item.danger {
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+.context-item.danger:hover,
+.context-item.danger:focus {
+  color: var(--vscode-menu-selectionForeground, #ffffff);
 }

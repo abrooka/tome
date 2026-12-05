@@ -24,7 +24,16 @@ export interface GraphPanelHandlers {
   fetch(): Promise<void>;
   openFile(relativePath: string): Promise<void>;
   loadDetails(hash: string, parent?: string): Promise<CommitDetails>;
+  runAction(action: GraphAction): Promise<void>;
 }
+
+/** Productivity actions the webview can request from the extension. */
+export type GraphAction =
+  | { type: "createBranch"; hash: string }
+  | { type: "switchBranch"; name: string }
+  | { type: "copyHash"; hash: string }
+  | { type: "renameBranch"; name: string }
+  | { type: "deleteBranch"; name: string };
 
 /** The single webview that renders local and remote repository state. */
 export class GraphPanel {
@@ -135,6 +144,13 @@ export class GraphPanel {
           await safeRun(() => handlers.openFile(data.path as string));
         }
         return;
+      case "action": {
+        const action = parseAction(data.action);
+        if (action) {
+          await safeRun(() => handlers.runAction(action));
+        }
+        return;
+      }
       case "selectCommit": {
         const hash = typeof data.hash === "string" ? data.hash : "";
         if (hash === "") {
@@ -177,6 +193,34 @@ function messageOf(error: unknown): string {
   return String(error);
 }
 
+function parseAction(value: unknown): GraphAction | undefined {
+  const data = (value ?? {}) as Record<string, unknown>;
+  switch (data.type) {
+    case "createBranch":
+      return typeof data.hash === "string" && data.hash !== ""
+        ? { type: "createBranch", hash: data.hash }
+        : undefined;
+    case "switchBranch":
+      return typeof data.name === "string" && data.name !== ""
+        ? { type: "switchBranch", name: data.name }
+        : undefined;
+    case "copyHash":
+      return typeof data.hash === "string" && data.hash !== ""
+        ? { type: "copyHash", hash: data.hash }
+        : undefined;
+    case "renameBranch":
+      return typeof data.name === "string" && data.name !== ""
+        ? { type: "renameBranch", name: data.name }
+        : undefined;
+    case "deleteBranch":
+      return typeof data.name === "string" && data.name !== ""
+        ? { type: "deleteBranch", name: data.name }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
 function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
   const nonce = crypto.randomBytes(16).toString("base64");
   const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, "graph.css"));
@@ -208,8 +252,21 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
     </div>
     <div class="actions">
       <button id="filter-chip" class="chip hidden" title="Clear the branch filter"></button>
-      <button id="refresh-button" class="button" title="Refresh repository state">Refresh</button>
-      <button id="fetch-button" class="button hidden" title="Download remote branch metadata">Fetch</button>
+      <button id="refresh-button" class="button" title="Refresh repository state">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M13 8a5 5 0 1 1-1.46-3.54" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M13 2.5V5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Refresh</span>
+      </button>
+      <button id="fetch-button" class="button hidden" title="Download remote branch metadata">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4.6 12.5h6.9a2.4 2.4 0 0 0 .3-4.78A3.9 3.9 0 0 0 4.4 7.6 2.5 2.5 0 0 0 4.6 12.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M8 8.3v4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M6.6 11.2 8 12.6l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Fetch</span>
+      </button>
     </div>
   </header>
   <div id="banner" class="banner hidden">

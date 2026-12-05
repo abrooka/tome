@@ -82,6 +82,7 @@
   }
 
   function renderAll() {
+    closeContextMenu();
     renderHeader();
     renderBanner();
     renderBusy();
@@ -433,7 +434,47 @@
         selectCommit(commit);
       }
     });
+    row.addEventListener("contextmenu", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      openContextMenu(
+        event.clientX,
+        event.clientY,
+        commit.shortHash + (commit.ghost ? " (not fetched)" : ""),
+        commitMenuItems(commit),
+      );
+    });
     return row;
+  }
+
+  function commitMenuItems(commit) {
+    const items = [];
+    if (!commit.ghost) {
+      items.push({
+        label: "Create Branch Here\u2026",
+        run: function () {
+          postAction({ type: "createBranch", hash: commit.hash });
+        },
+      });
+    }
+    commit.refs.forEach(function (ref) {
+      if (ref.kind !== "local" || ref.current) {
+        return;
+      }
+      items.push({
+        label: "Switch to " + ref.name,
+        run: function () {
+          postAction({ type: "switchBranch", name: ref.name });
+        },
+      });
+    });
+    items.push({
+      label: "Copy Commit Hash",
+      run: function () {
+        postAction({ type: "copyHash", hash: commit.hash });
+      },
+    });
+    return items;
   }
 
   function selectCommit(commit) {
@@ -657,9 +698,48 @@
         view.filter = view.filter === branch.name ? null : branch.name;
         renderAll();
       });
+      row.addEventListener("contextmenu", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        openContextMenu(event.clientX, event.clientY, branch.name, branchMenuItems(branch));
+      });
       list.appendChild(row);
     });
     els.branchesBody.appendChild(list);
+  }
+
+  function branchMenuItems(branch) {
+    const items = [];
+    if (!branch.current) {
+      items.push({
+        label: "Switch to " + branch.name,
+        run: function () {
+          postAction({ type: "switchBranch", name: branch.name });
+        },
+      });
+    }
+    items.push({
+      label: "Rename Branch\u2026",
+      run: function () {
+        postAction({ type: "renameBranch", name: branch.name });
+      },
+    });
+    if (!branch.current) {
+      items.push({
+        label: "Delete Branch\u2026",
+        run: function () {
+          postAction({ type: "deleteBranch", name: branch.name });
+        },
+        danger: true,
+      });
+    }
+    items.push({
+      label: "Copy Branch Head",
+      run: function () {
+        postAction({ type: "copyHash", hash: branch.commit });
+      },
+    });
+    return items;
   }
 
   function renderRemote() {
@@ -824,6 +904,46 @@
     return new Date(time).toLocaleTimeString();
   }
 
+  let openMenu = null;
+
+  function postAction(action) {
+    vscode.postMessage({ type: "action", action: action });
+  }
+
+  function closeContextMenu() {
+    if (openMenu) {
+      openMenu.remove();
+      openMenu = null;
+    }
+  }
+
+  function openContextMenu(x, y, header, items) {
+    closeContextMenu();
+    const menu = el("div", "context-menu");
+    menu.setAttribute("role", "menu");
+    if (header) {
+      menu.appendChild(el("div", "context-header", header));
+    }
+    items.forEach(function (item) {
+      const node = el("button", "context-item" + (item.danger ? " danger" : ""), item.label);
+      node.type = "button";
+      node.setAttribute("role", "menuitem");
+      node.addEventListener("click", function (event) {
+        event.stopPropagation();
+        closeContextMenu();
+        item.run();
+      });
+      menu.appendChild(node);
+    });
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 8));
+    const top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 8));
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    openMenu = menu;
+  }
+
   window.addEventListener("message", function (event) {
     const message = event.data;
     switch (message.type) {
@@ -904,6 +1024,18 @@
   els.filterChip.addEventListener("click", function () {
     view.filter = null;
     renderAll();
+  });
+
+  document.addEventListener("click", closeContextMenu);
+  document.addEventListener("contextmenu", function () {
+    closeContextMenu();
+  });
+  document.addEventListener("scroll", closeContextMenu, true);
+  window.addEventListener("blur", closeContextMenu);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      closeContextMenu();
+    }
   });
 
   renderAll();

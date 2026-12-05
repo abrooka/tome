@@ -170,3 +170,27 @@ export function fetchRemote(options: TomeOptions): Promise<string> {
 export function commit(options: TomeOptions, message: string): Promise<string> {
   return runText(options, ["commit", "-m", message], 600_000);
 }
+
+export function createBranch(options: TomeOptions, name: string, commitHash?: string): Promise<string> {
+  const args = ["branch", name];
+  if (commitHash) {
+    args.push(commitHash);
+  }
+  return runText(options, args);
+}
+
+export function renameBranch(options: TomeOptions, oldName: string, newName: string): Promise<string> {
+  return runText(options, ["branch", "--move", oldName, newName]);
+}
+
+export function deleteBranch(options: TomeOptions, name: string, force: boolean): Promise<string> {
+  const args = ["branch", "--delete", name];
+  if (force) {
+    args.push("--force");
+  }
+  return runText(options, args);
+}
+
+export function switchBranch(options: TomeOptions, name: string): Promise<string> {
+  return runText(options, ["switch", name], 600_000);
+}
