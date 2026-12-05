@@ -19,7 +19,6 @@ const enSidebar = [
       { text: 'Everyday workflow', link: '/guide/workflow' },
       { text: 'Branches and switching', link: '/guide/branches' },
       { text: 'Viewing and restoring files', link: '/guide/viewing' },
-      { text: 'VS Code extension', link: '/guide/vscode-extension' },
       { text: 'Server mode', link: '/guide/collaboration' },
       { text: 'Integrity and maintenance', link: '/guide/maintenance' },
       { text: 'Configuration', link: '/guide/configuration' },
@@ -29,6 +28,10 @@ const enSidebar = [
   {
     text: 'Reference',
     items: [{ text: 'CLI reference', link: '/reference/cli' }]
+  },
+  {
+    text: 'Developer Tools',
+    items: [{ text: 'VS Code extension', link: '/tools/vscode-extension' }]
   },
   {
     text: 'Advanced',
@@ -52,7 +55,6 @@ const zhSidebar = [
       { text: '日常操作', link: '/zh/guide/workflow' },
       { text: '分支与切换', link: '/zh/guide/branches' },
       { text: '查看与还原文件', link: '/zh/guide/viewing' },
-      { text: 'VS Code 扩展', link: '/zh/guide/vscode-extension' },
       { text: '服务端模式', link: '/zh/guide/collaboration' },
       { text: '完整性与维护', link: '/zh/guide/maintenance' },
       { text: '配置', link: '/zh/guide/configuration' },
@@ -62,6 +64,10 @@ const zhSidebar = [
   {
     text: '参考',
     items: [{ text: '命令行参考', link: '/zh/reference/cli' }]
+  },
+  {
+    text: '开发工具集成',
+    items: [{ text: 'VS Code 扩展', link: '/zh/tools/vscode-extension' }]
   },
   {
     text: '进阶',
@@ -98,6 +104,7 @@ export default defineConfig({
         nav: [
           { text: 'Guide', link: '/guide/introduction', activeMatch: '/guide/' },
           { text: 'Reference', link: '/reference/cli', activeMatch: '/reference/' },
+          { text: 'Tools', link: '/tools/vscode-extension', activeMatch: '/tools/' },
           { text: 'Advanced', link: '/advanced/architecture', activeMatch: '/advanced/' }
         ],
         sidebar: enSidebar
@@ -113,6 +120,7 @@ export default defineConfig({
         nav: [
           { text: '指南', link: '/zh/guide/introduction', activeMatch: '/zh/guide/' },
           { text: '参考', link: '/zh/reference/cli', activeMatch: '/zh/reference/' },
+          { text: '工具', link: '/zh/tools/vscode-extension', activeMatch: '/zh/tools/' },
           { text: '进阶', link: '/zh/advanced/architecture', activeMatch: '/zh/advanced/' }
         ],
         sidebar: zhSidebar,

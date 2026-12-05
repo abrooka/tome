@@ -70,7 +70,7 @@ Click a commit to open its details: message, author, date, full hash, parent, an
 
 The working tree section lists added, modified and deleted paths. Click a path to open it in the editor. TOME has no staging area, so every listed change goes into the next commit.
 
-In server mode the remote section lists branches from the server and whether each one is synced, ahead, behind or not fetched. Remote heads that are not local yet appear as outlined commits; they carry metadata only until you fetch them.
+In server mode the remote section lists branches from the server and whether each one is synced, ahead, behind or not fetched. Remote heads that are not local yet appear as outlined commits; they carry metadata only until you fetch them. **Push** uploads the commits of the current branch and advances the server branch; **Fetch** downloads remote branch metadata without touching your refs.
 
 ## Work with commits and branches
 
@@ -98,7 +98,7 @@ Tome registers itself as a source control provider, so it appears next to Git in
 
 - the **Changes** group lists the working tree;
 - type a message in the input box and press `Ctrl+Enter`, or click the check button in the Tome repository header;
-- **Graph**, **Refresh** and, in server mode, **Fetch** sit in the same toolbar.
+- **Graph**, **Refresh** and, in server mode, **Push** and **Fetch** sit in the same toolbar.
 
 The commit button only appears while there are working tree changes. VS Code does not allow a third-party extension to place a button inside its input box, so the button lives in the provider header; the placeholder text points to it.
 
@@ -119,6 +119,7 @@ The commit button only appears while there are working tree changes. VS Code doe
 | `tome CLI not found` | Set `tomeGraph.binaryPath` to the executable. |
 | **Create Branch Here…** fails with a usage error | The CLI is older than the extension; upgrade `tome`. |
 | Remote branches are missing or stale | Use **Fetch**. |
+| **Push** is rejected | The server only accepts fast-forward updates. **Fetch**, reconcile the branch, then push again. |
 | Commit button is not shown | The working tree is clean, or the state has not loaded yet. Press **Refresh**. |
 | Changes do not appear after upgrading | Reload the window. |
 
