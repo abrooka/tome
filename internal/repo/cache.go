@@ -3,10 +3,15 @@ package repo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
+
+	"github.com/abrooka/tome/internal/chunker"
+	"github.com/abrooka/tome/internal/config"
 )
 
 // cachePath returns the local object cache path for sum, or "" for an invalid
@@ -114,6 +119,84 @@ func (r *Repo) evictFromCache(sum string) {
 	if path := r.cachePath(sum); path != "" {
 		_ = os.Remove(path)
 	}
+}
+
+// chunkPrefetchWorkers bounds concurrent chunk downloads, each holding at most
+// one chunk-sized buffer or temp file.
+const chunkPrefetchWorkers = 4
+
+// prefetchChunks fills the cache with the given chunks in parallel so the
+// sequential assembly that follows reads them from disk. Only server mode
+// benefits; local mode reads the remote folder directly.
+func (r *Repo) prefetchChunks(ctx context.Context, chunks []chunker.Chunk) error {
+	if r.Config.Mode != config.ModeServer || len(chunks) < 2 {
+		return nil
+	}
+
+	workerCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var (
+		wg       sync.WaitGroup
+		once     sync.Once
+		firstErr error
+	)
+	fail := func(err error) {
+		once.Do(func() {
+			firstErr = err
+			cancel()
+		})
+	}
+
+	workers := chunkPrefetchWorkers
+	if len(chunks) < workers {
+		workers = len(chunks)
+	}
+	jobs := make(chan chunker.Chunk)
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wg.Done()
+			for chunk := range jobs {
+				if err := r.prefetchChunk(workerCtx, chunk); err != nil {
+					fail(err)
+					return
+				}
+			}
+		}()
+	}
+
+feed:
+	for _, chunk := range chunks {
+		select {
+		case jobs <- chunk:
+		case <-workerCtx.Done():
+			break feed
+		}
+	}
+	close(jobs)
+	wg.Wait()
+
+	if firstErr != nil {
+		return firstErr
+	}
+	return ctx.Err()
+}
+
+func (r *Repo) prefetchChunk(ctx context.Context, chunk chunker.Chunk) error {
+	rc, err := r.openObject(ctx, chunk.Hash)
+	if err != nil {
+		return fmt.Errorf("chunk %s: %w", chunk.Hash, err)
+	}
+	_, readErr := io.Copy(io.Discard, io.LimitReader(rc, chunk.Size+1))
+	closeErr := rc.Close()
+	if readErr != nil {
+		return fmt.Errorf("chunk %s: %w", chunk.Hash, readErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("chunk %s: %w", chunk.Hash, closeErr)
+	}
+	return nil
 }
 
 // pruneObjectCache removes cached objects not referenced by keep (keyed by the

@@ -232,6 +232,9 @@ func (r *Repo) copyContent(ctx context.Context, e db.ManifestEntry, dst io.Write
 		for i, c := range record.Chunks {
 			chunks[i] = chunker.Chunk{Hash: c.Hash, Size: c.Size}
 		}
+		if err := r.prefetchChunks(ctx, chunks); err != nil {
+			return 0, err
+		}
 		n, err = chunker.Assemble(out, chunks, func(sum string) (io.ReadCloser, error) {
 			return r.openObject(ctx, sum)
 		})

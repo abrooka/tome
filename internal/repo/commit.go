@@ -11,8 +11,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/abrooka/tome/internal/chunker"
@@ -170,10 +172,11 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 	var records []db.ChunkRecord
 	var indexChunks []meta.Chunk
 
-	err = chunker.Iterate(f, algorithm, chunkSize, func(data []byte) error {
+	uploads := newObjectUploader(ctx, r.objectStore(), objectUploadWorkers)
+	iterErr := chunker.Iterate(f, algorithm, chunkSize, func(data []byte) error {
 		total.Write(data)
 		sum := tomehash.Bytes(data)
-		if err := r.ensureObject(ctx, objectKey(sum), bytes.NewReader(data), int64(len(data))); err != nil {
+		if err := uploads.submit(objectKey(sum), sum, append([]byte(nil), data...)); err != nil {
 			return err
 		}
 		seq := len(records)
@@ -181,8 +184,11 @@ func (r *Repo) storeChunkedFile(ctx context.Context, e meta.Entry, path string) 
 		indexChunks = append(indexChunks, meta.Chunk{Hash: sum, Size: int64(len(data))})
 		return nil
 	})
-	if err != nil {
-		return db.FileRecord{}, err
+	if uploadErr := uploads.wait(); uploadErr != nil {
+		return db.FileRecord{}, uploadErr
+	}
+	if iterErr != nil {
+		return db.FileRecord{}, iterErr
 	}
 
 	if got := hex.EncodeToString(total.Sum(nil)); got != e.File {
@@ -235,7 +241,12 @@ func (r *Repo) ensureFileObject(ctx context.Context, sum, path string, size int6
 }
 
 func (r *Repo) ensureObject(ctx context.Context, key string, body io.Reader, size int64) error {
-	store := r.objectStore()
+	return putObject(ctx, r.objectStore(), key, path.Base(key), body, size)
+}
+
+// putObject stores body under key unless an object of the same size is already
+// there, verifying the content hash while writing.
+func putObject(ctx context.Context, store storage.Store, key, sum string, body io.Reader, size int64) error {
 	info, err := store.Stat(ctx, key)
 	if err == nil {
 		if info.Size != size {
@@ -246,7 +257,84 @@ func (r *Repo) ensureObject(ctx context.Context, key string, body io.Reader, siz
 	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return store.Put(ctx, key, body, size)
+	return store.Put(ctx, key, &verifyReader{r: body, h: sha256.New(), want: sum}, size)
+}
+
+// objectUploadWorkers bounds concurrent chunk uploads; each worker may hold one
+// chunk-sized buffer.
+const objectUploadWorkers = 4
+
+type objectUpload struct {
+	key  string
+	sum  string
+	data []byte
+}
+
+// objectUploader uploads chunks with a bounded worker pool while the chunker
+// keeps streaming the file.
+type objectUploader struct {
+	ctx   context.Context
+	store storage.Store
+	jobs  chan objectUpload
+	wg    sync.WaitGroup
+
+	mu  sync.Mutex
+	err error
+}
+
+func newObjectUploader(ctx context.Context, store storage.Store, workers int) *objectUploader {
+	u := &objectUploader{
+		ctx:   ctx,
+		store: store,
+		jobs:  make(chan objectUpload, workers),
+	}
+	u.wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer u.wg.Done()
+			for job := range u.jobs {
+				if u.firstErr() != nil {
+					continue
+				}
+				if err := putObject(u.ctx, u.store, job.key, job.sum, bytes.NewReader(job.data), int64(len(job.data))); err != nil {
+					u.setErr(err)
+				}
+			}
+		}()
+	}
+	return u
+}
+
+func (u *objectUploader) submit(key, sum string, data []byte) error {
+	if err := u.firstErr(); err != nil {
+		return err
+	}
+	select {
+	case u.jobs <- objectUpload{key: key, sum: sum, data: data}:
+		return nil
+	case <-u.ctx.Done():
+		return u.ctx.Err()
+	}
+}
+
+func (u *objectUploader) wait() error {
+	close(u.jobs)
+	u.wg.Wait()
+	return u.firstErr()
+}
+
+func (u *objectUploader) firstErr() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.err
+}
+
+func (u *objectUploader) setErr(err error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.err == nil {
+		u.err = err
+	}
 }
 
 // objectStore is where commits write objects: the local cache in server mode so
