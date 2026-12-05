@@ -209,6 +209,30 @@ func TestPullBlocksOnCollidingUntrackedFile(t *testing.T) {
 	}
 }
 
+func TestPullAcceptsMatchingUntrackedFile(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	if _, err := r1.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	writeFile(t, r2, "b.txt", "from r2")
+	if _, err := r2.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r1, "b.txt", "from r2")
+	if _, err := r1.Pull(ctx, PullOptions{}); err != nil {
+		t.Fatalf("Pull with matching untracked file: %v", err)
+	}
+	if got := readWorkFile(t, r1, "b.txt"); got != "from r2" {
+		t.Errorf("b.txt = %q, want from r2", got)
+	}
+}
+
 func TestSwitchUsesRecordedCheckout(t *testing.T) {
 	r1 := newTestRepo(t)
 	ctx := context.Background()

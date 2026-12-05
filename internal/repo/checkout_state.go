@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/meta"
 )
 
 // checkoutBaseline returns the commit the work tree last matched.
@@ -35,12 +36,18 @@ func (r *Repo) baselineEntries(ctx context.Context) (map[string]db.ManifestEntry
 }
 
 // ensureCleanWorkTree reports modified or deleted tracked paths, and untracked
-// paths that the target snapshot would overwrite. Other untracked files are
-// left alone. A nil target treats every untracked path as blocking.
+// paths that the target snapshot would overwrite with different content. An
+// untracked path whose content and mode already match the target is left alone.
+// Other untracked files are not blocking, except that a nil target treats every
+// untracked path as blocking.
 func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline, target map[string]db.ManifestEntry) error {
 	entries, err := r.snapshot(ctx, false)
 	if err != nil {
 		return err
+	}
+	snapshot := make(map[string]meta.Entry, len(entries))
+	for _, e := range entries {
+		snapshot[e.Path] = e
 	}
 	var blocked []string
 	for _, change := range diffEntries(entries, baseline) {
@@ -52,8 +59,10 @@ func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline, target map[str
 				blocked = append(blocked, change.Path)
 				continue
 			}
-			if _, ok := target[change.Path]; ok {
-				blocked = append(blocked, change.Path)
+			if want, ok := target[change.Path]; ok {
+				if have := snapshot[change.Path]; have.File != want.FileHash || have.Mode != want.Mode {
+					blocked = append(blocked, change.Path)
+				}
 			}
 		}
 	}

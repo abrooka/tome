@@ -219,6 +219,39 @@ func TestSwitchBlocksOnCollidingUntrackedFile(t *testing.T) {
 	}
 }
 
+func TestSwitchAcceptsMatchingUntrackedFile(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(r.Worktree, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "drop a", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r, "a.txt", "alpha")
+	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); err != nil {
+		t.Fatalf("switch with matching untracked file: %v", err)
+	}
+	if got := readWorkFile(t, r, "a.txt"); got != "alpha" {
+		t.Errorf("a.txt = %q, want alpha", got)
+	}
+	if r.Config.Branch != BranchMain {
+		t.Errorf("branch = %q, want %q", r.Config.Branch, BranchMain)
+	}
+}
+
 func TestSwitchRestoresChunkedFiles(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
