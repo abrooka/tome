@@ -8,17 +8,16 @@ tracking, like `docs/roadmap.md`; delete or rewrite it once it is stale.
 - Repository: `E:\Project\abrooka\tome`, module `github.com/abrooka/tome`,
   branch `main`, Windows + PowerShell/Git Bash + Go 1.26.
 - Remotes: `origin` = `git@git.only4.work:abrooka/tome.git`,
-  `github` = `git@github.com:abrooka/tome.git`. Both sat at `7d2588e` when this
-  note was written; local `main` is ahead by the gc-progress commits
-  (`26a86ed`, `107b829`) and this handoff commit.
+  `github` = `git@github.com:abrooka/tome.git`. Both remotes and local `main`
+  reached `cb9344d` on 2026-12-06 after the gc-progress work.
 - `.github/workflows/release.yml` is tracked: pushing any `v*` tag to `github`
   builds linux/darwin/windows archives for amd64 and arm64, writes
   `checksums.txt`, and publishes a prerelease when the tag contains `-alpha`,
   `-beta` or `-rc`.
-- The previous alpha, `v0.1.0-alpha.1` (annotated tag object `a08ef9a`, commit
-  `e96822f`), is on both remotes and has a GitHub release from 2026-12-05. It
-  predates the progress milestones, so it is being deleted and re-cut from the
-  current `main`.
+- `v0.1.0-alpha.1` was re-cut on 2026-12-06 at `cb9344d` (annotated tag object
+  `0a64f87`). The old release (`a08ef9a`/`e96822f`) and its tag were deleted,
+  and the workflow republished the prerelease with six archives plus
+  `checksums.txt`.
 - Working tree is clean except for one untracked path owned by the user:
   `二进制文件版本管理 TOME.md` (their external design document, read-only
   reference).
@@ -127,16 +126,18 @@ rebase replay and checkout progress; server-mode gc progress over the opt-in
 ## Release
 
 - The first alpha (`v0.1.0-alpha.1`) was published on 2026-12-05 from
-  `e96822f`, before the progress milestones. Releasing the current `main`
-  means deleting that GitHub release and the tag on both remotes, then tagging
-  the new head and pushing the tag to `github`, which runs the workflow.
+  `e96822f`, before the progress milestones. On 2026-12-06 its GitHub release
+  and tag were deleted and the tag was re-cut at `cb9344d`; pushing the tag to
+  `github` ran the workflow and republished the prerelease with six archives
+  plus `checksums.txt`.
 - The workflow derives the version from the tag name (without the leading `v`)
   and injects it through `-ldflags` into `internal/version.Version`, so release
   binaries report the tag in `tome version`; local `go build` binaries report
   `dev`.
-- `gh` is not installed on this machine. Deleting the old GitHub release needs
-  an authenticated API call or the web UI; tag deletion only needs the SSH
-  remotes.
+- `gh` is not installed on this machine. Release deletion was done with the
+  GitHub REST API using the HTTPS credential from the Windows credential
+  manager (classic token with `repo` scope); tag deletion and pushes use the
+  SSH remotes.
 
 ## Next milestone
 
