@@ -171,7 +171,8 @@ handling and Unicode normalization are described in
 
 - Commits are full snapshots; diffs are not stored.
 - Small files are stored as a single object; large files are chunked above a
-  configurable threshold. The whole-file hash is always recorded.
+  configurable threshold, with fixed-size or content-defined (`fastcdc`)
+  boundaries. The whole-file hash is always recorded.
 - History is linear; no DAG merges.
 - Objects are immutable and never overwritten.
 - Code, comments, commit messages and user-facing README are written in
@@ -179,8 +180,6 @@ handling and Unicode normalization are described in
 
 ## Out of scope for v1
 
-- Content-defined chunking (the chunker is recorded per file so it can be
-  added later).
 - Serverless metadata protocols on object storage.
 - Signed commits and verified authorship.
 - Symlinks, hardlinks and alternate data streams.

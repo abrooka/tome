@@ -65,6 +65,10 @@ manual and can be rewritten as items land.
   once their metadata is older than a 24h grace period, then the manifests and
   files they leave unreferenced, then objects nothing references; unpushed
   uploads are safe and `--dry-run` reports counts.
+- Content-defined chunking: `tome init --chunker fastcdc` selects a gear-hash
+  chunker (minimum target/4, maximum target/4x, boundaries depend only on
+  content) alongside the default `fixed` chunker; the chunker id is recorded
+  per file so both kinds of chunk list stay readable.
 
 ## Known gaps
 
@@ -82,4 +86,7 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Content-defined chunking alongside the fixed chunker.
+1. `tome remote migrate`: copy every reachable object and all metadata to a new
+   backend, resumable and size/hash verified.
+2. Offline queue for server-mode commits, so `commit` survives an unreachable
+   server and pushes later.

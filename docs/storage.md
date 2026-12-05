@@ -52,9 +52,11 @@ different limits behave the same way.
 Per-repository settings are fixed at init and recorded per file:
 
 - `chunk_threshold` — files at or below this size are stored as one object.
-- `chunk_size` — fixed chunk size for larger files.
-- `chunker` — algorithm identifier. v1 uses `fixed`; recording it per file
-  allows a future content-defined chunker to coexist with old data.
+- `chunk_size` — fixed chunk size for `fixed`, target average size for
+  `fastcdc`.
+- `chunker` — algorithm identifier, `fixed` (default) or `fastcdc`
+  (content-defined). `tome init --chunker fastcdc` selects it; it is recorded
+  per file so both kinds of chunk list remain readable.
 
 Proposed defaults: threshold 64 MiB, chunk size 8 MiB. They are configurable
 when the repository is created; changing them affects only future commits.
@@ -67,9 +69,9 @@ written.
 
 ### Large files
 
-A file above the threshold is split into fixed-size chunks. Chunks are stored
-as objects keyed by chunk hash. The ordered chunk list is stored in a **file
-index** object keyed by the whole-file hash:
+A file above the threshold is split into chunks. Chunks are stored as objects
+keyed by chunk hash. The ordered chunk list is stored in a **file index**
+object keyed by the whole-file hash:
 
 ```json
 {
@@ -93,9 +95,11 @@ Consequences:
   straightforward.
 - The whole-file hash still identifies the file; manifests never point at
   chunks directly.
-- Fixed-size chunking only deduplicates content that stays aligned. Content-
-  defined chunking is a future option; storing the chunker id per file keeps
-  both formats readable.
+- Fixed-size chunking only deduplicates content that stays aligned. `fastcdc`
+  cuts on content-defined boundaries (gear rolling hash, minimum 1/4 and
+  maximum 4x the target) so an insertion near the start of a file leaves the
+  following chunks intact. Boundaries depend only on the file content and the
+  target size.
 
 ## Upload flow
 
