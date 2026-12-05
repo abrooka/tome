@@ -45,8 +45,32 @@ type repoHandle struct {
 	objectBytes int64
 }
 
+// deletingMarker is written before a repository is cleaned up. A directory
+// carrying it is treated as absent, so a deletion becomes visible at once even
+// while in-flight readers still hold files open.
+const deletingMarker = "deleting"
+
 func newRepos(root string) *repos {
-	return &repos{root: root, open: make(map[string]*repoHandle)}
+	rs := &repos{root: root, open: make(map[string]*repoHandle)}
+	rs.removeDeleted()
+	return rs
+}
+
+// removeDeleted clears repositories whose deletion was interrupted.
+func (rs *repos) removeDeleted() {
+	entries, err := os.ReadDir(rs.root)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !validRepoID(entry.Name()) {
+			continue
+		}
+		dir := filepath.Join(rs.root, entry.Name())
+		if _, err := os.Stat(filepath.Join(dir, "_meta", deletingMarker)); err == nil {
+			_ = os.RemoveAll(dir)
+		}
+	}
 }
 
 // get opens a repository, creating its directory and database on first use.
@@ -62,6 +86,11 @@ func (rs *repos) get(ctx context.Context, id string) (*repoHandle, error) {
 	}
 
 	dir := filepath.Join(rs.root, id)
+	if _, err := os.Stat(filepath.Join(dir, "_meta", deletingMarker)); err == nil {
+		// A push recreates the repository after deletion: drop the remains and
+		// start over.
+		_ = os.RemoveAll(dir)
+	}
 	if err := os.MkdirAll(filepath.Join(dir, "_meta"), 0o755); err != nil {
 		return nil, err
 	}
@@ -82,13 +111,24 @@ func (rs *repos) openExisting(ctx context.Context, id string) (*repoHandle, erro
 	}
 
 	dir := filepath.Join(rs.root, id)
-	if _, err := os.Stat(filepath.Join(dir, "_meta", "repo.db")); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, errRepoNotFound
-		}
-		return nil, err
+	if repoMissing(dir) {
+		return nil, errRepoNotFound
 	}
 	return rs.openLocked(ctx, id, dir)
+}
+
+// repoMissing reports whether dir has no repository metadata or is marked for
+// deletion.
+func repoMissing(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "_meta", deletingMarker)); err == nil {
+		return true
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, "_meta", "repo.db")); err != nil {
+		return true
+	}
+	return false
 }
 
 func (rs *repos) openLocked(ctx context.Context, id, dir string) (*repoHandle, error) {
@@ -144,11 +184,8 @@ func (rs *repos) list() ([]string, error) {
 		if !entry.IsDir() || !validRepoID(id) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(rs.root, id, "_meta", "repo.db")); err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			return nil, err
+		if repoMissing(filepath.Join(rs.root, id)) {
+			continue
 		}
 		names = append(names, id)
 	}
@@ -156,14 +193,30 @@ func (rs *repos) list() ([]string, error) {
 	return names, nil
 }
 
-// remove deletes a repository's objects through its store and then its
-// metadata directory. It reports whether the repository existed.
+// remove deletes a repository. It writes a marker that hides the repository
+// from reads and listings immediately, closes its handle so no new work starts,
+// then deletes objects through the store and the directory tree. Requests
+// already streaming objects can finish on the files; anything left behind
+// because files are still open is removed when the server next starts. It
+// reports whether the repository was present.
 func (rs *repos) remove(ctx context.Context, id string) (bool, error) {
 	dir := filepath.Join(rs.root, id)
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
 		return false, err
+	}
+	if _, err := os.Stat(filepath.Join(dir, "_meta", deletingMarker)); err == nil {
+		return false, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "_meta"), 0o755); err != nil {
+		return true, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "_meta", deletingMarker), nil, 0o644); err != nil {
+		return true, err
 	}
 
 	rs.mu.Lock()
@@ -174,26 +227,15 @@ func (rs *repos) remove(ctx context.Context, id string) (bool, error) {
 		_ = h.db.Close()
 	}
 
-	store := storage.Store(nil)
-	if h != nil {
-		store = h.store
-	} else {
-		var err error
-		store, err = rs.newStoreFor(id, dir)
-		if err != nil {
-			return true, err
+	if store, err := rs.newStoreFor(id, dir); err == nil {
+		if objects, err := store.List(ctx, "objects/"); err == nil {
+			for _, obj := range objects {
+				_ = store.Delete(ctx, obj.Key)
+			}
 		}
 	}
-	objects, err := store.List(ctx, "objects/")
-	if err != nil {
-		return true, err
-	}
-	for _, obj := range objects {
-		if err := store.Delete(ctx, obj.Key); err != nil {
-			return true, err
-		}
-	}
-	return true, os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
+	return true, nil
 }
 
 func validRepoID(id string) bool {

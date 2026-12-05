@@ -45,6 +45,22 @@ func TestS3BackedObjects(t *testing.T) {
 	}
 }
 
+func TestS3BackedRepoDelete(t *testing.T) {
+	f, fake := newS3Fixture(t)
+
+	data := []byte("beta")
+	hash := hashOf(data)
+	f.expect(f.putObject(hash, data), http.StatusOK)
+
+	f.expect(f.do(http.MethodDelete, "/v1/repos/demo", nil), http.StatusOK)
+
+	key := "tome/demo/objects/" + hash[:2] + "/" + hash
+	if _, ok := fake.Object(key); ok {
+		t.Error("object survived repository deletion")
+	}
+	f.expect(f.do("GET", "/v1/repos/demo/objects/"+hash, nil), http.StatusNotFound)
+}
+
 func TestS3BackedGC(t *testing.T) {
 	f, fake := newS3Fixture(t)
 

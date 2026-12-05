@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -150,6 +151,56 @@ func TestReadsDoNotCreateRepos(t *testing.T) {
 	f.expect(f.do(http.MethodPut, "/v1/repos/ghost/objects/"+hashOf(payload), payload), http.StatusOK)
 	if list := f.repoList(); len(list.Repos) != 1 || list.Repos[0].Name != "ghost" {
 		t.Errorf("repos after upload = %v, want [ghost]", list.Repos)
+	}
+}
+
+func TestDeleteLetsStreamingReadersFinish(t *testing.T) {
+	f := newFixture(t, "token")
+	content := []byte("streaming payload")
+	hash := hashOf(content)
+	f.expect(f.putObject(hash, content), http.StatusOK)
+
+	ctx := context.Background()
+	handle, err := f.srv.repos.openExisting(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc, err := handle.store.Get(ctx, handle.objectKey(hash))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rc.Close() }()
+
+	f.expect(f.do(http.MethodDelete, "/v1/repos/demo", nil), http.StatusOK)
+
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		t.Fatalf("read after delete: %v", err)
+	}
+	if string(data) != string(content) {
+		t.Errorf("streamed content = %q, want %q", data, content)
+	}
+	f.expect(f.do(http.MethodGet, "/v1/repos/demo/objects/"+hash, nil), http.StatusNotFound)
+	if list := f.repoList(); len(list.Repos) != 0 {
+		t.Errorf("repos after delete = %v, want none", list.Repos)
+	}
+}
+
+func TestNewReposClearsInterruptedDeletions(t *testing.T) {
+	root := t.TempDir()
+	meta := filepath.Join(root, "demo", "_meta")
+	if err := os.MkdirAll(meta, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(meta, "deleting"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rs := newRepos(root)
+	if err := rs.close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "demo")); !os.IsNotExist(err) {
+		t.Errorf("interrupted deletion survived startup: %v", err)
 	}
 }
 
