@@ -69,6 +69,10 @@ manual and can be rewritten as items land.
   chunker (minimum target/4, maximum target/4x, boundaries depend only on
   content) alongside the default `fixed` chunker; the chunker id is recorded
   per file so both kinds of chunk list stay readable.
+- Remote migration: `tome remote migrate <path>` copies every object and the
+  repository metadata to a new local remote, re-hashing objects already there
+  so interrupted migrations resume, then repoints `config.toml`; the old
+  remote is left untouched.
 
 ## Known gaps
 
@@ -86,7 +90,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome remote migrate`: copy every reachable object and all metadata to a new
-   backend, resumable and size/hash verified.
-2. Offline queue for server-mode commits, so `commit` survives an unreachable
+1. Offline queue for server-mode commits, so `commit` survives an unreachable
    server and pushes later.
