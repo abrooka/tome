@@ -25,15 +25,15 @@ TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
   open the graph.
 - **Source Control integration.** A `Tome` source control provider lists the
   working tree changes with added/modified/deleted decorations, provides a
-  commit message box and commit action, and adds Graph/Refresh/Fetch toolbar
-  actions.
+  commit message box and commit action, and adds Graph/Refresh/Push/Fetch
+  toolbar actions.
 - **Branch filter.** Click a branch in the Branches section to show only its
   history; click again (or the filter chip) to clear.
 - **Commit and branch actions.** Right-click a commit to create a branch at
   that commit, switch to a branch pointing at it, or copy its hash.
   Right-click a branch to switch, rename or delete it, or copy its head hash.
 - **Refresh on save** and on window focus, plus manual Refresh. Server-mode
-  repositories also get a Fetch button.
+  repositories also get Push and Fetch buttons.
 
 ## Source Control integration
 
@@ -44,8 +44,8 @@ appear in the Source Control view alongside Git:
   resource to open the file; deleted paths are shown struck through.
 - The commit message box feeds `tome commit -m <message>` through its accept
   action, then clears and refreshes.
-- The provider toolbar offers the graph, refresh and (server mode) fetch
-  actions.
+- The provider toolbar offers the graph, refresh and (server mode) push and
+  fetch actions.
 - TOME has no staging area: every listed change goes into the next snapshot.
 
 ## Commit and branch actions
@@ -90,18 +90,20 @@ Host. To package it, use `vsce package` after compiling.
 
 ## How it reads the repository
 
-The extension only uses read-only CLI commands: `status --json`,
-`branch --json`, `log --json`, `remote branches --json`, `diff --json` and
-`ls --json`. It reads `.tome/config.toml` directly to show the mode and the
-configured remote. The Fetch button runs `tome fetch`, which only downloads
-branch metadata; it never moves a ref or touches the working tree.
+The extension reads state with `status --json`, `branch --json`, `log --json`,
+`remote branches --json`, `diff --json` and `ls --json`, and reads
+`.tome/config.toml` directly to show the mode and the configured remote. The
+Fetch button runs `tome fetch`, which only downloads branch metadata; it never
+moves a ref or touches the working tree. The Push button runs `tome push`,
+which uploads commits for the current branch and advances the server branch.
+The Commit action runs `tome commit -m`.
 
 ## Limitations
 
 - History is loaded per branch up to `tomeGraph.logLimit` commits; the panel
   notes when a branch was truncated.
-- Fetch is offered in server mode only, because local mode reads the remote
-  folder directly.
+- Fetch and Push are offered in server mode only, because local mode keeps the
+  remote folder up to date directly.
 - Live remote branch state needs a reachable server. An unreachable server is
   reported as a warning while local state stays available.
 - TOME history is linear; the graph has no merge lines.

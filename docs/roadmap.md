@@ -288,7 +288,7 @@ manual and can be rewritten as items land.
   fetched yet. It reads everything through the existing `--json` CLI output,
   refreshes on save, offers a status bar entry, and registers a Tome source
   control provider with the working tree changes, a commit message box, and
-  graph, refresh and fetch actions.
+  graph, refresh, push and fetch actions.
 - Branch creation at a commit: `tome branch <name> [<commit>]` creates a new
   branch at the current head or at the given commit. The VS Code graph exposes
   it through "Create Branch Here\u2026", and its commit and branch context menus
