@@ -270,12 +270,9 @@ manual and can be rewritten as items land.
 - Scan progress: `tome commit` reports files hashed against the total and
   bytes hashed while it builds the snapshot, before staging begins; a large
   file reports every 64 MiB read.
+- GC progress: `tome gc` reports the metadata it prunes and the objects it
+  deletes as the local pass runs, throttled like the other progress lines.
 
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
-
-## Next milestones
-
-1. GC progress: `tome gc` reports commits and objects pruned as the local
-   pass runs.
