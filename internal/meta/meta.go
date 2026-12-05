@@ -134,7 +134,7 @@ func (m Manifest) canonical() (Manifest, error) {
 }
 
 func (e Entry) validate() error {
-	if !validPath(e.Path) {
+	if !ValidPath(e.Path) {
 		return fmt.Errorf("invalid path %q", e.Path)
 	}
 	if !validHash(e.File) {
@@ -210,7 +210,9 @@ func validHash(s string) bool {
 	return true
 }
 
-func validPath(p string) bool {
+// ValidPath reports whether p is a relative slash-separated path that does not
+// escape the work tree.
+func ValidPath(p string) bool {
 	if p == "" || !utf8.ValidString(p) || strings.HasPrefix(p, "/") {
 		return false
 	}
