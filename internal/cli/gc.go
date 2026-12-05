@@ -15,7 +15,7 @@ import (
 )
 
 func newGCCmd() *cobra.Command {
-	var dryRun bool
+	var dryRun, asJSON bool
 	var grace time.Duration
 	var maxSize int64
 
@@ -28,7 +28,7 @@ func newGCCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runGC(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun, grace, maxSize)
+			return runGC(cmd.Context(), cmd.OutOrStdout(), worktree, dryRun, grace, maxSize, asJSON)
 		},
 	}
 
@@ -37,10 +37,33 @@ func newGCCmd() *cobra.Command {
 		"keep unreachable objects newer than this (local mode)")
 	cmd.Flags().Int64Var(&maxSize, "max-size", 0,
 		"evict unreferenced cached objects, oldest first, until the local cache is at most this many bytes")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the results as JSON")
 	return cmd
 }
 
-func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, grace time.Duration, maxSize int64) error {
+type gcPruneJSON struct {
+	Objects     int   `json:"objects"`
+	ObjectBytes int64 `json:"object_bytes"`
+	Commits     int   `json:"commits"`
+	Manifests   int   `json:"manifests"`
+	Files       int   `json:"files"`
+}
+
+type gcCacheJSON struct {
+	Removed        int   `json:"removed"`
+	RemovedBytes   int64 `json:"removed_bytes"`
+	Remaining      int   `json:"remaining"`
+	RemainingBytes int64 `json:"remaining_bytes"`
+}
+
+type gcJSON struct {
+	DryRun bool         `json:"dry_run"`
+	Server *gcPruneJSON `json:"server,omitempty"`
+	Prune  gcPruneJSON  `json:"prune"`
+	Cache  gcCacheJSON  `json:"cache"`
+}
+
+func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, grace time.Duration, maxSize int64, asJSON bool) error {
 	if maxSize < 0 {
 		return errors.New("--max-size must not be negative")
 	}
@@ -61,14 +84,27 @@ func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, gra
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s %d objects (%d bytes) on the server\n",
-			verb, result.Objects, result.ObjectBytes)
-		fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
-			result.Commits, result.Manifests, result.Files)
 		trim, err := r.TrimCache(ctx, maxSize, dryRun)
 		if err != nil {
 			return err
 		}
+		if asJSON {
+			return writeJSON(out, gcJSON{
+				DryRun: dryRun,
+				Server: &gcPruneJSON{
+					Objects:     result.Objects,
+					ObjectBytes: result.ObjectBytes,
+					Commits:     result.Commits,
+					Manifests:   result.Manifests,
+					Files:       result.Files,
+				},
+				Cache: cacheJSON(trim),
+			})
+		}
+		fmt.Fprintf(out, "%s %d objects (%d bytes) on the server\n",
+			verb, result.Objects, result.ObjectBytes)
+		fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
+			result.Commits, result.Manifests, result.Files)
 		printCacheTrim(out, trim)
 		return nil
 	}
@@ -77,18 +113,41 @@ func runGC(ctx context.Context, out io.Writer, worktree string, dryRun bool, gra
 	if err != nil {
 		return err
 	}
-
-	fmt.Fprintf(out, "%s %d objects (%d bytes)\n", verb, result.Objects, result.ObjectBytes)
-	fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
-		result.Commits, result.Manifests, result.Files)
-	printCacheTrim(out, repo.CacheTrim{
+	trim := repo.CacheTrim{
 		DryRun:         result.DryRun,
 		Removed:        result.CacheObjects,
 		RemovedBytes:   result.CacheBytes,
 		Remaining:      result.CacheRemaining,
 		RemainingBytes: result.CacheRemainingBytes,
-	})
+	}
+	if asJSON {
+		return writeJSON(out, gcJSON{
+			DryRun: dryRun,
+			Prune: gcPruneJSON{
+				Objects:     result.Objects,
+				ObjectBytes: result.ObjectBytes,
+				Commits:     result.Commits,
+				Manifests:   result.Manifests,
+				Files:       result.Files,
+			},
+			Cache: cacheJSON(trim),
+		})
+	}
+
+	fmt.Fprintf(out, "%s %d objects (%d bytes)\n", verb, result.Objects, result.ObjectBytes)
+	fmt.Fprintf(out, "pruned %d commits, %d manifests, %d files\n",
+		result.Commits, result.Manifests, result.Files)
+	printCacheTrim(out, trim)
 	return nil
+}
+
+func cacheJSON(trim repo.CacheTrim) gcCacheJSON {
+	return gcCacheJSON{
+		Removed:        trim.Removed,
+		RemovedBytes:   trim.RemovedBytes,
+		Remaining:      trim.Remaining,
+		RemainingBytes: trim.RemainingBytes,
+	}
 }
 
 func printCacheTrim(out io.Writer, trim repo.CacheTrim) {
