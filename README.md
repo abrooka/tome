@@ -123,8 +123,8 @@ and `--s3-bucket` to keep objects in an S3-compatible store.
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
-listings, `verify` and `pull --dry-run` accept `--json` for machine-readable
-output.
+listings, `verify`, `pull --dry-run` and `push --dry-run` accept `--json` for
+machine-readable output.
 
 ## How data is stored
 

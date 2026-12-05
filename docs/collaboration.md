@@ -43,7 +43,8 @@ A push is refused when the server head is not in the local history; the client
 tells the user to pull first. Divergent local commits are replayed with
 `tome rebase`. `tome push --dry-run` reports the commits and the missing
 objects (with their byte count) a push would send, without uploading anything
-or moving the ref.
+or moving the ref. `--json` prints the same plan as `up_to_date`, `commits`,
+`objects`, `object_bytes` and `commit`.
 
 Server-side validation before accepting a ref update:
 

@@ -197,6 +197,8 @@ manual and can be rewritten as items land.
   touching the work tree.
 - Pull preview as JSON: `tome pull --dry-run --json` returns `up_to_date`,
   `commits`, `files`, `conflicts` and `commit` for scripts.
+- Push preview as JSON: `tome push --dry-run --json` returns `up_to_date`,
+  `commits`, `objects`, `object_bytes` and `commit`.
 
 ## Known gaps
 
@@ -206,5 +208,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Push preview as JSON: `tome push --dry-run --json` returns the planned
-   commits, missing objects, their bytes and the target commit.
+1. Garbage collection as JSON: `tome gc --json` returns the removed objects,
+   freed bytes and cache trim counts.
