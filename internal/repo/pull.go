@@ -91,12 +91,6 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 		return PullResult{}, err
 	}
 
-	if !opts.Force {
-		if err := r.ensureCleanWorkTree(ctx, current); err != nil {
-			return PullResult{}, err
-		}
-	}
-
 	commit, err := db.GetCommit(ctx, r.repoDB, ref.CommitHash)
 	if errors.Is(err, db.ErrNotFound) {
 		return PullResult{}, fmt.Errorf("branch %q points to missing commit %s", r.Config.Branch, ref.CommitHash)
@@ -107,6 +101,12 @@ func (r *Repo) Pull(ctx context.Context, opts PullOptions) (PullResult, error) {
 	target, err := db.ListManifestEntries(ctx, r.repoDB, commit.ManifestHash)
 	if err != nil {
 		return PullResult{}, err
+	}
+
+	if !opts.Force {
+		if err := r.ensureCleanWorkTree(ctx, current, entryMap(target)); err != nil {
+			return PullResult{}, err
+		}
 	}
 
 	if err := r.checkout(ctx, ref.CommitHash, current, target); err != nil {

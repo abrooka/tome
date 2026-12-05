@@ -120,7 +120,7 @@ func (r *Repo) Rebase(ctx context.Context, opts RebaseOptions) (RebaseResult, er
 		return RebaseResult{}, err
 	}
 	if !opts.Force {
-		if err := r.ensureCleanWorkTree(ctx, baseline); err != nil {
+		if err := r.ensureCleanWorkTree(ctx, baseline, nil); err != nil {
 			return RebaseResult{}, err
 		}
 	}

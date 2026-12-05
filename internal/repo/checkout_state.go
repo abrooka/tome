@@ -34,15 +34,42 @@ func (r *Repo) baselineEntries(ctx context.Context) (map[string]db.ManifestEntry
 	return r.headEntries(ctx)
 }
 
-func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline map[string]db.ManifestEntry) error {
+// ensureCleanWorkTree reports modified or deleted tracked paths, and untracked
+// paths that the target snapshot would overwrite. Other untracked files are
+// left alone. A nil target treats every untracked path as blocking.
+func (r *Repo) ensureCleanWorkTree(ctx context.Context, baseline, target map[string]db.ManifestEntry) error {
 	entries, err := r.snapshot(ctx, false)
 	if err != nil {
 		return err
 	}
-	if changes := diffEntries(entries, baseline); len(changes) > 0 {
+	var blocked []string
+	for _, change := range diffEntries(entries, baseline) {
+		switch change.Kind {
+		case ChangeModified, ChangeDeleted:
+			blocked = append(blocked, change.Path)
+		case ChangeAdded:
+			if target == nil {
+				blocked = append(blocked, change.Path)
+				continue
+			}
+			if _, ok := target[change.Path]; ok {
+				blocked = append(blocked, change.Path)
+			}
+		}
+	}
+	if len(blocked) > 0 {
 		return fmt.Errorf("%w: commit them or use --force", ErrDirtyWorkTree)
 	}
 	return nil
+}
+
+// entryMap indexes manifest entries by path.
+func entryMap(entries []db.ManifestEntry) map[string]db.ManifestEntry {
+	m := make(map[string]db.ManifestEntry, len(entries))
+	for _, e := range entries {
+		m[e.Path] = e
+	}
+	return m
 }
 
 func (r *Repo) recordCheckout(ctx context.Context, commitHash string) error {

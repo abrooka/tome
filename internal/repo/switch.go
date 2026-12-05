@@ -64,7 +64,7 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 	}
 
 	if !opts.Force {
-		if err := r.ensureCleanWorkTree(ctx, current); err != nil {
+		if err := r.ensureCleanWorkTree(ctx, current, entryMap(target)); err != nil {
 			return err
 		}
 	}

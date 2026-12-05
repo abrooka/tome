@@ -158,6 +158,57 @@ func TestPullRefusesLocalChanges(t *testing.T) {
 	expectChanges(t, status(t, r1), nil)
 }
 
+func TestPullLeavesUnrelatedUntrackedFiles(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	if _, err := r1.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	writeFile(t, r2, "a.txt", "v2")
+	if _, err := r2.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r1, "notes.txt", "scratch")
+	if _, err := r1.Pull(ctx, PullOptions{}); err != nil {
+		t.Fatalf("Pull with untracked file: %v", err)
+	}
+	if got := readWorkFile(t, r1, "a.txt"); got != "v2" {
+		t.Errorf("a.txt = %q, want v2", got)
+	}
+	if got := readWorkFile(t, r1, "notes.txt"); got != "scratch" {
+		t.Errorf("notes.txt = %q, want scratch", got)
+	}
+}
+
+func TestPullBlocksOnCollidingUntrackedFile(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	if _, err := r1.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	writeFile(t, r2, "b.txt", "from r2")
+	if _, err := r2.Commit(ctx, "second", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r1, "b.txt", "untracked")
+	if _, err := r1.Pull(ctx, PullOptions{}); !errors.Is(err, ErrDirtyWorkTree) {
+		t.Fatalf("Pull error = %v, want ErrDirtyWorkTree", err)
+	}
+	if got := readWorkFile(t, r1, "b.txt"); got != "untracked" {
+		t.Errorf("b.txt = %q, want untracked", got)
+	}
+}
+
 func TestSwitchUsesRecordedCheckout(t *testing.T) {
 	r1 := newTestRepo(t)
 	ctx := context.Background()

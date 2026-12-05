@@ -165,6 +165,60 @@ func TestSwitchRefusesDirtyWithoutForce(t *testing.T) {
 	expectChanges(t, status(t, r), nil)
 }
 
+func TestSwitchLeavesUnrelatedUntrackedFiles(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r, "notes.txt", "scratch")
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatalf("switch with untracked file: %v", err)
+	}
+	if got := readWorkFile(t, r, "notes.txt"); got != "scratch" {
+		t.Errorf("notes.txt = %q, want scratch", got)
+	}
+	if r.Config.Branch != "alt" {
+		t.Errorf("branch = %q, want alt", r.Config.Branch)
+	}
+}
+
+func TestSwitchBlocksOnCollidingUntrackedFile(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Switch(ctx, "alt", SwitchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(r.Worktree, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "drop a", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, r, "a.txt", "untracked")
+	if err := r.Switch(ctx, BranchMain, SwitchOptions{}); !errors.Is(err, ErrDirtyWorkTree) {
+		t.Fatalf("switch error = %v, want ErrDirtyWorkTree", err)
+	}
+	if got := readWorkFile(t, r, "a.txt"); got != "untracked" {
+		t.Errorf("a.txt = %q, want untracked", got)
+	}
+}
+
 func TestSwitchRestoresChunkedFiles(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
