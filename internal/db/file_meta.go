@@ -34,6 +34,31 @@ func CreateRef(ctx context.Context, d *sql.DB, name, commitHash string, updatedA
 	return err
 }
 
+// ListFiles returns content metadata for every file row, without chunk rows.
+func ListFiles(ctx context.Context, d *sql.DB) ([]FileRecord, error) {
+	rows, err := d.QueryContext(ctx, `
+		SELECT file_hash, size, layout, chunker, chunk_size
+		FROM files ORDER BY file_hash`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var files []FileRecord
+	for rows.Next() {
+		var record FileRecord
+		var chunker sql.NullString
+		var chunkSize sql.NullInt64
+		if err := rows.Scan(&record.Hash, &record.Size, &record.Layout, &chunker, &chunkSize); err != nil {
+			return nil, err
+		}
+		record.Chunker = chunker.String
+		record.ChunkSize = chunkSize.Int64
+		files = append(files, record)
+	}
+	return files, rows.Err()
+}
+
 // GetFile returns content metadata and the ordered chunk list for a file hash.
 func GetFile(ctx context.Context, d *sql.DB, fileHash string) (FileRecord, error) {
 	var record FileRecord

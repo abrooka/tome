@@ -29,6 +29,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newBranchCmd())
 	cmd.AddCommand(newSwitchCmd())
 	cmd.AddCommand(newExportCmd())
+	cmd.AddCommand(newVerifyCmd())
 	addStubCommands(cmd)
 
 	return cmd

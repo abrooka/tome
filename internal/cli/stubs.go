@@ -15,7 +15,6 @@ var stubCommands = []struct {
 	{"pull", "Fetch and update the work tree"},
 	{"push", "Upload commits and update the remote branch"},
 	{"rebase", "Replay local commits onto the remote head"},
-	{"verify", "Verify object integrity"},
 	{"gc", "Remove unreachable objects"},
 	{"remote", "Manage the remote storage"},
 }
