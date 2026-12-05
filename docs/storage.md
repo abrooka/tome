@@ -145,6 +145,9 @@ days).
   object so the next attempt fetches it from the backend again.
 - The cache is content-addressed and rebuildable: it is safe to delete at any
   time. `tome gc` also prunes cached objects not reachable from any ref.
+  `tome gc --max-size <bytes>` bounds the cache instead: unreferenced entries
+  are evicted oldest first until the cache fits, while objects any local ref
+  reaches are always kept, so unpushed commits keep their content.
 
 ## Deduplication
 

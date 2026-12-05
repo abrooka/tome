@@ -170,6 +170,10 @@ manual and can be rewritten as items land.
   Chinese design docs.
 - Scripting output: `status`, `ls` and `diff` accept `--json` and print the
   same paths, kinds and sizes as their text output.
+- Bounded object cache: `tome gc --max-size <bytes>` evicts unreferenced
+  cached objects, oldest first, until the local cache fits; content any local
+  ref reaches is always kept, so unpushed commits remain pushable. gc reports
+  the bytes removed and the cache size after the trim.
 
 ## Known gaps
 
@@ -179,5 +183,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Chunk cache controls: report cache size in `tome status` or a new command,
-   and let gc prune cached chunks with a size bound.
+1. Machine-readable history: `tome log --json` and `tome branch --json` print
+   commits, timestamps and unpushed markers for scripting.
