@@ -197,3 +197,78 @@ func TestBranchDeleteDryRun(t *testing.T) {
 		t.Errorf("dry-run without delete error = %v", err)
 	}
 }
+
+func TestCreateBranchAtCommit(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	remote := filepath.Join(root, "remote")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := runInit(ctx, io.Discard, work, initOptions{mode: "local", remote: remote}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "a.txt"), []byte("v1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := repo.Open(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := r.Commit(ctx, "first", repo.CommitOptions{})
+	if err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "a.txt"), []byte("v2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	second, err := r.Commit(ctx, "second", repo.CommitOptions{})
+	if err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(work)
+	var out bytes.Buffer
+	cmd := newBranchCmd()
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"old", first})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("create branch at commit: %v", err)
+	}
+	if !strings.Contains(out.String(), "created branch old at "+first) {
+		t.Errorf("output = %q", out.String())
+	}
+
+	r, err = repo.Open(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	refs, err := r.Branches(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commits := make(map[string]string, len(refs))
+	for _, ref := range refs {
+		commits[ref.Name] = ref.CommitHash
+	}
+	if commits["old"] != first {
+		t.Errorf("branch old = %q, want %q", commits["old"], first)
+	}
+	if commits["main"] != second {
+		t.Errorf("branch main = %q, want %q", commits["main"], second)
+	}
+
+	cmd = newBranchCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"missing", strings.Repeat("0", 64)})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Errorf("unknown commit error = %v", err)
+	}
+}

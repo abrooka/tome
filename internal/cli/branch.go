@@ -18,9 +18,11 @@ func newBranchCmd() *cobra.Command {
 	var deleteFlag, moveFlag, force, dryRun, asJSON bool
 
 	cmd := &cobra.Command{
-		Use:   "branch [name]",
+		Use:   "branch [name] [<commit>]",
 		Short: "List, create, delete or rename branches",
-		Args:  cobra.MaximumNArgs(2),
+		Long: "Without arguments, list branches. A single name creates a branch\n" +
+			"at the current HEAD; a second argument creates it at that commit.",
+		Args: cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if deleteFlag && moveFlag {
 				return errors.New("--delete and --move are mutually exclusive")
@@ -36,9 +38,6 @@ func newBranchCmd() *cobra.Command {
 			}
 			if moveFlag && len(args) != 2 {
 				return errors.New("usage: tome branch --move <old> <new>")
-			}
-			if !deleteFlag && !moveFlag && len(args) > 1 {
-				return errors.New("usage: tome branch [name]")
 			}
 			listing := !deleteFlag && !moveFlag && len(args) == 0
 			if asJSON && !listing && !(deleteFlag && dryRun) {
@@ -88,7 +87,14 @@ func newBranchCmd() *cobra.Command {
 				}
 				fmt.Fprintf(out, "renamed branch %s to %s\n", args[0], args[1])
 				return nil
-			case len(args) == 1:
+			case len(args) >= 1:
+				if len(args) == 2 {
+					if err := r.CreateBranchAt(cmd.Context(), args[0], args[1]); err != nil {
+						return err
+					}
+					fmt.Fprintf(out, "created branch %s at %s\n", args[0], args[1])
+					return nil
+				}
 				if err := r.CreateBranch(cmd.Context(), args[0]); err != nil {
 					return err
 				}
