@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/abrooka/tome/internal/chunker"
@@ -137,12 +138,34 @@ func (r *Repo) checkout(ctx context.Context, targetCommit string, current map[st
 	if len(ops) == 0 {
 		return nil
 	}
+	if err := r.preflightCheckout(ops); err != nil {
+		return err
+	}
 
 	rec := db.CheckoutRecord{ID: id, TargetCommit: targetCommit, State: "running", StartedAtNS: now}
 	if err := db.StartCheckout(ctx, r.meta, rec, ops); err != nil {
 		return err
 	}
 	return r.runCheckout(ctx, rec, target, ops)
+}
+
+// preflightCheckout reports destination paths that an open handle prevents
+// from being replaced, before the journal touches anything. POSIX systems
+// replace open files without trouble, so this only names paths on Windows.
+func (r *Repo) preflightCheckout(ops []db.CheckoutOp) error {
+	var locked []string
+	for _, op := range ops {
+		if op.Action != "write" && op.Action != "delete" {
+			continue
+		}
+		if fsinfo.Locked(r.absPath(op.Path)) {
+			locked = append(locked, op.Path)
+		}
+	}
+	if len(locked) > 0 {
+		return fmt.Errorf("close these files before checkout: %s", strings.Join(locked, ", "))
+	}
+	return nil
 }
 
 func upToDate(entry db.WorkIndexEntry, abs string, e db.ManifestEntry) bool {
