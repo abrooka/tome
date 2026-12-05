@@ -178,7 +178,8 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 - `tome show <commit>:<path>` writes one file from a branch name or commit hash
   prefix to stdout without touching the work tree. Content is read through the
   local object cache (downloaded on demand in server mode) and its hash is
-  verified while streaming.
+  verified while streaming. Every 64 MiB it reports the bytes streamed so far
+  to a terminal's standard error.
 - `tome ls <commit>` prints each path a commit snapshot records, sorted by
   path, as its size and path. `<commit>` accepts a branch name or commit hash
   prefix, like `show`.
@@ -209,4 +210,7 @@ Reachability: refs → commits → manifests → file indexes → chunks.
   migration resumes. While it copies, it reports objects processed against the
   total and bytes copied to a terminal's standard error. The working copy
   configuration moves to the new remote; the old remote stays untouched until
-  the user removes it.
+  the user removes it. `--dry-run` reports the objects to copy and the bytes
+  total, the objects already present and whether the metadata would be copied,
+  without writing or moving the configuration; `--json` returns `destination`,
+  `objects`, `present`, `bytes` and `metadata`.

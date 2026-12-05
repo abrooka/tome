@@ -68,8 +68,9 @@ deleting anything.
 `switch`, `pull`, `restore`, `clone` and `export` print progress to a
 terminal's standard error while they write files, `commit` does the same for
 snapshot files, `push` for uploads, `fetch` for commits received,
-`verify --local` for cached objects rehashed, and `remote migrate` for copied
-objects; command results stay on standard output.
+`verify --local` for cached objects rehashed, `remote migrate` for copied
+objects, and `show` for bytes streamed; command results stay on standard
+output.
 
 `--chunker fastcdc` selects content-defined chunking at init time, which
 keeps deduplication working when bytes shift near the start of a large file.
@@ -139,8 +140,9 @@ in an S3-compatible store.
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
 listings, `branch --delete --dry-run`, `verify`, `gc`, `pull --dry-run`,
-`push --dry-run`, `switch --dry-run`, `rebase --dry-run`, `restore --dry-run`
-and `export --dry-run` accept `--json` for machine-readable output.
+`push --dry-run`, `switch --dry-run`, `rebase --dry-run`, `restore --dry-run`,
+`export --dry-run` and `remote migrate --dry-run` accept `--json` for
+machine-readable output.
 
 ## How data is stored
 

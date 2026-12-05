@@ -61,8 +61,8 @@ tome restore --force main:asset.psd   # 把一个文件写回工作树
 
 `switch`、`pull`、`restore`、`clone` 和 `export` 在写文件时把进度输出到标准错误
 （仅当标准错误是终端），`commit` 暂存快照文件时、`push` 上传时、`fetch` 接收提交时、
-`verify --local` 重新哈希缓存对象时、`remote migrate` 复制对象时也一样；命令结果仍在
-标准输出。
+`verify --local` 重新哈希缓存对象时、`remote migrate` 复制对象时、`show` 流式输出时
+也一样；命令结果仍在标准输出。
 
 初始化时加 `--chunker fastcdc` 可选用内容定义分块，这样在大文件开头插入内容后
 去重依然有效。
@@ -131,8 +131,8 @@ tome log           # 未推送的提交会被标记
 `<commit>` 可以是分支名或 4 到 64 个字符的提交哈希前缀。`status`、`ls`、`diff`、
 `log`、`branch`、`remote list` 与 `remote branches` 的列表输出、`branch --delete
 --dry-run`、`verify`、`gc`、`pull --dry-run`、`push --dry-run`、`switch --dry-run`、
-`rebase --dry-run`、`restore --dry-run` 以及 `export --dry-run` 支持 `--json`，
-输出可供其他程序解析。
+`rebase --dry-run`、`restore --dry-run`、`export --dry-run` 以及 `remote migrate
+--dry-run` 支持 `--json`，输出可供其他程序解析。
 
 ## 数据如何存储
 

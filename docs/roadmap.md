@@ -261,6 +261,12 @@ manual and can be rewritten as items land.
   the total and the bytes staged, throttled like checkout progress.
 - Migration progress: `tome remote migrate` reports objects processed against
   the total and bytes copied while it moves a remote.
+- Migration preview: `tome remote migrate --dry-run` reports the objects and
+  bytes it would copy, the objects the destination already holds and whether
+  the metadata would be copied, without writing or moving the configuration;
+  `--json` returns `destination`, `objects`, `present`, `bytes` and `metadata`.
+- Show progress: `tome show` reports the bytes streamed every 64 MiB, so a
+  large asset does not look hung while it is written to stdout.
 
 ## Known gaps
 
@@ -268,5 +274,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Migration dry run: `tome remote migrate --dry-run` reports the objects to
-   copy, the objects already present, and the byte total without writing.
+1. Scan progress: `tome commit` reports files hashed while it builds the
+   snapshot, before staging begins.
