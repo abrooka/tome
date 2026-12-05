@@ -55,6 +55,8 @@ manual and can be rewritten as items land.
   Aborting leaves the branch unmoved.
 - Per-repository authorization: `tome serve --acl <file>` adds tokens scoped to
   one repository or to `*`, alongside the server-wide `--token`.
+- Audit log: `tome serve --audit <file>` appends one line per request with its
+  status and duration; the health check and tokens are never logged.
 - Server-side `gc`: `tome gc` in server mode marks objects referenced by any
   commit in the server database (so unpushed uploads are safe) and deletes
   unreferenced objects older than a 24h grace period; `--dry-run` reports
@@ -74,7 +76,6 @@ manual and can be rewritten as items land.
   the server is unreachable; there is no offline queue.
 - Rebase has no scripted conflict policy: every conflict is answered on the
   terminal. Replays written before an abort stay in local metadata until gc.
-- The server has no audit log.
 - Server `gc` only sweeps objects: commit, manifest and file metadata is never
   pruned, so deleted branches and abandoned pushes still cost metadata space.
 - S3/COS/OSS adapters are not implemented.
@@ -82,5 +83,4 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. An audit log.
-2. Object storage adapters (S3/COS/OSS).
+1. Object storage adapters (S3/COS/OSS).
