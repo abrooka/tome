@@ -16,7 +16,7 @@ import (
 )
 
 func newServeCmd() *cobra.Command {
-	var listen, storageRoot, token string
+	var listen, storageRoot, token, aclPath string
 
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -26,24 +26,29 @@ func newServeCmd() *cobra.Command {
 			if storageRoot == "" {
 				return errors.New("--storage is required")
 			}
-			return runServe(cmd.Context(), listen, storageRoot, token, cmd.OutOrStdout())
+			return runServe(cmd.Context(), listen, storageRoot, token, aclPath, cmd.OutOrStdout())
 		},
 	}
 
 	cmd.Flags().StringVar(&listen, "listen", "127.0.0.1:8080", "listen address")
 	cmd.Flags().StringVar(&storageRoot, "storage", "", "directory holding server repositories (required)")
 	cmd.Flags().StringVar(&token, "token", "", "bearer token required on every request except health")
+	cmd.Flags().StringVar(&aclPath, "acl", "", "file mapping repository names to bearer tokens")
 
 	return cmd
 }
 
-func runServe(ctx context.Context, listen, storageRoot, token string, out io.Writer) error {
+func runServe(ctx context.Context, listen, storageRoot, token, aclPath string, out io.Writer) error {
 	ln, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err
 	}
 
-	srv := server.New(version.Version, storageRoot, token)
+	srv, err := server.New(version.Version, storageRoot, token, aclPath)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
 	defer func() { _ = srv.Close() }()
 
 	httpSrv := &http.Server{

@@ -24,7 +24,10 @@ type rebaseFixture struct {
 // commit: a.txt = "base".
 func newRebaseFixture(t *testing.T) *rebaseFixture {
 	t.Helper()
-	srv := server.New("test", t.TempDir(), "")
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)

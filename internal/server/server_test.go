@@ -8,7 +8,10 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	srv := New("test-version", t.TempDir(), "")
+	srv, err := New("test-version", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()

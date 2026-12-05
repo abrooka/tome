@@ -26,7 +26,10 @@ type fixture struct {
 
 func newFixture(t *testing.T, token string) *fixture {
 	t.Helper()
-	srv := New("test", t.TempDir(), token)
+	srv, err := New("test", t.TempDir(), token, "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)

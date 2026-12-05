@@ -58,7 +58,10 @@ func serverReadFile(t *testing.T, dir, name string) string {
 }
 
 func TestServerModePushAndPull(t *testing.T) {
-	srv := server.New("test", t.TempDir(), "token")
+	srv, err := server.New("test", t.TempDir(), "token", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
@@ -118,7 +121,10 @@ func TestServerModePushAndPull(t *testing.T) {
 }
 
 func TestServerModeRejectsDivergedBranches(t *testing.T) {
-	srv := server.New("test", t.TempDir(), "")
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
@@ -162,7 +168,10 @@ func TestServerModeRejectsDivergedBranches(t *testing.T) {
 }
 
 func TestServerModeGuards(t *testing.T) {
-	srv := server.New("test", t.TempDir(), "")
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
 	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
