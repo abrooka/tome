@@ -56,6 +56,12 @@
         "icon": "$(cloud-download)"
       },
       {
+        "command": "tomeGraph.push",
+        "category": "Tome",
+        "title": "Push Local Commits",
+        "icon": "$(cloud-upload)"
+      },
+      {
         "command": "tomeGraph.commit",
         "category": "Tome",
         "title": "Commit",
@@ -82,9 +88,14 @@
           "group": "navigation@2"
         },
         {
-          "command": "tomeGraph.fetch",
+          "command": "tomeGraph.push",
           "when": "scmProvider == tome && tomeGraph.serverMode",
           "group": "navigation@3"
+        },
+        {
+          "command": "tomeGraph.fetch",
+          "when": "scmProvider == tome && tomeGraph.serverMode",
+          "group": "navigation@4"
         }
       ],
       "scm/sourceControl": [
@@ -102,14 +113,23 @@
           "group": "navigation@2"
         },
         {
-          "command": "tomeGraph.fetch",
+          "command": "tomeGraph.push",
           "when": "tomeGraph.serverMode",
           "group": "navigation@3"
+        },
+        {
+          "command": "tomeGraph.fetch",
+          "when": "tomeGraph.serverMode",
+          "group": "navigation@4"
         }
       ],
       "commandPalette": [
         {
           "command": "tomeGraph.fetch",
+          "when": "tomeGraph.serverMode"
+        },
+        {
+          "command": "tomeGraph.push",
           "when": "tomeGraph.serverMode"
         },
         {

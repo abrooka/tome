@@ -167,6 +167,10 @@ export function fetchRemote(options: TomeOptions): Promise<string> {
   return runText(options, ["fetch"], 600_000);
 }
 
+export function pushRemote(options: TomeOptions): Promise<string> {
+  return runText(options, ["push"], 600_000);
+}
+
 export function commit(options: TomeOptions, message: string): Promise<string> {
   return runText(options, ["commit", "-m", message], 600_000);
 }

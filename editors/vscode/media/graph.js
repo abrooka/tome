@@ -29,6 +29,7 @@
     stamp: document.getElementById("stamp"),
     filterChip: document.getElementById("filter-chip"),
     refreshButton: document.getElementById("refresh-button"),
+    pushButton: document.getElementById("push-button"),
     fetchButton: document.getElementById("fetch-button"),
     banner: document.getElementById("banner"),
     bannerText: document.getElementById("banner-text"),
@@ -105,6 +106,7 @@
       clear(els.warningsChip);
       show(els.warningsChip, false);
       els.stamp.textContent = "";
+      show(els.pushButton, false);
       show(els.fetchButton, false);
       show(els.filterChip, false);
       return;
@@ -149,6 +151,7 @@
     els.stamp.textContent = "Updated " + formatClock(model.generatedAt);
     els.stamp.title = formatDate(model.generatedAt);
 
+    show(els.pushButton, model.repo.mode === "server");
     show(els.fetchButton, model.repo.mode === "server");
 
     if (view.filter) {
@@ -182,6 +185,7 @@
   function renderBusy() {
     show(els.loading, view.busy);
     els.refreshButton.disabled = view.busy;
+    els.pushButton.disabled = view.busy;
     els.fetchButton.disabled = view.busy;
   }
 
@@ -1014,6 +1018,9 @@
 
   els.refreshButton.addEventListener("click", function () {
     vscode.postMessage({ type: "refresh" });
+  });
+  els.pushButton.addEventListener("click", function () {
+    vscode.postMessage({ type: "push" });
   });
   els.fetchButton.addEventListener("click", function () {
     vscode.postMessage({ type: "fetch" });

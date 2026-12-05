@@ -47,6 +47,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("tomeGraph.fetch", () => {
       void fetchRemote();
     }),
+    vscode.commands.registerCommand("tomeGraph.push", () => {
+      void pushRemote();
+    }),
     vscode.commands.registerCommand("tomeGraph.commit", () => {
       void commitFromScm();
     }),
@@ -308,6 +311,7 @@ async function showGraph(): Promise<void> {
   const panel = GraphPanel.create(extensionUri, {
     refresh: () => refresh(false),
     fetch: fetchRemote,
+    push: pushRemote,
     openFile,
     loadDetails: loadCommitDetails,
     runAction: runGraphAction,
@@ -497,6 +501,41 @@ async function fetchRemote(): Promise<void> {
     const message = messageOf(error);
     output.appendLine(`[fetch] ${message}`);
     void vscode.window.showErrorMessage(`Tome fetch failed: ${message}`);
+  }
+}
+
+async function pushRemote(): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    return;
+  }
+  if (repo.config.mode !== "server") {
+    void vscode.window.showInformationMessage(
+      "Tome Graph: push applies to server-mode repositories. Local mode keeps the remote folder up to date.",
+    );
+    return;
+  }
+
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "tome push",
+        cancellable: false,
+      },
+      async () => {
+        const text = await tome.pushRemote(cliOptions(repo.root));
+        if (text.trim() !== "") {
+          output.appendLine(text.trim());
+        }
+      },
+    );
+    await refresh(true);
+  } catch (error) {
+    const message = messageOf(error);
+    output.appendLine(`[push] ${message}`);
+    void vscode.window.showErrorMessage(`Tome push failed: ${message}`);
   }
 }
 

@@ -22,6 +22,7 @@ export interface CommitDetails {
 export interface GraphPanelHandlers {
   refresh(): Promise<void>;
   fetch(): Promise<void>;
+  push(): Promise<void>;
   openFile(relativePath: string): Promise<void>;
   loadDetails(hash: string, parent?: string): Promise<CommitDetails>;
   runAction(action: GraphAction): Promise<void>;
@@ -138,6 +139,9 @@ export class GraphPanel {
         return;
       case "fetch":
         await safeRun(() => handlers.fetch());
+        return;
+      case "push":
+        await safeRun(() => handlers.push());
         return;
       case "openFile":
         if (typeof data.path === "string" && data.path !== "") {
@@ -258,6 +262,14 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
           <path d="M13 2.5V5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <span>Refresh</span>
+      </button>
+      <button id="push-button" class="button hidden" title="Upload local commits to the server">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4.6 12.5h6.9a2.4 2.4 0 0 0 .3-4.78A3.9 3.9 0 0 0 4.4 7.6 2.5 2.5 0 0 0 4.6 12.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M8 12.6V8.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M6.6 9.8 8 8.4l1.4 1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Push</span>
       </button>
       <button id="fetch-button" class="button hidden" title="Download remote branch metadata">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

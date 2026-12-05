@@ -110,6 +110,11 @@ export class TomeScmProvider implements vscode.Disposable {
     ];
     if (state?.repo.mode === "server") {
       commands.push({
+        command: "tomeGraph.push",
+        title: "$(cloud-upload) Push",
+        tooltip: "Push local commits to the server",
+      });
+      commands.push({
         command: "tomeGraph.fetch",
         title: "$(cloud-download) Fetch",
         tooltip: "Fetch remote branch metadata",
