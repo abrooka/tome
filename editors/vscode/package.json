@@ -1,10 +1,11 @@
 {
   "name": "tome-graph",
-  "displayName": "Tome Graph",
-  "description": "Visualize local and remote TOME repository state in VS Code.",
+  "displayName": "%extension.displayName%",
+  "description": "%extension.description%",
   "version": "0.1.0",
   "publisher": "abrooka",
   "license": "MIT",
+  "l10n": "./l10n",
   "repository": {
     "type": "git",
     "url": "https://github.com/abrooka/tome.git",
@@ -37,7 +38,7 @@
       {
         "command": "tomeGraph.show",
         "category": "Tome",
-        "title": "Show Repository Graph",
+        "title": "%command.show.title%",
         "icon": {
           "light": "media/graph-light.svg",
           "dark": "media/graph-dark.svg"
@@ -46,25 +47,25 @@
       {
         "command": "tomeGraph.refresh",
         "category": "Tome",
-        "title": "Refresh Repository State",
+        "title": "%command.refresh.title%",
         "icon": "$(refresh)"
       },
       {
         "command": "tomeGraph.fetch",
         "category": "Tome",
-        "title": "Fetch Remote Branches",
+        "title": "%command.fetch.title%",
         "icon": "$(cloud-download)"
       },
       {
         "command": "tomeGraph.push",
         "category": "Tome",
-        "title": "Push Local Commits",
+        "title": "%command.push.title%",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "tomeGraph.commit",
         "category": "Tome",
-        "title": "Commit",
+        "title": "%command.commit.title%",
         "icon": {
           "light": "media/commit-light.svg",
           "dark": "media/commit-dark.svg"
@@ -139,29 +140,29 @@
       ]
     },
     "configuration": {
-      "title": "Tome Graph",
+      "title": "%configuration.title%",
       "properties": {
         "tomeGraph.binaryPath": {
           "type": "string",
           "default": "tome",
-          "description": "Path to the tome CLI executable. A bare name is resolved from PATH."
+          "description": "%configuration.binaryPath.description%"
         },
         "tomeGraph.repositoryPath": {
           "type": "string",
           "default": "",
-          "description": "Path to a TOME working copy. Relative paths are resolved from the first workspace folder. Empty auto-detects the repository."
+          "description": "%configuration.repositoryPath.description%"
         },
         "tomeGraph.logLimit": {
           "type": "number",
           "default": 300,
           "minimum": 10,
           "maximum": 5000,
-          "description": "Maximum number of commits loaded per branch."
+          "description": "%configuration.logLimit.description%"
         },
         "tomeGraph.refreshOnSave": {
           "type": "boolean",
           "default": true,
-          "description": "Refresh the repository state after a file is saved or the window regains focus."
+          "description": "%configuration.refreshOnSave.description%"
         }
       }
     }

@@ -3,6 +3,17 @@
 
   const vscode = acquireVsCodeApi();
 
+  const messages = window.__tomeL10n || {};
+
+  function t(message) {
+    const template = messages[message] || message;
+    const values = Array.prototype.slice.call(arguments, 1);
+    return template.replace(/\{(\d+)\}/g, function (match, index) {
+      const value = values[Number(index)];
+      return value === undefined ? match : String(value);
+    });
+  }
+
   const ROW_HEIGHT = 34;
   const LANE_WIDTH = 20;
   const LANE_PAD = 10;
@@ -122,41 +133,49 @@
     clear(els.upstreamChip);
     if (model.upstream) {
       if (model.upstream.ahead === 0 && model.upstream.behind === 0) {
-        els.upstreamChip.appendChild(el("span", "upstream-ok", "up to date"));
-        els.upstreamChip.title = "Up to date with upstream " + model.upstream.branch;
+        els.upstreamChip.appendChild(el("span", "upstream-ok", t("up to date")));
+        els.upstreamChip.title = t("Up to date with upstream {0}", model.upstream.branch);
       } else {
         if (model.upstream.ahead > 0) {
           const ahead = el("span", "upstream-count", "\u2191" + model.upstream.ahead);
-          ahead.title = model.upstream.ahead + " commit(s) to push to " + model.upstream.branch;
+          ahead.title = t(
+            "{0} commit(s) to push to {1}",
+            model.upstream.ahead,
+            model.upstream.branch,
+          );
           els.upstreamChip.appendChild(ahead);
         }
         if (model.upstream.behind > 0) {
           const behind = el("span", "upstream-count", "\u2193" + model.upstream.behind);
-          behind.title = model.upstream.behind + " commit(s) to pull from " + model.upstream.branch;
+          behind.title = t(
+            "{0} commit(s) to pull from {1}",
+            model.upstream.behind,
+            model.upstream.branch,
+          );
           els.upstreamChip.appendChild(behind);
         }
-        els.upstreamChip.title = "Compared with fetched upstream " + model.upstream.branch;
+        els.upstreamChip.title = t("Compared with fetched upstream {0}", model.upstream.branch);
       }
     } else {
-      els.upstreamChip.appendChild(el("span", "upstream-none", "no upstream"));
-      els.upstreamChip.title = "No fetched upstream ref for this branch yet.";
+      els.upstreamChip.appendChild(el("span", "upstream-none", t("no upstream")));
+      els.upstreamChip.title = t("No fetched upstream ref for this branch yet.");
     }
 
     show(els.warningsChip, model.warnings.length > 0);
     if (model.warnings.length > 0) {
-      els.warningsChip.textContent = model.warnings.length + " warning(s)";
+      els.warningsChip.textContent = t("{0} warning(s)", model.warnings.length);
       els.warningsChip.title = model.warnings.join("\n");
     }
 
-    els.stamp.textContent = "Updated " + formatClock(model.generatedAt);
+    els.stamp.textContent = t("Updated {0}", formatClock(model.generatedAt));
     els.stamp.title = formatDate(model.generatedAt);
 
     show(els.pushButton, model.repo.mode === "server");
     show(els.fetchButton, model.repo.mode === "server");
 
     if (view.filter) {
-      els.filterChip.textContent = "Branch: " + view.filter + "  \u2715";
-      els.filterChip.title = "Clear the branch filter";
+      els.filterChip.textContent = t("Branch: {0}  \u2715", view.filter);
+      els.filterChip.title = t("Clear the branch filter");
       show(els.filterChip, true);
     } else {
       show(els.filterChip, false);
@@ -168,7 +187,7 @@
       els.bannerText.textContent = view.error;
       els.banner.classList.add("error");
       els.banner.classList.remove("hidden");
-      els.bannerAction.textContent = "Retry";
+      els.bannerAction.textContent = t("Retry");
       show(els.bannerAction, true);
       return;
     }
@@ -230,12 +249,15 @@
     const lanes = visibleLanes();
 
     els.commitCount.textContent = view.filter
-      ? rows.length + " of " + model.commits.length + " commits"
-      : model.commits.length + " commits";
+      ? t("{0} of {1} commits", rows.length, model.commits.length)
+      : t("{0} commits", model.commits.length);
 
     if (model.truncatedBranches.length > 0) {
-      els.truncation.textContent = "history limited to " + model.logLimit + " commits per branch";
-      els.truncation.title = "Truncated: " + model.truncatedBranches.join(", ");
+      els.truncation.textContent = t(
+        "history limited to {0} commits per branch",
+        model.logLimit,
+      );
+      els.truncation.title = t("Truncated: {0}", model.truncatedBranches.join(", "));
     } else {
       els.truncation.textContent = "";
       els.truncation.title = "";
@@ -247,7 +269,7 @@
         el(
           "p",
           "empty-title",
-          model.commits.length === 0 ? "No commits yet" : "No commits for this branch",
+          model.commits.length === 0 ? t("No commits yet") : t("No commits for this branch"),
         ),
       );
       empty.appendChild(
@@ -255,8 +277,8 @@
           "p",
           "muted",
           model.commits.length === 0
-            ? "Run tome commit to record the first snapshot."
-            : "Clear the branch filter to see the full history.",
+            ? t("Run tome commit to record the first snapshot.")
+            : t("Clear the branch filter to see the full history."),
         ),
       );
       els.commitList.appendChild(empty);
@@ -375,24 +397,24 @@
         const badge = el("span", "ref local " + laneClass(color), ref.name);
         if (ref.current) {
           badge.classList.add("current");
-          badge.title = "Current branch";
+          badge.title = t("Current branch");
         } else {
-          badge.title = "Local branch " + ref.name;
+          badge.title = t("Local branch {0}", ref.name);
         }
         refs.appendChild(badge);
       } else {
-        const badge = el("span", "ref remote", "remote: " + ref.name);
-        badge.title = "Remote branch " + ref.name;
+        const badge = el("span", "ref remote", t("remote: {0}", ref.name));
+        badge.title = t("Remote branch {0}", ref.name);
         refs.appendChild(badge);
       }
     });
     if (commit.unpushed) {
-      const badge = el("span", "ref unpushed", "unpushed");
-      badge.title = "This commit is not on the fetched upstream yet";
+      const badge = el("span", "ref unpushed", t("unpushed"));
+      badge.title = t("This commit is not on the fetched upstream yet");
       refs.appendChild(badge);
     }
     if (commit.ghost) {
-      refs.appendChild(el("span", "ref ghost", "not fetched"));
+      refs.appendChild(el("span", "ref ghost", t("not fetched")));
     }
     return refs;
   }
@@ -417,9 +439,9 @@
     meta.appendChild(el("span", "hash", commit.shortHash));
     meta.appendChild(el("span", "dot-sep", "\u00b7"));
     if (commit.ghost) {
-      meta.appendChild(el("span", "time", "not in local history"));
+      meta.appendChild(el("span", "time", t("not in local history")));
     } else {
-      meta.appendChild(el("span", "author", commit.authorName || "unknown author"));
+      meta.appendChild(el("span", "author", commit.authorName || t("unknown author")));
       meta.appendChild(el("span", "dot-sep", "\u00b7"));
       meta.appendChild(el("span", "time", timeAgo(commit.date)));
     }
@@ -444,7 +466,7 @@
       openContextMenu(
         event.clientX,
         event.clientY,
-        commit.shortHash + (commit.ghost ? " (not fetched)" : ""),
+        commit.ghost ? t("{0} (not fetched)", commit.shortHash) : commit.shortHash,
         commitMenuItems(commit),
       );
     });
@@ -455,7 +477,7 @@
     const items = [];
     if (!commit.ghost) {
       items.push({
-        label: "Create Branch Here\u2026",
+        label: t("Create Branch Here…"),
         run: function () {
           postAction({ type: "createBranch", hash: commit.hash });
         },
@@ -466,14 +488,14 @@
         return;
       }
       items.push({
-        label: "Switch to " + ref.name,
+        label: t("Switch to {0}", ref.name),
         run: function () {
           postAction({ type: "switchBranch", name: ref.name });
         },
       });
     });
     items.push({
-      label: "Copy Commit Hash",
+      label: t("Copy Commit Hash"),
       run: function () {
         postAction({ type: "copyHash", hash: commit.hash });
       },
@@ -503,7 +525,7 @@
       return;
     }
     if (!view.selected) {
-      els.detailsBody.appendChild(el("p", "muted", "Select a commit to see its details."));
+      els.detailsBody.appendChild(el("p", "muted", t("Select a commit to see its details.")));
       return;
     }
     const commit = model.commits.find(function (item) {
@@ -511,7 +533,7 @@
     });
     if (!commit) {
       view.selected = null;
-      els.detailsBody.appendChild(el("p", "muted", "Select a commit to see its details."));
+      els.detailsBody.appendChild(el("p", "muted", t("Select a commit to see its details.")));
       return;
     }
 
@@ -526,14 +548,14 @@
     els.detailsBody.appendChild(head);
 
     const grid = el("div", "detail-grid");
-    addDetailRow(grid, "Commit", commit.hash, true);
-    addDetailRow(grid, "Author", authorText(commit), false);
-    addDetailRow(grid, "Date", commit.date ? formatDate(commit.date) : "unknown", false);
+    addDetailRow(grid, t("Commit"), commit.hash, true);
+    addDetailRow(grid, t("Author"), authorText(commit), false);
+    addDetailRow(grid, t("Date"), commit.date ? formatDate(commit.date) : t("unknown"), false);
     if (commit.parent) {
-      addDetailRow(grid, "Parent", commit.parent, true);
+      addDetailRow(grid, t("Parent"), commit.parent, true);
     }
     if (commit.unpushed) {
-      addDetailRow(grid, "Status", "not pushed upstream", false);
+      addDetailRow(grid, t("Status"), t("not pushed upstream"), false);
     }
     els.detailsBody.appendChild(grid);
 
@@ -542,7 +564,7 @@
         el(
           "p",
           "muted",
-          "This remote head is not in the local history yet. Fetch or pull the branch to download it.",
+          t("This remote head is not in the local history yet. Fetch or pull the branch to download it."),
         ),
       );
       return;
@@ -555,13 +577,13 @@
     const sectionTitle = el("div", "detail-section-title");
     const details = view.details.get(commit.hash);
     if (view.detailsLoading) {
-      sectionTitle.textContent = "Changes";
+      sectionTitle.textContent = t("Changes");
       els.detailsBody.appendChild(sectionTitle);
-      els.detailsBody.appendChild(el("p", "muted", "Loading changed files\u2026"));
+      els.detailsBody.appendChild(el("p", "muted", t("Loading changed files…")));
       return;
     }
     if (view.detailsError) {
-      sectionTitle.textContent = "Changes";
+      sectionTitle.textContent = t("Changes");
       els.detailsBody.appendChild(sectionTitle);
       els.detailsBody.appendChild(el("p", "muted", view.detailsError));
       return;
@@ -572,12 +594,14 @@
 
     sectionTitle.textContent =
       details.source === "diff"
-        ? "Changes vs parent (" + details.total + ")"
-        : "Snapshot files (" + details.total + ")";
+        ? t("Changes vs parent ({0})", details.total)
+        : t("Snapshot files ({0})", details.total);
     els.detailsBody.appendChild(sectionTitle);
 
     if (details.files.length === 0) {
-      els.detailsBody.appendChild(el("p", "muted", "No file changes are recorded for this commit."));
+      els.detailsBody.appendChild(
+        el("p", "muted", t("No file changes are recorded for this commit.")),
+      );
       return;
     }
 
@@ -592,7 +616,7 @@
         el(
           "p",
           "muted",
-          "Showing the first " + details.files.length + " of " + details.total + " files.",
+          t("Showing the first {0} of {1} files.", details.files.length, details.total),
         ),
       );
     }
@@ -609,7 +633,7 @@
 
   function authorText(commit) {
     if (!commit.authorName) {
-      return "unknown";
+      return t("unknown");
     }
     if (commit.authorEmail) {
       return commit.authorName + " <" + commit.authorEmail + ">";
@@ -643,7 +667,7 @@
     els.changesCount.textContent = String(model.changes.length);
 
     if (model.changes.length === 0) {
-      els.changesBody.appendChild(el("p", "muted", "Working tree clean."));
+      els.changesBody.appendChild(el("p", "muted", t("Working tree clean.")));
       return;
     }
 
@@ -672,7 +696,7 @@
     }
     if (model.localBranches.length === 0) {
       els.branchesBody.appendChild(
-        el("p", "muted", "No branches yet. The first commit creates one."),
+        el("p", "muted", t("No branches yet. The first commit creates one.")),
       );
       return;
     }
@@ -687,11 +711,12 @@
         row.classList.add("active");
       }
       row.title =
-        branch.commit + (branch.updatedAt ? "\nupdated " + formatDate(branch.updatedAt) : "");
+        branch.commit +
+        (branch.updatedAt ? "\n" + t("updated {0}", formatDate(branch.updatedAt)) : "");
       row.appendChild(el("span", "lane-swatch " + laneClass(branch.color)));
       const name = el("span", "branch-name", branch.name);
       if (branch.current) {
-        name.appendChild(el("span", "current-mark", " (current)"));
+        name.appendChild(el("span", "current-mark", t(" (current)")));
       }
       row.appendChild(name);
       const hint = relationLabel(branch);
@@ -716,21 +741,21 @@
     const items = [];
     if (!branch.current) {
       items.push({
-        label: "Switch to " + branch.name,
+        label: t("Switch to {0}", branch.name),
         run: function () {
           postAction({ type: "switchBranch", name: branch.name });
         },
       });
     }
     items.push({
-      label: "Rename Branch\u2026",
+      label: t("Rename Branch…"),
       run: function () {
         postAction({ type: "renameBranch", name: branch.name });
       },
     });
     if (!branch.current) {
       items.push({
-        label: "Delete Branch\u2026",
+        label: t("Delete Branch…"),
         run: function () {
           postAction({ type: "deleteBranch", name: branch.name });
         },
@@ -738,7 +763,7 @@
       });
     }
     items.push({
-      label: "Copy Branch Head",
+      label: t("Copy Branch Head"),
       run: function () {
         postAction({ type: "copyHash", hash: branch.commit });
       },
@@ -754,18 +779,22 @@
     }
 
     if (model.repo.mode === "server") {
-      const endpoint = el("div", "remote-endpoint mono", model.repo.remoteLabel || "not configured");
+      const endpoint = el(
+        "div",
+        "remote-endpoint mono",
+        model.repo.remoteLabel || t("not configured"),
+      );
       endpoint.title = model.repo.remoteLabel || "";
       els.remoteBody.appendChild(endpoint);
 
       if (!model.remoteAvailable) {
         els.remoteBody.appendChild(
-          el("p", "muted", "Remote branches were not loaded. Refresh or fetch to try again."),
+          el("p", "muted", t("Remote branches were not loaded. Refresh or fetch to try again.")),
         );
         return;
       }
       if (model.remoteBranches.length === 0) {
-        els.remoteBody.appendChild(el("p", "muted", "The server lists no branches."));
+        els.remoteBody.appendChild(el("p", "muted", t("The server lists no branches.")));
         return;
       }
 
@@ -782,14 +811,18 @@
       return;
     }
 
-    const folder = el("div", "remote-endpoint mono", model.repo.remotePath || "not configured");
+    const folder = el(
+      "div",
+      "remote-endpoint mono",
+      model.repo.remotePath || t("not configured"),
+    );
     folder.title = model.repo.remotePath || "";
     els.remoteBody.appendChild(folder);
     els.remoteBody.appendChild(
       el(
         "p",
         "muted",
-        "Local mode keeps authoritative metadata in the remote folder, so the branch state above is the remote state.",
+        t("Local mode keeps authoritative metadata in the remote folder, so the branch state above is the remote state."),
       ),
     );
   }
@@ -797,13 +830,17 @@
   function relationLabel(branch) {
     switch (branch.relation) {
       case "synced":
-        return "synced";
+        return t("synced");
       case "ahead":
-        return branch.ahead !== undefined ? "\u2191" + branch.ahead + " to push" : "local ahead";
+        return branch.ahead !== undefined
+          ? t("↑{0} to push", branch.ahead)
+          : t("local ahead");
       case "behind":
-        return branch.behind !== undefined ? "\u2193" + branch.behind + " to pull" : "remote ahead";
+        return branch.behind !== undefined
+          ? t("↓{0} to pull", branch.behind)
+          : t("remote ahead");
       case "diverged":
-        return "\u2191" + branch.ahead + " \u2193" + branch.behind;
+        return t("↑{0} ↓{1}", branch.ahead, branch.behind);
       default:
         return "";
     }
@@ -811,15 +848,15 @@
 
   function remoteRelationLabel(branch) {
     if (!branch.localPresent) {
-      return "no local branch";
+      return t("no local branch");
     }
     switch (branch.relation) {
       case "synced":
-        return "synced";
+        return t("synced");
       case "ahead":
-        return branch.ahead !== undefined ? "local \u2191" + branch.ahead : "local ahead";
+        return branch.ahead !== undefined ? t("local ↑{0}", branch.ahead) : t("local ahead");
       case "behind":
-        return "not fetched";
+        return t("not fetched");
       default:
         return "";
     }
@@ -878,16 +915,16 @@
     const hour = 60 * minute;
     const day = 24 * hour;
     if (diff < minute) {
-      return "just now";
+      return t("just now");
     }
     if (diff < hour) {
-      return Math.floor(diff / minute) + " min ago";
+      return t("{0} min ago", Math.floor(diff / minute));
     }
     if (diff < day) {
-      return Math.floor(diff / hour) + " h ago";
+      return t("{0} h ago", Math.floor(diff / hour));
     }
     if (diff < 30 * day) {
-      return Math.floor(diff / day) + " d ago";
+      return t("{0} d ago", Math.floor(diff / day));
     }
     return new Date(time).toLocaleDateString();
   }
@@ -983,7 +1020,7 @@
         break;
       case "error":
         view.model = null;
-        view.error = String(message.message || "Unknown error");
+        view.error = String(message.message || t("Unknown error"));
         view.selected = null;
         view.detailsLoading = false;
         view.detailsError = null;
@@ -1007,7 +1044,7 @@
       case "detailsError":
         if (view.selected === message.hash) {
           view.detailsLoading = false;
-          view.detailsError = String(message.message || "Could not load this commit.");
+          view.detailsError = String(message.message || t("Could not load this commit."));
           renderDetails();
         }
         break;

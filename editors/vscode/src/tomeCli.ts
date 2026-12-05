@@ -1,5 +1,7 @@
 import { execFile } from "child_process";
 
+import { t } from "./localize";
+
 /** Options shared by every tome CLI invocation. */
 export interface TomeOptions {
   binary: string;
@@ -105,18 +107,26 @@ function exec(binary: string, args: string[], cwd: string, timeoutMs: number): P
         if (failure.code === "ENOENT") {
           reject(
             new TomeError(
-              `The tome CLI "${binary}" was not found. Install it or set "tomeGraph.binaryPath".`,
+              t(
+                "The tome CLI \"{0}\" was not found. Install it or set \"tomeGraph.binaryPath\".",
+                binary,
+              ),
               output,
             ),
           );
           return;
         }
         if (failure.killed) {
-          reject(new TomeError(`tome ${args.join(" ")} timed out after ${timeoutMs} ms.`, output));
+          reject(
+            new TomeError(
+              t("tome {0} timed out after {1} ms.", args.join(" "), timeoutMs),
+              output,
+            ),
+          );
           return;
         }
         const detail = output || failure.message;
-        reject(new TomeError(`tome ${args.join(" ")} failed: ${detail}`, detail));
+        reject(new TomeError(t("tome {0} failed: {1}", args.join(" "), detail), detail));
       },
     );
   });
@@ -133,7 +143,7 @@ async function runJSON<T>(options: TomeOptions, args: string[], timeoutMs = 120_
     return JSON.parse(text) as T;
   } catch {
     throw new TomeError(
-      `tome ${args.join(" ")} did not return valid JSON.`,
+      t("tome {0} did not return valid JSON.", args.join(" ")),
       text.slice(0, 500),
     );
   }

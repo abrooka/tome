@@ -1,3 +1,4 @@
+import { t } from "./localize";
 import {
   BranchRecord,
   LogCommit,
@@ -177,8 +178,8 @@ export function buildState(input: BuildInput): GraphState {
         authorName: "",
         authorEmail: "",
         date: "",
-        message: "This remote head has not been fetched into the working copy.",
-        subject: "Remote head not fetched locally",
+        message: t("This remote head has not been fetched into the working copy."),
+        subject: t("Remote head not fetched locally"),
         unpushed: false,
         refs: [],
         branches: [],
@@ -361,7 +362,7 @@ function shortHash(hash: string): string {
 
 function firstLine(message: string): string {
   const line = message.split("\n")[0].trim();
-  return line === "" ? "(no commit message)" : line;
+  return line === "" ? t("(no commit message)") : line;
 }
 
 function toTime(value: number): number {

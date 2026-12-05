@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 
+import { t } from "./localize";
 import { GraphState } from "./model";
 
 /**
@@ -36,13 +37,16 @@ export class TomeScmProvider implements vscode.Disposable {
       return;
     }
 
-    sourceControl.inputBox.placeholder = `Message (\u2713 above or Ctrl+Enter to commit) \u2014 ${state.branch}`;
+    sourceControl.inputBox.placeholder = t(
+      "Message (\u2713 above or Ctrl+Enter to commit) \u2014 {0}",
+      state.branch,
+    );
     sourceControl.count = state.changes.length;
     changes.resourceStates = state.changes.map((change) => ({
       resourceUri: vscode.Uri.joinPath(vscode.Uri.file(root), change.path),
       command: {
         command: "tomeGraph.openChange",
-        title: "Open File",
+        title: t("Open File"),
         arguments: [change.path],
       },
       decorations: decorationsFor(change.kind),
@@ -72,13 +76,13 @@ export class TomeScmProvider implements vscode.Disposable {
     this.root = root;
 
     const sourceControl = vscode.scm.createSourceControl("tome", "Tome", vscode.Uri.file(root));
-    sourceControl.inputBox.placeholder = "Message (\u2713 above or Ctrl+Enter to commit)";
+    sourceControl.inputBox.placeholder = t("Message (\u2713 above or Ctrl+Enter to commit)");
     sourceControl.inputBox.value = this.message;
     sourceControl.inputBox.visible = true;
-    sourceControl.acceptInputCommand = { command: "tomeGraph.commit", title: "Commit" };
+    sourceControl.acceptInputCommand = { command: "tomeGraph.commit", title: t("Commit") };
     sourceControl.statusBarCommands = this.statusBarCommands(undefined);
 
-    const changes = sourceControl.createResourceGroup("changes", "Changes");
+    const changes = sourceControl.createResourceGroup("changes", t("Changes"));
     changes.hideWhenEmpty = true;
 
     this.sourceControl = sourceControl;
@@ -99,25 +103,25 @@ export class TomeScmProvider implements vscode.Disposable {
     const commands: vscode.Command[] = [
       {
         command: "tomeGraph.show",
-        title: "$(graph) Graph",
-        tooltip: "Open the Tome graph",
+        title: `$(graph) ${t("Graph")}`,
+        tooltip: t("Open the Tome graph"),
       },
       {
         command: "tomeGraph.refresh",
-        title: "$(refresh) Refresh",
-        tooltip: "Refresh repository state",
+        title: `$(refresh) ${t("Refresh")}`,
+        tooltip: t("Refresh repository state"),
       },
     ];
     if (state?.repo.mode === "server") {
       commands.push({
         command: "tomeGraph.push",
-        title: "$(cloud-upload) Push",
-        tooltip: "Push local commits to the server",
+        title: `$(cloud-upload) ${t("Push")}`,
+        tooltip: t("Push local commits to the server"),
       });
       commands.push({
         command: "tomeGraph.fetch",
-        title: "$(cloud-download) Fetch",
-        tooltip: "Fetch remote branch metadata",
+        title: `$(cloud-download) ${t("Fetch")}`,
+        tooltip: t("Fetch remote branch metadata"),
       });
     }
     return commands;
@@ -127,11 +131,24 @@ export class TomeScmProvider implements vscode.Disposable {
 function decorationsFor(kind: string): vscode.SourceControlResourceDecorations {
   const deleted = kind === "deleted";
   return {
-    tooltip: `Tome: ${kind}`,
+    tooltip: t("Tome: {0}", kindLabel(kind)),
     strikeThrough: deleted,
     faded: deleted,
     iconPath: new vscode.ThemeIcon(iconFor(kind), new vscode.ThemeColor(colorFor(kind))),
   };
+}
+
+function kindLabel(kind: string): string {
+  switch (kind) {
+    case "added":
+      return t("added");
+    case "modified":
+      return t("modified");
+    case "deleted":
+      return t("deleted");
+    default:
+      return kind;
+  }
 }
 
 function iconFor(kind: string): string {

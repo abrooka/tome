@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 
 import { readTomeConfig, TomeConfig } from "./configFile";
 import { CommitDetails, CommitFileChange, GraphAction, GraphPanel } from "./graphPanel";
+import { t } from "./localize";
 import { buildState, GraphState, RepoSummary } from "./model";
 import { TomeScmProvider } from "./scmProvider";
 import * as tome from "./tomeCli";
@@ -162,12 +163,14 @@ async function refresh(showErrors: boolean): Promise<void> {
       await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", false);
       await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", false);
       GraphPanel.current?.setError(
-        "No TOME repository found in this workspace. Open a working copy or set \"tomeGraph.repositoryPath\".",
+        t("No TOME repository found in this workspace. Open a working copy or set \"tomeGraph.repositoryPath\"."),
       );
       return;
     }
     if (!repo.config) {
-      throw new Error(`${repo.root} does not contain .tome/config.toml, so it is not a TOME working copy.`);
+      throw new Error(
+        t("{0} does not contain .tome/config.toml, so it is not a TOME working copy.", repo.root),
+      );
     }
 
     const configuration = vscode.workspace.getConfiguration("tomeGraph");
@@ -184,7 +187,7 @@ async function refresh(showErrors: boolean): Promise<void> {
           logs[branch.name] = await tome.getLog(options, branch.name, logLimit);
         } catch (error) {
           logs[branch.name] = [];
-          warnings.push(`History for ${branch.name} is unavailable: ${messageOf(error)}`);
+          warnings.push(t("History for {0} is unavailable: {1}", branch.name, messageOf(error)));
         }
       }),
     );
@@ -196,7 +199,7 @@ async function refresh(showErrors: boolean): Promise<void> {
       try {
         remoteBranches = await tome.getRemoteBranches(options);
       } catch (error) {
-        remoteError = `Remote state is unavailable: ${messageOf(error)}`;
+        remoteError = t("Remote state is unavailable: {0}", messageOf(error));
       }
     }
 
@@ -229,7 +232,7 @@ async function refresh(showErrors: boolean): Promise<void> {
     output.appendLine(`[refresh] ${message}`);
     GraphPanel.current?.setError(message);
     if (showErrors) {
-      void vscode.window.showErrorMessage(`Tome Graph: ${message}`);
+      void vscode.window.showErrorMessage(t("Tome Graph: {0}", message));
     }
   } finally {
     refreshing = false;
@@ -263,7 +266,7 @@ function updateStatusBar(state: GraphState | undefined): void {
   statusBar.command = "tomeGraph.show";
   if (!state) {
     statusBar.text = "$(git-branch) Tome Graph";
-    statusBar.tooltip = "Open the Tome graph";
+    statusBar.tooltip = t("Open the Tome graph");
     statusBar.show();
     return;
   }
@@ -283,18 +286,23 @@ function updateStatusBar(state: GraphState | undefined): void {
   statusBar.text = parts.join("  ");
 
   const tooltip = new vscode.MarkdownString();
-  tooltip.appendMarkdown(`**${state.repo.name}** · ${state.repo.mode} mode\n\n`);
-  tooltip.appendMarkdown(`Branch: \`${state.branch}\`\n\n`);
-  tooltip.appendMarkdown(`Remote: ${state.repo.remoteLabel}\n\n`);
+  tooltip.appendMarkdown(`**${state.repo.name}** · ${t("{0} mode", state.repo.mode)}\n\n`);
+  tooltip.appendMarkdown(`${t("Branch: `{0}`", state.branch)}\n\n`);
+  tooltip.appendMarkdown(`${t("Remote: {0}", state.repo.remoteLabel)}\n\n`);
   if (state.upstream) {
     tooltip.appendMarkdown(
-      `Upstream \`${state.upstream.branch}\`: ${state.upstream.ahead} ahead, ${state.upstream.behind} behind\n\n`,
+      `${t(
+        "Upstream `{0}`: {1} ahead, {2} behind",
+        state.upstream.branch,
+        state.upstream.ahead,
+        state.upstream.behind,
+      )}\n\n`,
     );
   }
   if (state.warnings.length > 0) {
-    tooltip.appendMarkdown(`${state.warnings.length} warning(s)\n\n`);
+    tooltip.appendMarkdown(`${t("{0} warning(s)", state.warnings.length)}\n\n`);
   }
-  tooltip.appendMarkdown("Click to open the Tome graph.");
+  tooltip.appendMarkdown(t("Click to open the Tome graph."));
   statusBar.tooltip = tooltip;
   statusBar.show();
 }
@@ -325,7 +333,7 @@ async function showGraph(): Promise<void> {
 async function runGraphAction(action: GraphAction): Promise<void> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
     return;
   }
   const options = cliOptions(repo.root);
@@ -337,10 +345,11 @@ async function runGraphAction(action: GraphAction): Promise<void> {
         return;
       case "createBranch": {
         const name = await vscode.window.showInputBox({
-          title: "Create Branch",
-          prompt: `New branch at ${action.hash.slice(0, 7)}`,
-          placeHolder: "branch name",
-          validateInput: (value) => (value.trim() === "" ? "Enter a branch name." : undefined),
+          title: t("Create Branch"),
+          prompt: t("New branch at {0}", action.hash.slice(0, 7)),
+          placeHolder: t("branch name"),
+          validateInput: (value) =>
+            value.trim() === "" ? t("Enter a branch name.") : undefined,
         });
         if (!name) {
           return;
@@ -349,7 +358,7 @@ async function runGraphAction(action: GraphAction): Promise<void> {
         await runCli(`tome branch ${branchName}`, () =>
           tome.createBranch(options, branchName, action.hash),
         );
-        void vscode.window.showInformationMessage(`Tome: created branch ${branchName}.`);
+        void vscode.window.showInformationMessage(t("Tome: created branch {0}.", branchName));
         await refresh(false);
         return;
       }
@@ -360,9 +369,10 @@ async function runGraphAction(action: GraphAction): Promise<void> {
       }
       case "renameBranch": {
         const name = await vscode.window.showInputBox({
-          title: "Rename Branch",
+          title: t("Rename Branch"),
           value: action.name,
-          validateInput: (value) => (value.trim() === "" ? "Enter a branch name." : undefined),
+          validateInput: (value) =>
+            value.trim() === "" ? t("Enter a branch name.") : undefined,
         });
         if (!name || name.trim() === action.name) {
           return;
@@ -375,12 +385,13 @@ async function runGraphAction(action: GraphAction): Promise<void> {
         return;
       }
       case "deleteBranch": {
+        const deleteLabel = t("Delete");
         const confirmed = await vscode.window.showWarningMessage(
-          `Delete branch "${action.name}"?`,
+          t("Delete branch \"{0}\"?", action.name),
           { modal: true },
-          "Delete",
+          deleteLabel,
         );
-        if (confirmed !== "Delete") {
+        if (confirmed !== deleteLabel) {
           return;
         }
         try {
@@ -391,12 +402,16 @@ async function runGraphAction(action: GraphAction): Promise<void> {
           if (!messageOf(error).includes("use --force")) {
             throw error;
           }
+          const forceDeleteLabel = t("Force Delete");
           const forced = await vscode.window.showWarningMessage(
-            `Branch "${action.name}" has commits no other branch reaches. Delete it anyway?`,
+            t(
+              "Branch \"{0}\" has commits no other branch reaches. Delete it anyway?",
+              action.name,
+            ),
             { modal: true },
-            "Force Delete",
+            forceDeleteLabel,
           );
-          if (forced !== "Force Delete") {
+          if (forced !== forceDeleteLabel) {
             return;
           }
           await runCli(`tome branch --delete --force ${action.name}`, () =>
@@ -412,7 +427,7 @@ async function runGraphAction(action: GraphAction): Promise<void> {
   } catch (error) {
     const message = messageOf(error);
     output.appendLine(`[${action.type}] ${message}`);
-    void vscode.window.showErrorMessage(`Tome: ${message}`);
+    void vscode.window.showErrorMessage(t("Tome: {0}", message));
   }
 }
 
@@ -435,13 +450,13 @@ async function runCli(title: string, action: () => Promise<string>): Promise<voi
 async function commitFromScm(): Promise<void> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
     return;
   }
   const message = (scm?.inputBoxValue() ?? "").trim();
   if (message === "") {
     void vscode.window.showWarningMessage(
-      "Tome Graph: enter a commit message in the Source Control input box first.",
+      t("Tome Graph: enter a commit message in the Source Control input box first."),
     );
     return;
   }
@@ -465,19 +480,19 @@ async function commitFromScm(): Promise<void> {
   } catch (error) {
     const text = messageOf(error);
     output.appendLine(`[commit] ${text}`);
-    void vscode.window.showErrorMessage(`Tome commit failed: ${text}`);
+    void vscode.window.showErrorMessage(t("Tome commit failed: {0}", text));
   }
 }
 
 async function fetchRemote(): Promise<void> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
     return;
   }
   if (repo.config.mode !== "server") {
     void vscode.window.showInformationMessage(
-      "Tome Graph: fetch applies to server-mode repositories. Local mode reads the remote folder directly.",
+      t("Tome Graph: fetch applies to server-mode repositories. Local mode reads the remote folder directly."),
     );
     return;
   }
@@ -500,7 +515,7 @@ async function fetchRemote(): Promise<void> {
   } catch (error) {
     const message = messageOf(error);
     output.appendLine(`[fetch] ${message}`);
-    void vscode.window.showErrorMessage(`Tome fetch failed: ${message}`);
+    void vscode.window.showErrorMessage(t("Tome fetch failed: {0}", message));
   }
 }
 
@@ -512,7 +527,7 @@ async function pushRemote(): Promise<void> {
   }
   if (repo.config.mode !== "server") {
     void vscode.window.showInformationMessage(
-      "Tome Graph: push applies to server-mode repositories. Local mode keeps the remote folder up to date.",
+      t("Tome Graph: push applies to server-mode repositories. Local mode keeps the remote folder up to date."),
     );
     return;
   }
@@ -535,7 +550,7 @@ async function pushRemote(): Promise<void> {
   } catch (error) {
     const message = messageOf(error);
     output.appendLine(`[push] ${message}`);
-    void vscode.window.showErrorMessage(`Tome push failed: ${message}`);
+    void vscode.window.showErrorMessage(t("Tome push failed: {0}", message));
   }
 }
 
@@ -548,7 +563,9 @@ async function openFile(relativePath: string): Promise<void> {
   try {
     await vscode.workspace.fs.stat(uri);
   } catch {
-    void vscode.window.showWarningMessage(`Tome Graph: "${relativePath}" is not in the working tree.`);
+    void vscode.window.showWarningMessage(
+      t("Tome Graph: \"{0}\" is not in the working tree.", relativePath),
+    );
     return;
   }
   await vscode.commands.executeCommand("vscode.open", uri);
@@ -557,7 +574,7 @@ async function openFile(relativePath: string): Promise<void> {
 async function loadCommitDetails(hash: string, parent?: string): Promise<CommitDetails> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    throw new Error("No TOME working copy is open.");
+    throw new Error(t("No TOME working copy is open."));
   }
   const options = cliOptions(repo.root);
 

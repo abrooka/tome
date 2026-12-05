@@ -1,6 +1,8 @@
 import * as crypto from "crypto";
 import * as vscode from "vscode";
+import { t } from "./localize";
 import { GraphState } from "./model";
+import { webviewMessages } from "./webviewStrings";
 
 /** One file entry in the commit detail panel. */
 export interface CommitFileChange {
@@ -186,7 +188,7 @@ async function safeRun(action: () => Promise<void>): Promise<void> {
   try {
     await action();
   } catch (error) {
-    void vscode.window.showErrorMessage(`Tome Graph: ${messageOf(error)}`);
+    void vscode.window.showErrorMessage(t("Tome Graph: {0}", messageOf(error)));
   }
 }
 
@@ -229,8 +231,12 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
   const nonce = crypto.randomBytes(16).toString("base64");
   const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, "graph.css"));
   const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, "graph.js"));
+  const messages = webviewMessages();
+  const label = (key: string): string => escapeHtml(messages[key] ?? key);
+  const messageScript = JSON.stringify(messages).replace(/</g, "\\u003c");
+  const language = escapeHtml(vscode.env.language || "en");
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -255,41 +261,41 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
       <span id="stamp" class="stamp"></span>
     </div>
     <div class="actions">
-      <button id="filter-chip" class="chip hidden" title="Clear the branch filter"></button>
-      <button id="refresh-button" class="button" title="Refresh repository state">
+      <button id="filter-chip" class="chip hidden" title="${label("Clear the branch filter")}"></button>
+      <button id="refresh-button" class="button" title="${label("Refresh repository state")}">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M13 8a5 5 0 1 1-1.46-3.54" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           <path d="M13 2.5V5h-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Refresh</span>
+        <span>${label("Refresh")}</span>
       </button>
-      <button id="push-button" class="button hidden" title="Upload local commits to the server">
+      <button id="push-button" class="button hidden" title="${label("Upload local commits to the server")}">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4.6 12.5h6.9a2.4 2.4 0 0 0 .3-4.78A3.9 3.9 0 0 0 4.4 7.6 2.5 2.5 0 0 0 4.6 12.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
           <path d="M8 12.6V8.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           <path d="M6.6 9.8 8 8.4l1.4 1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Push</span>
+        <span>${label("Push")}</span>
       </button>
-      <button id="fetch-button" class="button hidden" title="Download remote branch metadata">
+      <button id="fetch-button" class="button hidden" title="${label("Download remote branch metadata")}">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4.6 12.5h6.9a2.4 2.4 0 0 0 .3-4.78A3.9 3.9 0 0 0 4.4 7.6 2.5 2.5 0 0 0 4.6 12.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
           <path d="M8 8.3v4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           <path d="M6.6 11.2 8 12.6l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span>Fetch</span>
+        <span>${label("Fetch")}</span>
       </button>
     </div>
   </header>
   <div id="banner" class="banner hidden">
     <span id="banner-text"></span>
-    <button id="banner-action" class="button hidden">Retry</button>
+    <button id="banner-action" class="button hidden">${label("Retry")}</button>
   </div>
-  <div id="loading" class="loading hidden"><span class="spinner"></span><span>Loading repository state…</span></div>
+  <div id="loading" class="loading hidden"><span class="spinner"></span><span>${label("Loading repository state…")}</span></div>
   <main id="layout">
     <section class="history-pane">
       <div class="pane-header">
-        <span class="pane-title">History</span>
+        <span class="pane-title">${label("History")}</span>
         <span id="commit-count" class="muted"></span>
         <span id="truncation" class="muted"></span>
       </div>
@@ -297,27 +303,36 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
     </section>
     <aside class="side-pane">
       <section class="side-section">
-        <h3>Commit</h3>
+        <h3>${label("Commit")}</h3>
         <div id="details-body" class="details-body">
-          <p class="muted">Select a commit to see its details.</p>
+          <p class="muted">${label("Select a commit to see its details.")}</p>
         </div>
       </section>
       <section class="side-section">
-        <h3>Working tree <span id="changes-count" class="count-pill hidden"></span></h3>
+        <h3>${label("Working tree")} <span id="changes-count" class="count-pill hidden"></span></h3>
         <div id="changes-body"></div>
       </section>
       <section class="side-section">
-        <h3>Branches</h3>
+        <h3>${label("Branches")}</h3>
         <div id="branches-body"></div>
       </section>
       <section class="side-section">
-        <h3>Remote</h3>
+        <h3>${label("Remote")}</h3>
         <div id="remote-body"></div>
       </section>
     </aside>
   </main>
 </div>
+<script nonce="${nonce}">window.__tomeL10n = ${messageScript};</script>
 <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }

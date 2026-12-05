@@ -1,0 +1,14 @@
+{
+  "extension.displayName": "Tome Graph",
+  "extension.description": "在 VS Code 中可视化本地与远程 TOME 仓库状态。",
+  "command.show.title": "显示仓库图谱",
+  "command.refresh.title": "刷新仓库状态",
+  "command.fetch.title": "获取远程分支",
+  "command.push.title": "推送本地提交",
+  "command.commit.title": "提交",
+  "configuration.title": "Tome Graph",
+  "configuration.binaryPath.description": "tome CLI 可执行文件的路径。只写名称时从 PATH 解析。",
+  "configuration.repositoryPath.description": "TOME 工作目录的路径。相对路径从第一个工作区文件夹算起。留空则自动探测仓库。",
+  "configuration.logLimit.description": "每个分支最多加载的提交数。",
+  "configuration.refreshOnSave.description": "保存文件或窗口重新获得焦点后刷新仓库状态。"
+}

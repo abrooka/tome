@@ -1,0 +1,14 @@
+{
+  "extension.displayName": "Tome Graph",
+  "extension.description": "Visualize local and remote TOME repository state in VS Code.",
+  "command.show.title": "Show Repository Graph",
+  "command.refresh.title": "Refresh Repository State",
+  "command.fetch.title": "Fetch Remote Branches",
+  "command.push.title": "Push Local Commits",
+  "command.commit.title": "Commit",
+  "configuration.title": "Tome Graph",
+  "configuration.binaryPath.description": "Path to the tome CLI executable. A bare name is resolved from PATH.",
+  "configuration.repositoryPath.description": "Path to a TOME working copy. Relative paths are resolved from the first workspace folder. Empty auto-detects the repository.",
+  "configuration.logLimit.description": "Maximum number of commits loaded per branch.",
+  "configuration.refreshOnSave.description": "Refresh the repository state after a file is saved or the window regains focus."
+}
