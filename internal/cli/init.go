@@ -18,6 +18,7 @@ import (
 	"github.com/abrooka/tome/internal/chunker"
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/version"
 )
 
 type initOptions struct {
@@ -143,7 +144,7 @@ func runInit(ctx context.Context, out io.Writer, worktree string, opts initOptio
 			Chunker:        cfg.Chunk.Chunker,
 			ChunkThreshold: cfg.Chunk.Threshold,
 			ChunkSize:      cfg.Chunk.Size,
-			FormatVersion:  1,
+			FormatVersion:  version.Format,
 			CreatedAtNS:    nowNS(),
 		}); err != nil {
 			return err

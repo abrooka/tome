@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/abrooka/tome/internal/storage"
+	"github.com/abrooka/tome/internal/version"
 )
 
 type Server struct {
@@ -119,8 +120,9 @@ func repoFromPath(path string) (string, bool) {
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"version": s.version,
+		"format":  version.Format,
 	})
 }

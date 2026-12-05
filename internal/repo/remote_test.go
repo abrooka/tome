@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -57,6 +58,26 @@ func serverReadFile(t *testing.T, dir, name string) string {
 		t.Fatalf("read %s: %v", name, err)
 	}
 	return string(data)
+}
+
+func TestFetchRejectsIncompatibleServerFormat(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/health" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"ok","version":"future","format":99}`))
+	}))
+	defer ts.Close()
+
+	ctx := context.Background()
+	r, _ := newServerWorktree(t, ts.URL, "demo", "token")
+	if _, err := r.Fetch(ctx); err == nil || !strings.Contains(err.Error(), "storage format 99") {
+		t.Errorf("fetch error = %v, want a format rejection", err)
+	}
+	if _, err := r.Push(ctx); err == nil || !strings.Contains(err.Error(), "storage format 99") {
+		t.Errorf("push error = %v, want a format rejection", err)
+	}
 }
 
 func TestServerModePushAndPull(t *testing.T) {

@@ -256,6 +256,30 @@ func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult,
 	return result, nil
 }
 
+// Health is the server's self-description.
+type Health struct {
+	Version string `json:"version"`
+	Format  int    `json:"format"`
+}
+
+// Health asks the server for its version and storage format. Servers older
+// than the format field report Format 0.
+func (c *Client) Health(ctx context.Context) (Health, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.baseURL+"/v1/health", nil, -1)
+	if err != nil {
+		return Health{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := checkStatus(resp); err != nil {
+		return Health{}, err
+	}
+	var health Health
+	if err := json.NewDecoder(resp.Body).Decode(&health); err != nil {
+		return Health{}, err
+	}
+	return health, nil
+}
+
 // ListRepos returns every repository on the server. It requires the server or
 // administrative token.
 func (c *Client) ListRepos(ctx context.Context) ([]string, error) {

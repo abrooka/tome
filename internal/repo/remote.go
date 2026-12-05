@@ -13,6 +13,7 @@ import (
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
 	"github.com/abrooka/tome/internal/remote"
+	"github.com/abrooka/tome/internal/version"
 	"github.com/abrooka/tome/internal/wire"
 )
 
@@ -28,6 +29,9 @@ type FetchResult struct {
 // work tree or the local branch. It updates the upstream ref.
 func (r *Repo) Fetch(ctx context.Context) (FetchResult, error) {
 	if err := r.requireServerMode("fetch"); err != nil {
+		return FetchResult{}, err
+	}
+	if err := r.checkServerFormat(ctx); err != nil {
 		return FetchResult{}, err
 	}
 
@@ -102,6 +106,9 @@ type PushResult struct {
 // compare-and-swap.
 func (r *Repo) Push(ctx context.Context) (PushResult, error) {
 	if err := r.requireServerMode("push"); err != nil {
+		return PushResult{}, err
+	}
+	if err := r.checkServerFormat(ctx); err != nil {
 		return PushResult{}, err
 	}
 
@@ -322,6 +329,22 @@ func (r *Repo) DeleteRemoteRepo(ctx context.Context, name string) error {
 
 func (r *Repo) remoteClient() *remote.Client {
 	return remote.New(r.Config.Remote.Endpoint, r.Config.Remote.Repo, r.Config.Remote.Token)
+}
+
+// checkServerFormat refuses to exchange data with a server whose storage
+// format this build does not support. A server that does not advertise a
+// format predates the field and is assumed compatible.
+func (r *Repo) checkServerFormat(ctx context.Context) error {
+	health, err := r.remoteClient().Health(ctx)
+	if err != nil {
+		return fmt.Errorf("check server format: %w", err)
+	}
+	if health.Format != 0 && health.Format != version.Format {
+		return fmt.Errorf(
+			"server uses storage format %d; this client supports %d; upgrade tome",
+			health.Format, version.Format)
+	}
+	return nil
 }
 
 func (r *Repo) requireServerMode(op string) error {
