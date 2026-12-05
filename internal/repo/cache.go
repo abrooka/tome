@@ -33,9 +33,9 @@ func (r *Repo) openObject(ctx context.Context, sum string) (io.ReadCloser, error
 		if err == nil {
 			return f, nil
 		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
+		// The cache is best effort: fall back to the remote when an entry
+		// cannot be opened. Concurrent cache fills can briefly collide with a
+		// reader on Windows, and a damaged entry is still verified by callers.
 	}
 
 	rc, err := r.store.Get(ctx, objectKey(sum))

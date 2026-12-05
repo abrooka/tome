@@ -115,3 +115,38 @@ func TestInvalidKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestConcurrentPutOfSameKey(t *testing.T) {
+	s, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	data := bytes.Repeat([]byte("tome"), 64)
+
+	const writers = 8
+	errs := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		go func() {
+			errs <- s.Put(ctx, "objects/ab/same", bytes.NewReader(data), int64(len(data)))
+		}()
+	}
+	for i := 0; i < writers; i++ {
+		if err := <-errs; err != nil {
+			t.Fatalf("concurrent put %d: %v", i, err)
+		}
+	}
+
+	rc, err := s.Get(ctx, "objects/ab/same")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(rc)
+	_ = rc.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, data) {
+		t.Errorf("stored object differs from the written content")
+	}
+}

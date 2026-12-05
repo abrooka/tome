@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/abrooka/tome/internal/storage"
 )
@@ -68,6 +69,22 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, size int64) er
 	}
 	if err := tmp.Close(); err != nil {
 		return err
+	}
+	if err := os.Rename(tmpName, dst); err == nil {
+		return nil
+	}
+	// A concurrent writer may have promoted the same immutable object first,
+	// and Windows can transiently refuse to replace a destination that another
+	// reader has open. The key is a content hash, so an existing file of the
+	// expected size is the same object.
+	for attempt := 0; attempt < 3; attempt++ {
+		if info, statErr := os.Stat(dst); statErr == nil && size >= 0 && info.Size() == size {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
+		if err := os.Rename(tmpName, dst); err == nil {
+			return nil
+		}
 	}
 	return os.Rename(tmpName, dst)
 }
