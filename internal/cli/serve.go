@@ -62,7 +62,7 @@ func newServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.aclPath, "acl", "", "file mapping repository names to bearer tokens")
 	cmd.Flags().StringVar(&opts.auditPath, "audit", "", "append a line per request to this file")
 	cmd.Flags().Int64Var(&opts.quota.Objects, "quota-objects", 0, "maximum stored objects per repository (0 = unlimited)")
-	cmd.Flags().Int64Var(&opts.quota.Bytes, "quota-bytes", 0, "maximum stored object bytes per repository (0 = unlimited)")
+	cmd.Flags().Int64Var(&opts.quota.Bytes, "quota-bytes", 0, "maximum stored object and metadata bytes per repository (0 = unlimited)")
 
 	cmd.Flags().StringVar(&opts.s3.bucket, "s3-bucket", "", "store objects in this S3-compatible bucket")
 	cmd.Flags().StringVar(&opts.s3.endpoint, "s3-endpoint", "s3.amazonaws.com", "S3-compatible endpoint host")

@@ -399,6 +399,14 @@ func (s *Server) putCommit(w http.ResponseWriter, r *http.Request) {
 			"bundle hashes to "+metadata.CommitHash+", not "+hash)
 		return
 	}
+	if err := handle.ensureMetadataQuota(r.Context(), s.quota, int64(len(data))); err != nil {
+		if errors.Is(err, errQuotaExceeded) {
+			writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	err = db.WriteCommitMetadata(r.Context(), handle.db, db.CommitWrite{
 		Hash:         metadata.CommitHash,

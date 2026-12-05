@@ -1,96 +1,92 @@
 package server
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
+	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-func newQuotaServer(t *testing.T, q Quota) string {
+// byteBudget sets a byte quota that leaves extra bytes above the repository's
+// current objects and metadata.
+func byteBudget(t *testing.T, f *fixture, extra int64) {
 	t.Helper()
-	srv, err := New("test", t.TempDir(), "", "")
+	ctx := context.Background()
+	h, err := f.srv.repos.get(ctx, "demo")
 	if err != nil {
-		t.Fatalf("new server: %v", err)
+		t.Fatalf("open repo: %v", err)
 	}
-	srv.SetQuota(q)
-	t.Cleanup(func() { _ = srv.Close() })
-	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(ts.Close)
-	return ts.URL
-}
-
-func putObject(t *testing.T, base, content string) *http.Response {
-	t.Helper()
-	sum := sha256.Sum256([]byte(content))
-	resp, err := http.NewRequest(http.MethodPut,
-		base+"/v1/repos/demo/objects/"+hex.EncodeToString(sum[:]), bytes.NewReader([]byte(content)))
+	meta, err := h.metadataBytes()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("metadata bytes: %v", err)
 	}
-	out, err := http.DefaultClient.Do(resp)
+	list, err := h.store.List(ctx, "objects/")
 	if err != nil {
-		t.Fatalf("put object: %v", err)
+		t.Fatalf("list objects: %v", err)
 	}
-	t.Cleanup(func() { _ = out.Body.Close() })
-	return out
+	used := meta
+	for _, obj := range list {
+		used += obj.Size
+	}
+	f.srv.SetQuota(Quota{Bytes: used + extra})
 }
 
 func TestUploadsRespectObjectQuota(t *testing.T) {
-	base := newQuotaServer(t, Quota{Objects: 1})
+	f := newFixture(t, "")
+	f.srv.SetQuota(Quota{Objects: 1})
 
-	if resp := putObject(t, base, "first"); resp.StatusCode != http.StatusOK {
-		t.Fatalf("first upload status = %d", resp.StatusCode)
-	}
-	resp := putObject(t, base, "second")
+	f.expect(f.putObject(hashOf([]byte("first")), []byte("first")), http.StatusOK)
+	resp := f.putObject(hashOf([]byte("second")), []byte("second"))
 	data, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusRequestEntityTooLarge ||
 		!strings.Contains(string(data), "object limit 1") {
 		t.Fatalf("second upload = %d %s, want 413 quota error", resp.StatusCode, data)
 	}
-	if resp := putObject(t, base, "first"); resp.StatusCode != http.StatusOK {
-		t.Errorf("re-upload of an existing object status = %d", resp.StatusCode)
-	}
+	f.expect(f.putObject(hashOf([]byte("first")), []byte("first")), http.StatusOK)
 }
 
 func TestUploadsRespectByteQuota(t *testing.T) {
-	base := newQuotaServer(t, Quota{Bytes: 5})
+	f := newFixture(t, "")
+	f.expect(f.putObject(hashOf([]byte("seed")), []byte("seed")), http.StatusOK)
+	byteBudget(t, f, 5)
 
-	if resp := putObject(t, base, "12345"); resp.StatusCode != http.StatusOK {
-		t.Fatalf("upload within quota status = %d", resp.StatusCode)
-	}
-	resp := putObject(t, base, "123456")
+	f.expect(f.putObject(hashOf([]byte("12345")), []byte("12345")), http.StatusOK)
+	resp := f.putObject(hashOf([]byte("123456")), []byte("123456"))
 	data, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusRequestEntityTooLarge ||
-		!strings.Contains(string(data), "byte limit 5") {
+		!strings.Contains(string(data), "byte limit") {
 		t.Fatalf("upload over quota = %d %s, want 413 quota error", resp.StatusCode, data)
 	}
 }
 
-func TestFailedUploadReleasesQuota(t *testing.T) {
-	base := newQuotaServer(t, Quota{Bytes: 5})
-	sum := sha256.Sum256([]byte("12345"))
-	hash := hex.EncodeToString(sum[:])
+func TestCommitBundlesRespectByteQuota(t *testing.T) {
+	f := newFixture(t, "")
+	f.expect(f.putObject(hashOf([]byte("x")), []byte("x")), http.StatusOK)
 
-	resp, err := http.NewRequest(http.MethodPut, base+"/v1/repos/demo/objects/"+hash,
-		bytes.NewReader([]byte("XXXXX")))
-	if err != nil {
-		t.Fatal(err)
+	bundle, hash := buildCommit(t, "", map[string][]byte{"a.txt": []byte("a")})
+	byteBudget(t, f, 0)
+	resp := f.putCommit(hash, bundle)
+	data, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusRequestEntityTooLarge ||
+		!strings.Contains(string(data), "byte limit") {
+		t.Fatalf("bundle over quota = %d %s, want 413 quota error", resp.StatusCode, data)
 	}
-	bad, err := http.DefaultClient.Do(resp)
-	if err != nil {
-		t.Fatal(err)
-	}
+
+	byteBudget(t, f, 1<<20)
+	f.expect(f.putCommit(hash, bundle), http.StatusOK)
+}
+
+func TestFailedUploadReleasesQuota(t *testing.T) {
+	f := newFixture(t, "")
+	hash := hashOf([]byte("12345"))
+
+	bad := f.putObject(hash, []byte("XXXXX"))
 	_ = bad.Body.Close()
 	if bad.StatusCode != http.StatusBadRequest {
 		t.Fatalf("mismatched upload status = %d, want 400", bad.StatusCode)
 	}
 
-	if resp := putObject(t, base, "12345"); resp.StatusCode != http.StatusOK {
-		t.Errorf("upload after a failed one status = %d, want quota released", resp.StatusCode)
-	}
+	byteBudget(t, f, 5)
+	f.expect(f.putObject(hash, []byte("12345")), http.StatusOK)
 }
