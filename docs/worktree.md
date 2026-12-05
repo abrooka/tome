@@ -149,6 +149,11 @@ accepted as is. `rebase` keeps the stricter check and treats every untracked
 file as blocking, because replayed commits can write paths that are not yet
 known. The default is to refuse rather than discard work.
 
+`tome restore <commit>:<path>` writes one file back from a snapshot and
+refreshes its stat entry without switching branches. A file whose current bytes
+differ from the snapshot is only replaced with `--force`; a file that already
+matches is accepted as is.
+
 ### Restoring file times
 
 Unlike Git, TOME restores file timestamps on checkout:
