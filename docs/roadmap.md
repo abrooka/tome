@@ -156,6 +156,10 @@ manual and can be rewritten as items land.
   is validated before anything is written, and matching files are accepted as
   is.
 
+- `switch` to an upstream-only branch: in server mode a branch with no local
+  ref is fetched (or the fetched upstream ref is reused) and the local ref is
+  created at that commit before checkout.
+
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
@@ -164,6 +168,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome switch <branch>` should check out a branch that exists only upstream:
-   when the local ref is missing in server mode, fetch it and create the local
-   ref at the fetched commit.
+1. `tome status` should report how the current branch relates to its upstream
+   in server mode: how many commits are ahead and behind the fetched head.
