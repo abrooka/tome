@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if command -v systemctl >/dev/null 2>&1; then
+        /usr/bin/tome service install --package ||
+            echo "tome: service registration failed; run 'sudo tome service install' to retry" >&2
+    fi
+fi
+
+exit 0

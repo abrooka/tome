@@ -1,42 +1,34 @@
 package cli
 
 import (
-	"context"
 	"errors"
-	"fmt"
-	"io"
-	"net"
-	"net/http"
-	"os"
-	"path"
-	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/abrooka/tome/internal/server"
-	"github.com/abrooka/tome/internal/storage"
-	"github.com/abrooka/tome/internal/storage/s3"
-	"github.com/abrooka/tome/internal/version"
+	"github.com/abrooka/tome/internal/config"
+	"github.com/abrooka/tome/internal/serve"
 )
 
 type serveOptions struct {
-	listen      string
-	storageRoot string
-	token       string
-	aclPath     string
-	auditPath   string
-	auditJSON   bool
-	quota       server.Quota
-	s3          s3Options
-}
-
-type s3Options struct {
-	bucket    string
-	endpoint  string
-	region    string
-	prefix    string
-	pathStyle bool
-	insecure  bool
+	configPath string
+	listen     string
+	storage    string
+	token      string
+	aclPath    string
+	auditPath  string
+	auditJSON  bool
+	quota      struct {
+		objects int64
+		bytes   int64
+	}
+	s3 struct {
+		bucket    string
+		endpoint  string
+		region    string
+		prefix    string
+		pathStyle bool
+		insecure  bool
+	}
 }
 
 func newServeCmd() *cobra.Command {
@@ -47,31 +39,38 @@ func newServeCmd() *cobra.Command {
 		Short: "Run the coordination server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if opts.storageRoot == "" {
+			cfg := config.DefaultServe()
+			if opts.configPath != "" {
+				loaded, err := config.LoadServe(opts.configPath)
+				if err != nil {
+					return err
+				}
+				cfg = loaded
+			}
+			applyServeFlags(cmd, cfg, opts)
+			if cfg.Storage == "" {
 				return errors.New("--storage is required")
 			}
-			if opts.quota.Objects < 0 || opts.quota.Bytes < 0 {
-				return errors.New("quota limits must not be negative")
+			if err := cfg.Validate(); err != nil {
+				return err
 			}
-			if opts.auditJSON && opts.auditPath == "" {
-				return errors.New("--audit-json requires --audit")
-			}
-			return runServe(cmd.Context(), opts, cmd.OutOrStdout())
+			return serve.Run(cmd.Context(), cfg, cmd.OutOrStdout())
 		},
 	}
 
-	cmd.Flags().StringVar(&opts.listen, "listen", "127.0.0.1:8080", "listen address")
-	cmd.Flags().StringVar(&opts.storageRoot, "storage", "", "directory holding server repositories and metadata (required)")
+	cmd.Flags().StringVar(&opts.configPath, "config", "", "TOML server configuration file (flags override its values)")
+	cmd.Flags().StringVar(&opts.listen, "listen", config.DefaultListen, "listen address")
+	cmd.Flags().StringVar(&opts.storage, "storage", "", "directory holding server repositories and metadata (required)")
 	cmd.Flags().StringVar(&opts.token, "token", "", "bearer token required on every request except health")
 	cmd.Flags().StringVar(&opts.aclPath, "acl", "", "file mapping repository names to bearer tokens")
 	cmd.Flags().StringVar(&opts.auditPath, "audit", "", "append a line per request to this file")
 	cmd.Flags().BoolVar(&opts.auditJSON, "audit-json", false, "write audit entries as JSON lines (requires --audit)")
-	cmd.Flags().Int64Var(&opts.quota.Objects, "quota-objects", 0, "maximum stored objects per repository (0 = unlimited)")
-	cmd.Flags().Int64Var(&opts.quota.Bytes, "quota-bytes", 0, "maximum stored object and metadata bytes per repository (0 = unlimited)")
+	cmd.Flags().Int64Var(&opts.quota.objects, "quota-objects", 0, "maximum stored objects per repository (0 = unlimited)")
+	cmd.Flags().Int64Var(&opts.quota.bytes, "quota-bytes", 0, "maximum stored object and metadata bytes per repository (0 = unlimited)")
 
 	cmd.Flags().StringVar(&opts.s3.bucket, "s3-bucket", "", "store objects in this S3-compatible bucket")
-	cmd.Flags().StringVar(&opts.s3.endpoint, "s3-endpoint", "s3.amazonaws.com", "S3-compatible endpoint host")
-	cmd.Flags().StringVar(&opts.s3.region, "s3-region", "us-east-1", "S3 region")
+	cmd.Flags().StringVar(&opts.s3.endpoint, "s3-endpoint", config.DefaultS3Endpoint, "S3-compatible endpoint host")
+	cmd.Flags().StringVar(&opts.s3.region, "s3-region", config.DefaultS3Region, "S3 region")
 	cmd.Flags().StringVar(&opts.s3.prefix, "s3-prefix", "", "key prefix shared by all repositories")
 	cmd.Flags().BoolVar(&opts.s3.pathStyle, "s3-path-style", false, "address buckets by path instead of host")
 	cmd.Flags().BoolVar(&opts.s3.insecure, "s3-insecure", false, "talk to the object store over plain HTTP")
@@ -79,89 +78,49 @@ func newServeCmd() *cobra.Command {
 	return cmd
 }
 
-func runServe(ctx context.Context, opts serveOptions, out io.Writer) error {
-	ln, err := net.Listen("tcp", opts.listen)
-	if err != nil {
-		return err
+// applyServeFlags overlays the flags the user set on top of the file values.
+func applyServeFlags(cmd *cobra.Command, cfg *config.Serve, opts serveOptions) {
+	flags := cmd.Flags()
+	if flags.Changed("listen") {
+		cfg.Listen = opts.listen
 	}
-
-	srv, err := server.New(version.Version, opts.storageRoot, opts.token, opts.aclPath)
-	if err != nil {
-		_ = ln.Close()
-		return err
+	if flags.Changed("storage") {
+		cfg.Storage = opts.storage
 	}
-	defer func() { _ = srv.Close() }()
-
-	if opts.s3.bucket != "" {
-		factory, err := s3Factory(opts.s3)
-		if err != nil {
-			_ = ln.Close()
-			return err
-		}
-		srv.SetStoreFactory(factory)
+	if flags.Changed("token") {
+		cfg.Token = opts.token
 	}
-	srv.SetQuota(opts.quota)
-
-	if opts.auditPath != "" {
-		audit, err := os.OpenFile(opts.auditPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			_ = ln.Close()
-			return err
-		}
-		defer func() { _ = audit.Close() }()
-		srv.SetAudit(audit)
-		if opts.auditJSON {
-			srv.SetAuditJSON()
-		}
+	if flags.Changed("acl") {
+		cfg.ACL = opts.aclPath
 	}
-
-	httpSrv := &http.Server{
-		Handler:           srv.Handler(),
-		ReadHeaderTimeout: 5 * time.Second,
+	if flags.Changed("audit") {
+		cfg.Audit = opts.auditPath
 	}
-
-	if _, err := fmt.Fprintf(out, "TOME server listening on %s\n", ln.Addr()); err != nil {
-		_ = ln.Close()
-		return err
+	if flags.Changed("audit-json") {
+		cfg.AuditJSON = opts.auditJSON
 	}
-
-	errCh := make(chan error, 1)
-	go func() { errCh <- httpSrv.Serve(ln) }()
-
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return httpSrv.Shutdown(shutdownCtx)
-	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return err
+	if flags.Changed("quota-objects") {
+		cfg.QuotaObjects = opts.quota.objects
 	}
-}
-
-// s3Factory gives each repository its own key prefix in the shared bucket.
-// Credentials come from AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and
-// AWS_SESSION_TOKEN.
-func s3Factory(opts s3Options) (func(repoID, dir string) (storage.Store, error), error) {
-	base := s3.Config{
-		Endpoint:   opts.endpoint,
-		Region:     opts.region,
-		Bucket:     opts.bucket,
-		Prefix:     opts.prefix,
-		AccessKey:  os.Getenv("AWS_ACCESS_KEY_ID"),
-		SecretKey:  os.Getenv("AWS_SECRET_ACCESS_KEY"),
-		SessionKey: os.Getenv("AWS_SESSION_TOKEN"),
-		PathStyle:  opts.pathStyle,
-		Insecure:   opts.insecure,
+	if flags.Changed("quota-bytes") {
+		cfg.QuotaBytes = opts.quota.bytes
 	}
-	if _, err := s3.New(base); err != nil {
-		return nil, err
+	if flags.Changed("s3-bucket") {
+		cfg.S3.Bucket = opts.s3.bucket
 	}
-	return func(repoID, _ string) (storage.Store, error) {
-		cfg := base
-		cfg.Prefix = path.Join(opts.prefix, repoID)
-		return s3.New(cfg)
-	}, nil
+	if flags.Changed("s3-endpoint") {
+		cfg.S3.Endpoint = opts.s3.endpoint
+	}
+	if flags.Changed("s3-region") {
+		cfg.S3.Region = opts.s3.region
+	}
+	if flags.Changed("s3-prefix") {
+		cfg.S3.Prefix = opts.s3.prefix
+	}
+	if flags.Changed("s3-path-style") {
+		cfg.S3.PathStyle = opts.s3.pathStyle
+	}
+	if flags.Changed("s3-insecure") {
+		cfg.S3.Insecure = opts.s3.insecure
+	}
 }

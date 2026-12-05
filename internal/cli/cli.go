@@ -24,6 +24,8 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newInitCmd())
 	cmd.AddCommand(newCloneCmd())
 	cmd.AddCommand(newServeCmd())
+	cmd.AddCommand(newServiceCmd())
+	cmd.AddCommand(newSelfUpdateCmd())
 	cmd.AddCommand(newStatusCmd())
 	cmd.AddCommand(newCommitCmd())
 	cmd.AddCommand(newLogCmd())
