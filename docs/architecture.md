@@ -48,11 +48,12 @@ Object storage is supported as a blob backend in server mode.
 
 `tome init --mode server --endpoint <url> --repo <name>` keeps authoritative
 metadata on the server. The working copy stores a local metadata cache in
-`.tome/repo.db`, uploads objects while commits are created, and exchanges
-commit bundles with the server over `/v1`. `--token` authenticates the client
-if the server requires it. Clients never write the storage layer's `_meta/`
-directory. The server (`tome serve --storage <dir>`) owns the storage layer and
-can host many repositories under one root.
+`.tome/repo.db`, stages objects in the local `.tome/objects` cache so commits
+work offline, and exchanges commit bundles with the server over `/v1`; push
+uploads any objects the server is missing first. `--token` authenticates the
+client if the server requires it. Clients never write the storage layer's
+`_meta/` directory. The server (`tome serve --storage <dir>`) owns the storage
+layer and can host many repositories under one root.
 
 ### One binary
 

@@ -29,9 +29,11 @@ to descend from the current head; unrelated history is rejected with `422`.
 
 ## Push
 
-1. Objects are uploaded while the client creates each commit. Uploads are
-   idempotent; existing objects are skipped, and the server rejects content
-   that does not hash to its key.
+1. Commits write objects to the local `.tome/objects` cache, so creating a
+   commit works while the server is unreachable. Push uploads every object the
+   server is missing before the commit bundles. Uploads are idempotent;
+   existing objects are skipped, and the server rejects content that does not
+   hash to its key.
 2. Push uploads the commit bundles between the server head and the local
    branch, oldest first. A bundle carries the commit, its manifest and the
    file indexes of chunked files; these are content addressed and immutable.

@@ -73,6 +73,10 @@ manual and can be rewritten as items land.
   repository metadata to a new local remote, re-hashing objects already there
   so interrupted migrations resume, then repoints `config.toml`; the old
   remote is left untouched.
+- Offline commits in server mode: commits stage objects in the local
+  `.tome/objects` cache instead of uploading them, so they succeed while the
+  server is unreachable. `push` uploads every object the server is missing
+  before the bundles and reports how many it sent.
 
 ## Known gaps
 
@@ -82,13 +86,13 @@ manual and can be rewritten as items land.
   target directory.
 - Untracked files count as pending additions, so `switch` and `pull` refuse
   unless `--force`; `.tomeignore` is the way to exclude scratch files.
-- A commit in server mode uploads its objects immediately, so it fails while
-  the server is unreachable; there is no offline queue.
 - Rebase has no scripted conflict policy: every conflict is answered on the
   terminal. Replays written before an abort stay in local metadata until gc.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 
 ## Next milestones
 
-1. Offline queue for server-mode commits, so `commit` survives an unreachable
-   server and pushes later.
+1. `tome clone <endpoint> <repo> <dir>`: initialize a server-mode working copy,
+   fetch the branch and check it out in one step.
+2. Parallel chunk transfer: upload and download large files with a bounded
+   number of concurrent chunk requests.

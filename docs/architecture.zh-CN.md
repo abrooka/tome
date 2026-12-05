@@ -35,9 +35,10 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 ### 服务端模式
 
 `tome init --mode server --endpoint <url> --repo <name>` 把权威元数据保留在服务端。
-工作副本在 `.tome/repo.db` 中保存本地元数据缓存，创建提交时上传对象，并通过 `/v1` 与
-服务端交换提交包。服务端要求时，`--token` 用于认证客户端。客户端从不写存储层的 `_meta/`
-目录。服务端（`tome serve --storage <dir>`）拥有存储层，可以在一个根目录下托管多个仓库。
+工作副本在 `.tome/repo.db` 中保存本地元数据缓存，把对象暂存到本地 `.tome/objects` 缓存
+（因此可以离线提交），并通过 `/v1` 与服务端交换提交包；推送会先补齐服务端缺失的对象。
+服务端要求时，`--token` 用于认证客户端。客户端从不写存储层的 `_meta/` 目录。服务端
+（`tome serve --storage <dir>`）拥有存储层，可以在一个根目录下托管多个仓库。
 
 ### 单一二进制
 
