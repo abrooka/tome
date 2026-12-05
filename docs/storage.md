@@ -180,6 +180,9 @@ Reachability: refs → commits → manifests → file indexes → chunks.
 - `tome diff [<commit>] [<commit>]` prints added, modified and deleted paths
   between two snapshots as `A`, `M` (old and new size) and `D`, sorted by path.
   With no arguments it compares the work tree against the branch head.
+- In server mode a branch or commit these commands cannot resolve locally is
+  fetched from the server first, so they work on a fresh working copy without
+  an explicit `tome pull` or checkout.
 
 ## Export and migration
 

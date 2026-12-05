@@ -145,6 +145,9 @@ manual and can be rewritten as items land.
 - `diff`: `tome diff [<commit>] [<commit>]` prints added, modified (with old
   and new size) and deleted paths sorted by path; default compares the work
   tree with the branch head.
+- Lookup fetches on demand: `show`, `ls` and `diff` resolve a branch or commit
+  prefix against upstream refs, and in server mode fetch the missing branch
+  (or the current branch for a bare prefix) before failing.
 
 ## Known gaps
 
@@ -154,6 +157,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome show`, `tome ls` and `tome diff` should work for server branches that
-   are not part of the local cache: when a ref or commit cannot be resolved
-   locally, fetch it from the server first instead of failing.
+1. `tome log [<commit>]` should accept a branch name or commit hash prefix,
+   using the same fetch-on-demand resolution as `show`, instead of only the
+   current branch.
