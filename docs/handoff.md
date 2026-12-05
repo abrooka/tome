@@ -3,26 +3,34 @@
 Session handoff for whoever continues this work. This file is internal
 tracking, like `docs/roadmap.md`; delete or rewrite it once it is stale.
 
-## State
+## State (2026-12-06)
 
 - Repository: `E:\Project\abrooka\tome`, module `github.com/abrooka/tome`,
-  branch `main`, Windows + Git Bash + Go 1.26.
+  branch `main`, Windows + PowerShell/Git Bash + Go 1.26.
 - Remotes: `origin` = `git@git.only4.work:abrooka/tome.git`,
-  `github` = `git@github.com:abrooka/tome.git`. Both remotes had the same head
-  (`13d4dd8`, the LICENSE commit) when this note was written.
-- The local branch is four commits ahead of both remotes:
-  `fe38f9a`, `f3c670b`, `5f99255`, `ef5de88`. They are not pushed.
-- Working tree is clean except for two untracked paths owned by the user:
-  `.github/` (their release workflow) and `二进制文件版本管理 TOME.md` (their
-  external design document, read-only reference).
+  `github` = `git@github.com:abrooka/tome.git`. Both sat at `7d2588e` when this
+  note was written; local `main` is ahead by the gc-progress commits
+  (`26a86ed`, `107b829`) and this handoff commit.
+- `.github/workflows/release.yml` is tracked: pushing any `v*` tag to `github`
+  builds linux/darwin/windows archives for amd64 and arm64, writes
+  `checksums.txt`, and publishes a prerelease when the tag contains `-alpha`,
+  `-beta` or `-rc`.
+- The previous alpha, `v0.1.0-alpha.1` (annotated tag object `a08ef9a`, commit
+  `e96822f`), is on both remotes and has a GitHub release from 2026-12-05. It
+  predates the progress milestones, so it is being deleted and re-cut from the
+  current `main`.
+- Working tree is clean except for one untracked path owned by the user:
+  `二进制文件版本管理 TOME.md` (their external design document, read-only
+  reference).
 
 ## Rules the user has set
 
 - Commit messages must use Conventional Commits prefixes (`feat:`, `fix:`,
   `docs:`, ...). Commits before `fe38f9a` predate this rule and are already
   pushed; do not rewrite or force-push them.
-- Never edit, stage or commit `二进制文件版本管理 TOME.md`. Never stage
-  `.github/`; it is the user's parallel work.
+- Never edit, stage or commit `二进制文件版本管理 TOME.md`; it is the user's
+  external design document. `.github/workflows/release.yml` is tracked but
+  still the user's release workflow; do not change it without a request.
 - The user may edit and commit files mid-session. Re-read a file before
   editing it and check `git status` before staging.
 - No destructive git operations (reset --hard, force push, branch -D) without
@@ -115,6 +123,20 @@ rebase replay and checkout progress; server-mode gc progress over the opt-in
 `?progress=1` NDJSON stream. Each has a docs commit updating `README.md`,
 `README.zh-CN.md`, `docs/roadmap.md` and the relevant doc pair
 (`docs/worktree*.md`, `docs/storage*.md`, `docs/collaboration*.md`).
+
+## Release
+
+- The first alpha (`v0.1.0-alpha.1`) was published on 2026-12-05 from
+  `e96822f`, before the progress milestones. Releasing the current `main`
+  means deleting that GitHub release and the tag on both remotes, then tagging
+  the new head and pushing the tag to `github`, which runs the workflow.
+- The workflow derives the version from the tag name (without the leading `v`)
+  and injects it through `-ldflags` into `internal/version.Version`, so release
+  binaries report the tag in `tome version`; local `go build` binaries report
+  `dev`.
+- `gh` is not installed on this machine. Deleting the old GitHub release needs
+  an authenticated API call or the web UI; tag deletion only needs the SSH
+  remotes.
 
 ## Next milestone
 
