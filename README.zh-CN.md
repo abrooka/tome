@@ -153,6 +153,11 @@ tome log           # 未推送的提交会被标记
 - [元数据 schema](docs/schema.zh-CN.md)
 - [路线图与待办](docs/roadmap.md)
 
+## 编辑器集成
+
+- [VS Code 扩展 Tome Graph](editors/vscode/README.md) 在 VS Code 中展示本地分支、
+  提交历史、工作树变更以及服务端模式下的远端分支。
+
 ## 状态
 
 本地模式与服务端模式都已可端到端使用。路线图列出了已实现的功能、已知差距和接下来的

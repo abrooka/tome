@@ -281,6 +281,12 @@ manual and can be rewritten as items land.
 - Rebase progress: `tome rebase` reports commits replayed against the total,
   and the work tree update that follows reports files and bytes like a
   checkout, both on a terminal's standard error.
+- Visual repository graph: `editors/vscode` contains the Tome Graph extension.
+  Its webview draws one lane per local branch over the commit history, marks
+  unpushed commits and branch heads, lists working tree changes and commit
+  files, and shows server-mode remote branches including heads that are not
+  fetched yet. It reads everything through the existing `--json` CLI output,
+  refreshes on save and offers a status bar summary.
 
 ## Known gaps
 

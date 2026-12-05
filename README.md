@@ -167,6 +167,12 @@ on use. See the design docs for the full model.
 - [Metadata schema](docs/schema.md)
 - [Roadmap and open work](docs/roadmap.md)
 
+## Editor integration
+
+- [Tome Graph for VS Code](editors/vscode/README.md) renders local branches,
+  commit history, working tree changes and server-mode remote branches inside
+  VS Code.
+
 ## Status
 
 The tool is usable end to end in both local and server mode. The roadmap
