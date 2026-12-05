@@ -24,7 +24,8 @@ manual and can be rewritten as items land.
   current branch).
 - `switch`: checkout a snapshot with object hash verification, mtime restore,
   removal of tracked files missing from the target, and a dirty-tree guard
-  (`--force` overrides).
+  (`--force` overrides). `switch -` returns to the previously checked-out
+  branch; renames follow that setting too.
 - `verify`: re-hash every stored file object (whole or assembled chunks) and
   cross-check refs, commits, manifests and file metadata; `--local` checks
   only the object cache, and `--repair` re-downloads corrupt cached objects.
@@ -158,5 +159,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. `tome switch -` should return to the previously checked-out branch, like
-   switching between two branches without retyping names.
+1. `tome restore <commit>:<path>` should write one file from a snapshot back
+   into the work tree and update the stat index, without switching branches.
