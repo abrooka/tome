@@ -11,7 +11,6 @@ var stubCommands = []struct {
 	use   string
 	short string
 }{
-	{"rebase", "Replay local commits onto the remote head"},
 	{"remote", "Manage the remote storage"},
 }
 

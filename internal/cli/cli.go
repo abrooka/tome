@@ -33,6 +33,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newPullCmd())
 	cmd.AddCommand(newFetchCmd())
 	cmd.AddCommand(newPushCmd())
+	cmd.AddCommand(newRebaseCmd())
 	cmd.AddCommand(newGCCmd())
 	addStubCommands(cmd)
 

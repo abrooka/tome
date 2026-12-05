@@ -1,0 +1,95 @@
+package cli
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/repo"
+)
+
+func newRebaseCmd() *cobra.Command {
+	var force bool
+
+	cmd := &cobra.Command{
+		Use:   "rebase",
+		Short: "Replay local commits onto the remote head",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			worktree, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			r, err := repo.Open(worktree)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = r.Close() }()
+
+			result, err := r.Rebase(cmd.Context(), repo.RebaseOptions{
+				Force:   force,
+				Resolve: promptResolver(cmd.InOrStdin(), cmd.OutOrStdout()),
+			})
+			if errors.Is(err, repo.ErrDirtyWorkTree) {
+				return errors.New("working tree has local changes; commit them or use --force")
+			}
+			if errors.Is(err, repo.ErrRebaseAborted) {
+				return errors.New("rebase aborted; the branch was not moved")
+			}
+			if err != nil {
+				return err
+			}
+
+			out := cmd.OutOrStdout()
+			if result.UpToDate {
+				fmt.Fprintln(out, "nothing to rebase")
+				return nil
+			}
+			fmt.Fprintf(out, "replayed %d commit%s; branch is at %s\n",
+				result.Replayed, plural(result.Replayed), shortHash(result.CommitHash))
+			return nil
+		},
+	}
+
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
+	return cmd
+}
+
+func promptResolver(in io.Reader, out io.Writer) func(repo.Conflict) (repo.ConflictChoice, error) {
+	scanner := bufio.NewScanner(in)
+	return func(c repo.Conflict) (repo.ConflictChoice, error) {
+		fmt.Fprintf(out, "conflict: %s\n", c.Path)
+		fmt.Fprintf(out, "  local:  %s\n", describeEntry(c.Ours))
+		fmt.Fprintf(out, "  remote: %s\n", describeEntry(c.Theirs))
+		for {
+			fmt.Fprint(out, "choose (l)ocal, (r)emote, (b)oth, (a)bort: ")
+			if !scanner.Scan() {
+				return 0, repo.ErrRebaseAborted
+			}
+			switch strings.ToLower(strings.TrimSpace(scanner.Text())) {
+			case "l", "local":
+				return repo.KeepLocal, nil
+			case "r", "remote":
+				return repo.TakeRemote, nil
+			case "b", "both":
+				return repo.KeepBoth, nil
+			case "a", "abort":
+				return 0, repo.ErrRebaseAborted
+			}
+			fmt.Fprintln(out, "please answer l, r, b or a")
+		}
+	}
+}
+
+func describeEntry(e *db.ManifestEntry) string {
+	if e == nil {
+		return "deleted"
+	}
+	return fmt.Sprintf("changed (%s, %d bytes)", shortHash(e.FileHash), e.Size)
+}
