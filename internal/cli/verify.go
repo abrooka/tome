@@ -56,7 +56,7 @@ func newVerifyCmd() *cobra.Command {
 				return nil
 			}
 
-			report, err := r.Verify(cmd.Context())
+			report, err := r.VerifyRemote(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -73,7 +73,7 @@ func newVerifyCmd() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVar(&local, "local", false, "re-hash cached objects instead of backend content")
-	cmd.Flags().BoolVar(&remote, "remote", false, "verify backend content (default)")
+	cmd.Flags().BoolVar(&remote, "remote", false, "verify stored backend content (default)")
 	cmd.Flags().BoolVar(&repair, "repair", false, "re-download corrupt cached objects (requires --local)")
 	return cmd
 }

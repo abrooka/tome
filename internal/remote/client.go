@@ -282,6 +282,39 @@ func (c *Client) GC(ctx context.Context, dryRun bool, graceNS *int64) (GCResult,
 	return result, nil
 }
 
+// VerifyIssue is one integrity problem reported by the server.
+type VerifyIssue struct {
+	Object  string `json:"object,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Problem string `json:"problem"`
+}
+
+// VerifyReport is the server's object integrity audit.
+type VerifyReport struct {
+	Files   int           `json:"files"`
+	Chunks  int           `json:"chunks"`
+	Objects int           `json:"objects"`
+	Issues  []VerifyIssue `json:"issues"`
+}
+
+// VerifyRepo asks the server to rehash its stored objects and cross-check refs
+// and metadata.
+func (c *Client) VerifyRepo(ctx context.Context) (VerifyReport, error) {
+	resp, err := c.do(ctx, http.MethodPost, c.repoURL("/verify"), nil, -1)
+	if err != nil {
+		return VerifyReport{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := checkStatus(resp); err != nil {
+		return VerifyReport{}, err
+	}
+	var report VerifyReport
+	if err := json.NewDecoder(resp.Body).Decode(&report); err != nil {
+		return VerifyReport{}, err
+	}
+	return report, nil
+}
+
 // Health is the server's self-description.
 type Health struct {
 	Version string `json:"version"`

@@ -318,3 +318,38 @@ func TestServerModePushRequiresCachedObjects(t *testing.T) {
 		t.Fatalf("push error = %v", err)
 	}
 }
+
+func TestVerifyRemoteUsesServerAudit(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	if _, err := a.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := a.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	b, _ := newServerWorktree(t, ts.URL, "demo", "")
+	tracked := &trackingStore{Store: b.store}
+	b.store = tracked
+
+	report, err := b.VerifyRemote(ctx)
+	if err != nil {
+		t.Fatalf("VerifyRemote: %v", err)
+	}
+	if report.Files != 1 || len(report.Issues) != 0 {
+		t.Errorf("report = %+v, want one clean file", report)
+	}
+	if _, getPeak := tracked.peaks(); getPeak != 0 {
+		t.Errorf("client downloaded %d objects during verify, want none", getPeak)
+	}
+}
