@@ -49,14 +49,16 @@ GET /v1/repos/<repo>/refs/<branch>
 - `tome fetch` 下载分支的提交链，直到遇到本地已有的提交，保存元数据并更新上游引用。它
   不触碰工作树或本地分支。
 - `tome switch <branch>` 可以检出仅存在于服务端的分支：先获取其提交，再在获取到的
-  分支头上创建本地引用。`tome switch <branch> --dry-run` 报告检出会变更的文件和会阻挡
-  它的本地改动，但不创建本地引用、不触碰工作树，也不切换当前分支。`--json` 输出
-  `already_on`、`branch`、`files`、`conflicts` 和 `commit`。
+  分支头上创建本地引用。`tome switch <branch> --dry-run` 报告检出会变更的文件、会阻挡
+  它的本地改动，以及其他程序占用中的目标路径，但不创建本地引用、不触碰工作树，也不
+  切换当前分支。`--json` 输出 `already_on`、`branch`、`files`、`conflicts`、`locked`
+  和 `commit`。
 - `tome pull` 先获取，当本地头是服务端头的祖先时快进本地分支并检出结果。如果本地分支
   含有服务端没有的提交，拉取会被拒绝。
-- `tome pull --dry-run` 像真实拉取一样先获取，报告将会快进的提交数、将要变更的文件数以及
-  会阻挡更新的本地改动。它既不移动分支引用也不触碰工作树；加 `--force` 可跳过本地改动检查。
-  `--json` 把同一份计划输出为 `up_to_date`、`commits`、`files`、`conflicts` 和 `commit`。
+- `tome pull --dry-run` 像真实拉取一样先获取，报告将会快进的提交数、将要变更的文件数、
+  会阻挡更新的本地改动，以及其他程序占用中的目标路径。它既不移动分支引用也不触碰工作树；
+  加 `--force` 可跳过本地改动检查。`--json` 把同一份计划输出为 `up_to_date`、`commits`、
+  `files`、`conflicts`、`locked` 和 `commit`。
 - `tome status` 把本地分支与上游引用比较，报告领先、落后、分叉或一致；它只读取本地
   元数据，不联系服务端。
 - `tome log` 把已获取的上游引用未到达的提交标记为未推送，便于在历史中看到待推送的

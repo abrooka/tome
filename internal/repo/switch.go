@@ -35,6 +35,7 @@ type SwitchPlan struct {
 	Branch     string
 	Files      int
 	Conflicts  []string
+	Locked     []string
 	CommitHash string
 }
 
@@ -84,10 +85,12 @@ func (r *Repo) SwitchDryRun(ctx context.Context, name string, force bool) (Switc
 			return SwitchPlan{}, err
 		}
 	}
+	changes := changedPaths(current, target)
 	return SwitchPlan{
 		Branch:     branch,
-		Files:      countManifestChanges(current, target),
+		Files:      len(changes),
 		Conflicts:  conflicts,
+		Locked:     r.lockedPaths(changes),
 		CommitHash: hash,
 	}, nil
 }

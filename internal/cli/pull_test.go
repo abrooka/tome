@@ -102,10 +102,14 @@ func TestRunPullDryRun(t *testing.T) {
 		Commits   int      `json:"commits"`
 		Files     int      `json:"files"`
 		Conflicts []string `json:"conflicts"`
+		Locked    []string `json:"locked"`
 		Commit    string   `json:"commit"`
 	}
 	if err := json.NewDecoder(&out).Decode(&plan); err != nil {
 		t.Fatalf("decode dry-run JSON: %v", err)
+	}
+	if plan.Conflicts == nil || plan.Locked == nil {
+		t.Errorf("json lists should be non-nil: %+v", plan)
 	}
 	if plan.UpToDate || plan.Commits != 1 || plan.Files != 1 || len(plan.Commit) != 64 {
 		t.Errorf("JSON plan = %+v", plan)

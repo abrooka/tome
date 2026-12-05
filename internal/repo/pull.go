@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
+	"github.com/abrooka/tome/internal/fsinfo"
 )
 
 type PullOptions struct {
@@ -24,6 +26,7 @@ type PullPlan struct {
 	Commits    int
 	Files      int
 	Conflicts  []string
+	Locked     []string
 	CommitHash string
 }
 
@@ -113,10 +116,12 @@ func (r *Repo) PullDryRun(ctx context.Context, force bool) (PullPlan, error) {
 	if err != nil {
 		return PullPlan{}, err
 	}
+	changes := changedPaths(current, targetEntries)
 	return PullPlan{
 		Commits:    commits,
-		Files:      countManifestChanges(current, targetEntries),
+		Files:      len(changes),
 		Conflicts:  conflicts,
+		Locked:     r.lockedPaths(changes),
 		CommitHash: target,
 	}, nil
 }
@@ -146,21 +151,39 @@ func (r *Repo) planCommits(ctx context.Context, target, baseline string, hasBase
 // countManifestChanges counts paths added, modified or deleted between two
 // manifests, ignoring mtimes.
 func countManifestChanges(current map[string]db.ManifestEntry, target []db.ManifestEntry) int {
-	changes := 0
+	return len(changedPaths(current, target))
+}
+
+// changedPaths returns the sorted paths added, modified or deleted between two
+// manifests, ignoring mtimes.
+func changedPaths(current map[string]db.ManifestEntry, target []db.ManifestEntry) []string {
 	seen := make(map[string]bool, len(target))
+	var paths []string
 	for _, want := range target {
 		seen[want.Path] = true
 		have, ok := current[want.Path]
 		if !ok || have.FileHash != want.FileHash || have.Mode != want.Mode {
-			changes++
+			paths = append(paths, want.Path)
 		}
 	}
 	for path := range current {
 		if !seen[path] {
-			changes++
+			paths = append(paths, path)
 		}
 	}
-	return changes
+	sort.Strings(paths)
+	return paths
+}
+
+// lockedPaths returns the paths among changes that another program holds open.
+func (r *Repo) lockedPaths(paths []string) []string {
+	var locked []string
+	for _, p := range paths {
+		if fsinfo.Locked(r.absPath(p)) {
+			locked = append(locked, p)
+		}
+	}
+	return locked
 }
 
 // Pull fast-forwards the work tree to the current branch head.

@@ -88,10 +88,14 @@ func TestRunSwitchDryRun(t *testing.T) {
 		Branch    string   `json:"branch"`
 		Files     int      `json:"files"`
 		Conflicts []string `json:"conflicts"`
+		Locked    []string `json:"locked"`
 		Commit    string   `json:"commit"`
 	}
 	if err := json.NewDecoder(&out).Decode(&plan); err != nil {
 		t.Fatalf("decode switch JSON: %v", err)
+	}
+	if plan.Conflicts == nil || plan.Locked == nil {
+		t.Errorf("json lists should be non-nil: %+v", plan)
 	}
 	if plan.AlreadyOn || plan.Branch != "alt" || plan.Files != 1 || len(plan.Commit) != 64 ||
 		len(plan.Conflicts) != 1 || plan.Conflicts[0] != "asset.bin" {

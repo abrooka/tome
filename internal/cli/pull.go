@@ -39,6 +39,7 @@ type pullPlanJSON struct {
 	Commits   int      `json:"commits"`
 	Files     int      `json:"files"`
 	Conflicts []string `json:"conflicts"`
+	Locked    []string `json:"locked"`
 	Commit    string   `json:"commit"`
 }
 
@@ -58,15 +59,19 @@ func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun,
 			return pullError(err)
 		}
 		if asJSON {
-			conflicts := plan.Conflicts
+			conflicts, locked := plan.Conflicts, plan.Locked
 			if conflicts == nil {
 				conflicts = []string{}
+			}
+			if locked == nil {
+				locked = []string{}
 			}
 			return writeJSON(out, pullPlanJSON{
 				UpToDate:  plan.UpToDate,
 				Commits:   plan.Commits,
 				Files:     plan.Files,
 				Conflicts: conflicts,
+				Locked:    locked,
 				Commit:    plan.CommitHash,
 			})
 		}
@@ -80,6 +85,13 @@ func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun,
 			fmt.Fprintf(out, "would be blocked by %d local change%s:\n",
 				len(plan.Conflicts), plural(len(plan.Conflicts)))
 			for _, path := range plan.Conflicts {
+				fmt.Fprintf(out, "  %s\n", path)
+			}
+		}
+		if len(plan.Locked) > 0 {
+			fmt.Fprintf(out, "%d file%s held open by another program; close them first:\n",
+				len(plan.Locked), plural(len(plan.Locked)))
+			for _, path := range plan.Locked {
 				fmt.Fprintf(out, "  %s\n", path)
 			}
 		}

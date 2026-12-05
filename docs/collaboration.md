@@ -62,18 +62,20 @@ Server-side validation before accepting a ref update:
   does not touch the work tree or the local branch.
 - `tome switch <branch>` checks out a branch that exists only on the server by
   fetching its commits and creating the local ref at the fetched head.
-  `tome switch <branch> --dry-run` reports the files the checkout would change
-  and the local paths that would block it, without creating a local ref,
-  touching the work tree or moving the current branch. `--json` returns
-  `already_on`, `branch`, `files`, `conflicts` and `commit`.
+  `tome switch <branch> --dry-run` reports the files the checkout would change,
+  the local paths that would block it and the target paths another program
+  holds open, without creating a local ref, touching the work tree or moving
+  the current branch. `--json` returns `already_on`, `branch`, `files`,
+  `conflicts`, `locked` and `commit`.
 - `tome pull` fetches first, fast-forwards the local branch when the local
   head is an ancestor of the server head, and checks out the result. If the
   local branch has commits the server does not, pull refuses.
 - `tome pull --dry-run` fetches like a real pull and reports the commits it
-  would fast-forward, the files it would change and the local changes that
-  would block the update. It moves neither the branch ref nor the work tree;
-  `--force` previews past the dirty-work-tree guard. `--json` prints the same
-  plan as `up_to_date`, `commits`, `files`, `conflicts` and `commit`.
+  would fast-forward, the files it would change, the local changes that would
+  block the update and the target paths another program holds open. It moves
+  neither the branch ref nor the work tree; `--force` previews past the
+  dirty-work-tree guard. `--json` prints the same plan as `up_to_date`,
+  `commits`, `files`, `conflicts`, `locked` and `commit`.
 - `tome status` compares the local branch with the upstream ref and reports
   ahead, behind, diverged or up to date. It reads local metadata only and does
   not contact the server.
