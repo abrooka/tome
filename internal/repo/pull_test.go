@@ -278,6 +278,71 @@ func TestPullWithoutCheckoutBlocksDifferingFile(t *testing.T) {
 	}
 }
 
+func TestPullDryRunReportsChanges(t *testing.T) {
+	r1 := newTestRepo(t)
+	ctx := context.Background()
+
+	writeFile(t, r1, "a.txt", "v1")
+	writeFile(t, r1, "dir/b.txt", "beta")
+	first, err := r1.Commit(ctx, "first", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r2 := newSecondCopy(t, r1)
+	if _, err := r2.Pull(ctx, PullOptions{Force: true}); err != nil {
+		t.Fatalf("populate second copy: %v", err)
+	}
+	writeFile(t, r2, "a.txt", "v2")
+	if err := os.Remove(filepath.Join(r2.Worktree, "dir", "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r2, "c.txt", "three")
+	second, err := r2.Commit(ctx, "second", CommitOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := r1.PullDryRun(ctx, false)
+	if err != nil {
+		t.Fatalf("PullDryRun: %v", err)
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Files != 3 || plan.CommitHash != second {
+		t.Fatalf("plan = %+v, want 1 commit and 3 files", plan)
+	}
+	if got := readWorkFile(t, r1, "a.txt"); got != "v1" {
+		t.Errorf("a.txt = %q, want v1 after a dry run", got)
+	}
+	if got := readWorkFile(t, r1, "dir/b.txt"); got != "beta" {
+		t.Errorf("dir/b.txt = %q, want beta after a dry run", got)
+	}
+	if _, err := os.Stat(filepath.Join(r1.Worktree, "c.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("c.txt appeared in the work tree after a dry run")
+	}
+	if got := checkoutState(t, r1); got != first {
+		t.Errorf("checkout state = %s, want %s", got, first)
+	}
+
+	writeFile(t, r1, "a.txt", "local")
+	if _, err := r1.PullDryRun(ctx, false); !errors.Is(err, ErrDirtyWorkTree) {
+		t.Fatalf("dry run error = %v, want ErrDirtyWorkTree", err)
+	}
+	if _, err := r1.PullDryRun(ctx, true); err != nil {
+		t.Fatalf("forced dry run: %v", err)
+	}
+
+	if _, err := r1.Pull(ctx, PullOptions{Force: true}); err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+	plan, err = r1.PullDryRun(ctx, false)
+	if err != nil {
+		t.Fatalf("PullDryRun after pull: %v", err)
+	}
+	if !plan.UpToDate || plan.CommitHash != second {
+		t.Errorf("plan after pull = %+v, want up to date", plan)
+	}
+}
+
 func TestSwitchUsesRecordedCheckout(t *testing.T) {
 	r1 := newTestRepo(t)
 	ctx := context.Background()

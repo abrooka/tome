@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -11,7 +13,7 @@ import (
 )
 
 func newPullCmd() *cobra.Command {
-	var force bool
+	var force, dryRun bool
 
 	cmd := &cobra.Command{
 		Use:   "pull",
@@ -22,34 +24,51 @@ func newPullCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			r, err := repo.Open(worktree)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = r.Close() }()
-
-			result, err := r.Pull(cmd.Context(), repo.PullOptions{Force: force})
-			if errors.Is(err, repo.ErrDirtyWorkTree) {
-				return errors.New("working tree has local changes; commit them or use --force")
-			}
-			if err != nil {
-				return err
-			}
-
-			out := cmd.OutOrStdout()
-			if result.UpToDate {
-				fmt.Fprintln(out, "already up to date")
-				return nil
-			}
-			hash := result.CommitHash
-			if len(hash) > 7 {
-				hash = hash[:7]
-			}
-			fmt.Fprintf(out, "updated to %s\n", hash)
-			return nil
+			return runPull(cmd.Context(), cmd.OutOrStdout(), worktree, force, dryRun)
 		},
 	}
 
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "discard local changes")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without updating the work tree")
 	return cmd
+}
+
+func runPull(ctx context.Context, out io.Writer, worktree string, force, dryRun bool) error {
+	r, err := repo.Open(worktree)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+
+	if dryRun {
+		plan, err := r.PullDryRun(ctx, force)
+		if err != nil {
+			return pullError(err)
+		}
+		if plan.UpToDate {
+			fmt.Fprintln(out, "already up to date")
+			return nil
+		}
+		fmt.Fprintf(out, "would fast-forward %d commit%s, change %d file%s; branch would move to %s\n",
+			plan.Commits, plural(plan.Commits), plan.Files, plural(plan.Files), shortHash(plan.CommitHash))
+		return nil
+	}
+
+	result, err := r.Pull(ctx, repo.PullOptions{Force: force})
+	if err != nil {
+		return pullError(err)
+	}
+	if result.UpToDate {
+		fmt.Fprintln(out, "already up to date")
+		return nil
+	}
+	fmt.Fprintf(out, "updated to %s\n", shortHash(result.CommitHash))
+	return nil
+}
+
+func pullError(err error) error {
+	if errors.Is(err, repo.ErrDirtyWorkTree) {
+		return errors.New("working tree has local changes; commit them or use --force")
+	}
+	return err
 }

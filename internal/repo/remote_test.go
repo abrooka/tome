@@ -143,6 +143,49 @@ func TestServerModePushAndPull(t *testing.T) {
 	}
 }
 
+func TestPullDryRunOnServer(t *testing.T) {
+	srv, err := server.New("test", t.TempDir(), "token", "")
+	if err != nil {
+		t.Fatalf("new server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx := context.Background()
+	a, aDir := newServerWorktree(t, ts.URL, "demo", "token")
+	serverWriteFile(t, aDir, "a.txt", "alpha")
+	serverWriteFile(t, aDir, "b.txt", "beta")
+	if _, err := a.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := a.Push(ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+
+	b, bDir := newServerWorktree(t, ts.URL, "demo", "token")
+	plan, err := b.PullDryRun(ctx, false)
+	if err != nil {
+		t.Fatalf("PullDryRun: %v", err)
+	}
+	if plan.UpToDate || plan.Commits != 1 || plan.Files != 2 || len(plan.CommitHash) != 64 {
+		t.Fatalf("plan = %+v, want 1 commit and 2 files", plan)
+	}
+	if _, err := os.Stat(filepath.Join(bDir, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("dry run created a.txt: %v", err)
+	}
+	if _, err := b.Pull(ctx, PullOptions{}); err != nil {
+		t.Fatalf("pull: %v", err)
+	}
+	plan, err = b.PullDryRun(ctx, false)
+	if err != nil {
+		t.Fatalf("PullDryRun after pull: %v", err)
+	}
+	if !plan.UpToDate {
+		t.Errorf("plan after pull = %+v, want up to date", plan)
+	}
+}
+
 func TestServerModeRejectsDivergedBranches(t *testing.T) {
 	srv, err := server.New("test", t.TempDir(), "", "")
 	if err != nil {
