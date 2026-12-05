@@ -127,7 +127,8 @@ along with manifests only they referenced. `tome rebase --dry-run` fetches the
 server head and simulates the replay without writing commits, moving the
 branch or touching the work tree; it reports the commits to replay, the files
 the checkout would change, the paths that would need a conflict choice, and
-the local changes that block it unless `--force` is given.
+the local changes that block it unless `--force` is given. `--json` prints the
+same plan as `up_to_date`, `commits`, `files`, `conflicts` and `blocked`.
 
 ## Server responsibilities
 

@@ -127,8 +127,9 @@ in an S3-compatible store.
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
 `status`, `ls`, `diff`, `log`, the `branch`, `remote list` and `remote branches`
-listings, `verify`, `gc`, `pull --dry-run`, `push --dry-run`, `switch --dry-run`
-and `restore --dry-run` accept `--json` for machine-readable output.
+listings, `verify`, `gc`, `pull --dry-run`, `push --dry-run`, `switch --dry-run`,
+`rebase --dry-run` and `restore --dry-run` accept `--json` for machine-readable
+output.
 
 ## How data is stored
 

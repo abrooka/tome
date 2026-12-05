@@ -219,6 +219,8 @@ manual and can be rewritten as items land.
   the work tree; it reports the commits to replay, the files the checkout
   would change, the paths that would need a conflict choice, and the local
   changes that block it unless `--force` is given.
+- Rebase preview as JSON: `tome rebase --dry-run --json` returns
+  `up_to_date`, `commits`, `files`, `conflicts` and `blocked`.
 
 ## Known gaps
 
@@ -226,5 +228,6 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Rebase preview as JSON: `tome rebase --dry-run --json` returns
-   `up_to_date`, `commits`, `files`, `conflicts` and `blocked`.
+1. Export preview: `tome export <commit> <dir> --dry-run` reports the files
+   it would write, which of them already match, and which target paths block
+   the export.
