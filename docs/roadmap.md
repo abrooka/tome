@@ -111,6 +111,9 @@ manual and can be rewritten as items land.
 - Mirroring export: `tome export --clean` removes tracked and untracked entries
   that the exported snapshot does not contain, so the target directory matches
   it exactly; `--force` still only overwrites tracked paths.
+- Usage reporting covers metadata: `GET /v1/repos` returns `metadata_bytes`
+  for the `_meta` database and `tome remote list` prints it alongside object
+  bytes.
 
 ## Known gaps
 
@@ -122,11 +125,12 @@ manual and can be rewritten as items land.
 - Local mode rejects `fetch` and `push`; they belong to server mode.
 - Remote verification re-downloads all content; backend size or checksum
   shortcuts are not used yet.
-- Quota usage is counted per server process and covers objects only; metadata
-  and in-flight uploads are not part of the count.
+- Byte quotas bound objects only; metadata counts toward reported usage but
+  not the limit, and usage is counted per server process.
 
 ## Next milestones
 
-1. Count repository metadata toward byte quotas: include the size of
-   `_meta/repo.db` and its WAL in usage, so `tome remote list` and upload
-   admission cover everything stored for a repository, not just objects.
+1. Verify server repositories server-side: a new authenticated endpoint
+   rehashes the server's objects and cross-checks refs and metadata, and
+   `tome verify --remote` uses it instead of downloading every object to the
+   client.

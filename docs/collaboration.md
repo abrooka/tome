@@ -135,15 +135,17 @@ are validated by re-encoding the commit and manifest and comparing hashes.
 The server token, or the ACL token for `*`, can list and delete repositories:
 
 - `GET /v1/repos` returns each repository's usage:
-  `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096}], "limits":
-  {"objects": 0, "bytes": 0}}`. Zero limits are unlimited.
+  `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096,
+  "metadata_bytes": 163840}], "limits": {"objects": 0, "bytes": 0}}`. Zero
+  limits are unlimited; `bytes` counts objects and `metadata_bytes` the `_meta`
+  database.
 - `GET /v1/repos/<name>/refs` lists the repository's branches (name, commit
   and revision), sorted by name.
 - `DELETE /v1/repos/<name>` deletes the repository's objects and metadata.
   Repository-scoped ACL tokens are rejected with 403.
 
 From a server-mode working copy, `tome remote list` prints each repository's
-object count, byte count and limits; `tome remote branches [repo]` lists
+object count, byte count, metadata bytes and limits; `tome remote branches [repo]` lists
 branches (of the configured repository by default); `tome remote remove
 <name> --yes` deletes a repository with the configured endpoint and token.
 Deletion first marks the repository as deleted, so reads and listings stop

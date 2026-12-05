@@ -111,13 +111,14 @@ Rebase 把每个本地提交重放到新的基点上。由于提交是完整快�
 服务端 token 或 `*` 的 ACL token 可以列出和删除仓库：
 
 - `GET /v1/repos` 返回每个仓库的用量：
-  `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096}], "limits":
-  {"objects": 0, "bytes": 0}}`。限制为 0 表示不限制。
+  `{"repos": [{"name": "demo", "objects": 12, "bytes": 4096,
+  "metadata_bytes": 163840}], "limits": {"objects": 0, "bytes": 0}}`。限制为 0
+  表示不限制；`bytes` 统计对象，`metadata_bytes` 统计 `_meta` 数据库。
 - `GET /v1/repos/<name>/refs` 按名称排序列出仓库的分支（名称、提交和修订号）。
 - `DELETE /v1/repos/<name>` 删除仓库的对象和元数据。仓库级 ACL token 会收到 403。
 
-在服务端模式的工作副本中，`tome remote list` 打印每个仓库的对象数、字节数和限制；
-`tome remote branches [repo]` 列出分支（默认是配置的仓库）；`tome remote remove
+在服务端模式的工作副本中，`tome remote list` 打印每个仓库的对象数、字节数、元数据字节数
+和限制；`tome remote branches [repo]` 列出分支（默认是配置的仓库）；`tome remote remove
 <name> --yes` 使用配置的 endpoint 和 token 删除仓库。删除会先把仓库标记为已删除，
 因此读取和列表立即看不到它，已在流式读取对象的请求可以读完；随后删除对象和文件，
 被打开文件阻塞的清理在服务端下次启动时重试。仍指向该仓库的工作副本保留本地数据，
