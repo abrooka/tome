@@ -95,9 +95,10 @@ manual and can be rewritten as items land.
   Servers without the field report format 0 and are assumed compatible.
 - Per-repository quotas: `tome serve --quota-objects N --quota-bytes N` rejects
   uploads that would exceed either limit with 413; the byte limit covers
-  objects plus metadata, usage is counted from storage on the first upload per
-  process, and recounted after gc. `tome remote list` reports each
-  repository's object and byte usage against the limits.
+  objects plus metadata, including a small constant reserved for ref writes.
+  Usage is counted from storage on the first upload per process, and recounted
+  after gc. `tome remote list` reports each repository's object and byte usage
+  against the limits.
 - Branch inventory: `GET /v1/repos/{repo}/refs` returns the repository's
   branches with their commits and revisions; `tome remote branches [repo]`
   prints them.
@@ -167,10 +168,10 @@ manual and can be rewritten as items land.
 ## Known gaps
 
 - Local mode rejects `fetch` and `push`; they belong to server mode.
-- Byte quotas are checked on object and commit uploads; ref writes add a few
-  bytes without a check, and usage is counted per server process.
+- Byte quota usage is counted per server process, so limits stay approximate
+  across restarts until the next first upload or gc recounts storage.
 
 ## Next milestones
 
-1. Server ref writes should count against `--quota-bytes` instead of bypassing
-   the check, closing the last quota gap.
+1. Write the user-facing README: what TOME is, a quick start for local and
+   server modes, the command overview and links to the design docs.

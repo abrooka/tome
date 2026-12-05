@@ -212,12 +212,12 @@ keep their local data, and a later push recreates it.
   the server's format differs from the client's; a server that predates the
   field reports format 0 and is assumed compatible.
 - `--quota-objects <n>` and `--quota-bytes <n>` bound each repository's stored
-  objects and metadata. An object upload or commit bundle that would exceed a
-  limit fails with 413 before it is stored; re-uploading an object already
-  present does not consume quota. Usage is counted from storage on the first
-  upload in each server process and recounted after gc; metadata is measured
-  whenever a limit is checked, so limits are approximate while a repository is
-  open.
+  objects and metadata. An object upload, commit bundle or branch advance that
+  would exceed a limit fails with 413 before it is stored; re-uploading an
+  object already present does not consume quota. Usage is counted from storage
+  on the first upload in each server process and recounted after gc; metadata
+  is measured whenever a limit is checked, so limits are approximate while a
+  repository is open.
 - Local mode relies on SQLite transactions and a single writer. A metadata
   database on an unreliable network share is not supported; use server mode
   there.
