@@ -125,82 +125,18 @@ func (r *Repo) Rebase(ctx context.Context, opts RebaseOptions) (RebaseResult, er
 		}
 	}
 
-	newBase := target
 	theirs, err := r.entriesOf(ctx, target)
 	if err != nil {
 		return RebaseResult{}, err
 	}
-
-	for _, hash := range replay {
-		commit, err := db.GetCommit(ctx, r.repoDB, hash)
-		if err != nil {
-			return RebaseResult{}, err
-		}
-		base, err := r.entriesOf(ctx, commit.ParentHash)
-		if err != nil {
-			return RebaseResult{}, err
-		}
-		ours, err := r.entriesOf(ctx, hash)
-		if err != nil {
-			return RebaseResult{}, err
-		}
-
-		merged, conflicts, err := mergeManifests(base, ours, theirs, opts.Resolve)
-		if err != nil {
-			return RebaseResult{}, err
-		}
-		if len(conflicts) > 0 {
-			return RebaseResult{}, &RebaseConflictError{Paths: conflicts}
-		}
-
-		entries := sortedEntries(merged)
-		manifest := meta.Manifest{Entries: entries, Schema: meta.SchemaVersion}
-		_, manifestHash, err := manifest.Encode()
-		if err != nil {
-			return RebaseResult{}, err
-		}
-		newCommit := meta.Commit{
-			Author:    meta.Author{Email: commit.AuthorEmail, Name: commit.AuthorName},
-			CreatedAt: time.Unix(0, commit.CreatedAtNS).UTC(),
-			Manifest:  manifestHash,
-			Message:   commit.Message,
-			Parent:    newBase,
-			Schema:    meta.SchemaVersion,
-		}
-		_, commitHash, err := newCommit.Encode()
-		if err != nil {
-			return RebaseResult{}, err
-		}
-
-		records := make([]db.ManifestEntry, len(entries))
-		for i, e := range entries {
-			records[i] = db.ManifestEntry{
-				Path:     e.Path,
-				PathFold: worktree.FoldPath(e.Path),
-				FileHash: e.File,
-				Size:     e.Size,
-				MTimeNS:  timeNS(e.MTime),
-				Mode:     e.Mode,
-			}
-		}
-		if err := db.WriteCommitMetadata(ctx, r.repoDB, db.CommitWrite{
-			Hash:         commitHash,
-			ParentHash:   newBase,
-			ManifestHash: manifestHash,
-			AuthorName:   commit.AuthorName,
-			AuthorEmail:  commit.AuthorEmail,
-			Message:      commit.Message,
-			CreatedAtNS:  commit.CreatedAtNS,
-			Entries:      records,
-		}); err != nil {
-			return RebaseResult{}, err
-		}
-
-		newBase = commitHash
-		theirs = merged
+	newBase, written, err := r.replayOnto(ctx, replay, target, theirs, opts.Resolve)
+	if err != nil {
+		r.discardReplays(context.WithoutCancel(ctx), written)
+		return RebaseResult{}, err
 	}
 
 	if err := r.setLocalRef(ctx, newBase); err != nil {
+		r.discardReplays(context.WithoutCancel(ctx), written)
 		return RebaseResult{}, err
 	}
 
@@ -219,6 +155,126 @@ func (r *Repo) Rebase(ctx context.Context, opts RebaseOptions) (RebaseResult, er
 		return RebaseResult{}, err
 	}
 	return RebaseResult{Replayed: len(replay), CommitHash: newBase}, nil
+}
+
+// replayOnto merges each local commit onto parent and records the result. It
+// returns the commits it wrote even when it stops early, so a caller can
+// discard them.
+func (r *Repo) replayOnto(ctx context.Context, commits []string, parent string,
+	theirs map[string]db.ManifestEntry, resolve func(Conflict) (ConflictChoice, error),
+) (string, []db.CommitWrite, error) {
+	var written []db.CommitWrite
+	for _, hash := range commits {
+		commit, err := db.GetCommit(ctx, r.repoDB, hash)
+		if err != nil {
+			return parent, written, err
+		}
+		base, err := r.entriesOf(ctx, commit.ParentHash)
+		if err != nil {
+			return parent, written, err
+		}
+		ours, err := r.entriesOf(ctx, hash)
+		if err != nil {
+			return parent, written, err
+		}
+
+		merged, conflicts, err := mergeManifests(base, ours, theirs, resolve)
+		if err != nil {
+			return parent, written, err
+		}
+		if len(conflicts) > 0 {
+			return parent, written, &RebaseConflictError{Paths: conflicts}
+		}
+
+		entries := sortedEntries(merged)
+		manifest := meta.Manifest{Entries: entries, Schema: meta.SchemaVersion}
+		_, manifestHash, err := manifest.Encode()
+		if err != nil {
+			return parent, written, err
+		}
+		newCommit := meta.Commit{
+			Author:    meta.Author{Email: commit.AuthorEmail, Name: commit.AuthorName},
+			CreatedAt: time.Unix(0, commit.CreatedAtNS).UTC(),
+			Manifest:  manifestHash,
+			Message:   commit.Message,
+			Parent:    parent,
+			Schema:    meta.SchemaVersion,
+		}
+		_, commitHash, err := newCommit.Encode()
+		if err != nil {
+			return parent, written, err
+		}
+
+		records := make([]db.ManifestEntry, len(entries))
+		for i, e := range entries {
+			records[i] = db.ManifestEntry{
+				Path:     e.Path,
+				PathFold: worktree.FoldPath(e.Path),
+				FileHash: e.File,
+				Size:     e.Size,
+				MTimeNS:  timeNS(e.MTime),
+				Mode:     e.Mode,
+			}
+		}
+		write := db.CommitWrite{
+			Hash:         commitHash,
+			ParentHash:   parent,
+			ManifestHash: manifestHash,
+			AuthorName:   commit.AuthorName,
+			AuthorEmail:  commit.AuthorEmail,
+			Message:      commit.Message,
+			CreatedAtNS:  commit.CreatedAtNS,
+			Entries:      records,
+		}
+		if err := db.WriteCommitMetadata(ctx, r.repoDB, write); err != nil {
+			return parent, written, err
+		}
+
+		written = append(written, write)
+		parent = commitHash
+		theirs = merged
+	}
+	return parent, written, nil
+}
+
+// discardReplays removes replay metadata written before a rebase stopped.
+// Commits and manifests reachable from a branch are kept, as are file records,
+// which the original local commits still reference. Cleanup is best effort:
+// the rebase error is what the caller reports.
+func (r *Repo) discardReplays(ctx context.Context, written []db.CommitWrite) {
+	if len(written) == 0 {
+		return
+	}
+	reachableCommits := make(map[string]bool)
+	reachableManifests := make(map[string]bool)
+	refs, err := db.ListRefs(ctx, r.repoDB)
+	if err != nil {
+		return
+	}
+	for _, ref := range refs {
+		for hash := ref.CommitHash; hash != "" && !reachableCommits[hash]; {
+			reachableCommits[hash] = true
+			commit, err := db.GetCommit(ctx, r.repoDB, hash)
+			if err != nil {
+				return
+			}
+			reachableManifests[commit.ManifestHash] = true
+			hash = commit.ParentHash
+		}
+	}
+
+	var prune db.PruneSet
+	seenManifests := make(map[string]bool)
+	for _, write := range written {
+		if !reachableCommits[write.Hash] {
+			prune.Commits = append(prune.Commits, write.Hash)
+		}
+		if !reachableManifests[write.ManifestHash] && !seenManifests[write.ManifestHash] {
+			seenManifests[write.ManifestHash] = true
+			prune.Manifests = append(prune.Manifests, write.ManifestHash)
+		}
+	}
+	_ = db.PruneMetadata(ctx, r.repoDB, prune)
 }
 
 // localChainTo returns local commits from head down to base exclusive, oldest

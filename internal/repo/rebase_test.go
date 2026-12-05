@@ -216,6 +216,60 @@ func TestRebaseWithoutResolverStops(t *testing.T) {
 	}
 }
 
+func TestAbortedRebaseDropsReplayCommits(t *testing.T) {
+	f := newRebaseFixture(t)
+
+	serverWriteFile(t, f.aDir, "a.txt", "remote")
+	if _, err := f.a.Commit(f.ctx, "remote change", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := f.a.Push(f.ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if _, err := f.b.Fetch(f.ctx); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+
+	serverWriteFile(t, f.bDir, "b.txt", "local")
+	if _, err := f.b.Commit(f.ctx, "clean replay", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	serverWriteFile(t, f.bDir, "a.txt", "local")
+	if _, err := f.b.Commit(f.ctx, "conflict", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	beforeCommits, err := db.ListCommitHashes(f.ctx, f.b.repoDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeManifests, err := db.ListManifestHashes(f.ctx, f.b.repoDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = f.b.Rebase(f.ctx, RebaseOptions{})
+	var conflictErr *RebaseConflictError
+	if !errors.As(err, &conflictErr) {
+		t.Fatalf("rebase error = %v", err)
+	}
+
+	afterCommits, err := db.ListCommitHashes(f.ctx, f.b.repoDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterManifests, err := db.ListManifestHashes(f.ctx, f.b.repoDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterCommits) != len(beforeCommits) {
+		t.Errorf("commits = %d after abort, want %d", len(afterCommits), len(beforeCommits))
+	}
+	if len(afterManifests) != len(beforeManifests) {
+		t.Errorf("manifests = %d after abort, want %d", len(afterManifests), len(beforeManifests))
+	}
+}
+
 func TestRebaseWhenBehind(t *testing.T) {
 	f := newRebaseFixture(t)
 	serverWriteFile(t, f.aDir, "a.txt", "remote")
