@@ -1,6 +1,6 @@
 # Introduction
 
-TOME — **T**racked **O**bject **M**anifest **E**ngine — is a command-line tool for versioning large binary assets: design files, video, archives, game assets, and any directory where Git's line-based diffs stop being useful.
+TOME (/toʊm/, **T**racked **O**bject **M**anifest **E**ngine) is a command-line tool for versioning large binary assets — design files, video, archives, game assets — in any directory where Git's line-based diffs stop being useful.
 
 ## Why a separate tool?
 
