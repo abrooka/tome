@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build release binaries
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+
+          VERSION="${TAG#v}"
+          COMMIT="$(git rev-parse --short HEAD)"
+          DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          LDFLAGS="-s -w"
+          LDFLAGS="$LDFLAGS -X github.com/abrooka/tome/internal/version.Version=${VERSION}"
+          LDFLAGS="$LDFLAGS -X github.com/abrooka/tome/internal/version.Commit=${COMMIT}"
+          LDFLAGS="$LDFLAGS -X github.com/abrooka/tome/internal/version.Date=${DATE}"
+
+          mkdir -p dist
+
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            ext=""
+            if [ "$os" = "windows" ]; then
+              ext=".exe"
+            fi
+
+            stage="dist/stage"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "$LDFLAGS" \
+              -o "$stage/tome${ext}" ./cmd/tome
+
+            cp README.md README.zh-CN.md "$stage/"
+
+            name="tome_${VERSION}_${os}_${arch}"
+            if [ "$os" = "windows" ]; then
+              (cd "$stage" && zip -qr "../${name}.zip" .)
+            else
+              tar -czf "dist/${name}.tar.gz" -C "$stage" .
+            fi
+          done
+
+          rm -rf dist/stage
+          (cd dist && sha256sum *.tar.gz *.zip > checksums.txt)
+          ls -l dist
+
+      - name: Generate changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+
+          {
+            echo "## What's Changed"
+            echo
+            if [ -n "$PREV_TAG" ]; then
+              git log --no-merges --pretty=format:'- %s (%h)' "${PREV_TAG}..${TAG}"
+              echo
+              echo
+              echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}"
+            else
+              git log --no-merges --pretty=format:'- %s (%h)' "${TAG}"
+              echo
+              echo
+              echo "**Initial release**"
+            fi
+          } > dist/CHANGELOG.md
+
+          cat dist/CHANGELOG.md
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: dist/CHANGELOG.md
+          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
