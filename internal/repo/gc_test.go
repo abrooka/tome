@@ -125,3 +125,31 @@ func TestGCPrunesUnreachable(t *testing.T) {
 func objectPath(r *Repo, sum string) string {
 	return filepath.Join(r.RemotePath(), "objects", sum[:2], sum)
 }
+
+func TestGCGraceKeepsFreshObjects(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+
+	fresh := "fresh"
+	sum := hash.Bytes([]byte(fresh))
+	writeObject(t, r, sum, fresh)
+
+	result, err := r.GC(ctx, GCOptions{Grace: time.Hour})
+	if err != nil {
+		t.Fatalf("GC with grace: %v", err)
+	}
+	if result.Objects != 0 {
+		t.Fatalf("result = %+v, want fresh object kept", result)
+	}
+	if _, err := os.Stat(objectPath(r, sum)); err != nil {
+		t.Fatalf("fresh object removed: %v", err)
+	}
+
+	result, err = r.GC(ctx, GCOptions{})
+	if err != nil {
+		t.Fatalf("GC without grace: %v", err)
+	}
+	if result.Objects != 1 {
+		t.Fatalf("result = %+v, want object removed", result)
+	}
+}

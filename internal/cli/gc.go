@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -12,6 +13,7 @@ import (
 
 func newGCCmd() *cobra.Command {
 	var dryRun bool
+	var grace time.Duration
 
 	cmd := &cobra.Command{
 		Use:   "gc",
@@ -45,7 +47,7 @@ func newGCCmd() *cobra.Command {
 				return nil
 			}
 
-			result, err := r.GC(cmd.Context(), repo.GCOptions{DryRun: dryRun})
+			result, err := r.GC(cmd.Context(), repo.GCOptions{DryRun: dryRun, Grace: grace})
 			if err != nil {
 				return err
 			}
@@ -63,5 +65,7 @@ func newGCCmd() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would be removed")
+	cmd.Flags().DurationVar(&grace, "grace", time.Hour,
+		"keep unreachable objects newer than this (local mode)")
 	return cmd
 }

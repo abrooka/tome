@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/abrooka/tome/internal/config"
 	"github.com/abrooka/tome/internal/db"
@@ -12,6 +13,10 @@ import (
 
 type GCOptions struct {
 	DryRun bool
+	// Grace keeps objects modified less than this long ago, so a concurrent
+	// commit that has uploaded objects but not yet written its ref is safe.
+	// Zero disables the guard.
+	Grace time.Duration
 }
 
 type GCResult struct {
@@ -94,7 +99,7 @@ func (r *Repo) GC(ctx context.Context, opts GCOptions) (GCResult, error) {
 	result.Manifests = len(prune.Manifests)
 	result.Files = len(prune.Files)
 
-	garbage, bytes, err := r.unreachableObjects(ctx, reachableObjects)
+	garbage, bytes, err := r.unreachableObjects(ctx, reachableObjects, time.Now().Add(-opts.Grace))
 	if err != nil {
 		return result, err
 	}
@@ -159,7 +164,7 @@ func (r *Repo) unreachableMetadata(ctx context.Context,
 	return prune, nil
 }
 
-func (r *Repo) unreachableObjects(ctx context.Context, reachable map[string]bool) ([]storage.ObjectInfo, int64, error) {
+func (r *Repo) unreachableObjects(ctx context.Context, reachable map[string]bool, cutoff time.Time) ([]storage.ObjectInfo, int64, error) {
 	objects, err := r.store.List(ctx, "objects/")
 	if err != nil {
 		return nil, 0, err
@@ -167,10 +172,14 @@ func (r *Repo) unreachableObjects(ctx context.Context, reachable map[string]bool
 	var garbage []storage.ObjectInfo
 	var bytes int64
 	for _, obj := range objects {
-		if !reachable[obj.Key] {
-			garbage = append(garbage, obj)
-			bytes += obj.Size
+		if reachable[obj.Key] {
+			continue
 		}
+		if !obj.ModTime.IsZero() && obj.ModTime.After(cutoff) {
+			continue
+		}
+		garbage = append(garbage, obj)
+		bytes += obj.Size
 	}
 	return garbage, bytes, nil
 }
