@@ -1,0 +1,158 @@
+# Storage Layer and Object Design
+
+The storage layer holds immutable objects and repository metadata. It is
+accessed either directly by the client (local mode, folder-backed) or only by
+the server (server mode). Every adapter exposes a capability set so the core
+can choose strategies that the backend actually supports.
+
+## Adapter capabilities
+
+| Capability | Used for |
+| --- | --- |
+| atomic rename | local folder cache, staging, metadata updates |
+| conditional put (`If-Match` / `If-None-Match`) | future serverless ref updates |
+| multipart upload, minimum part size, maximum parts | very large single objects |
+| maximum object size | deciding whether chunking is mandatory |
+| checksum on put/head (SHA-256, MD5, CRC) | cheap remote verification |
+
+Initial adapters:
+
+- **Folder** — local directory or mounted volume. Uses atomic rename and
+  provides file semantics; can host the metadata database in local mode.
+- **S3 / COS / OSS** — object storage. Hashed keys, single PUT per object,
+  optional checksums, multipart for huge objects. Requires server mode
+  because the metadata database cannot live there.
+- **Future adapters** — NAS/WebDAV/cloud drives. They may cap object size or
+  lack multipart, which is why the tool chunks large files itself instead of
+  relying on backend features.
+
+## Hashing
+
+- SHA-256 everywhere. Object keys are lowercase hex.
+- The whole-file hash is always computed (streaming) and recorded, even for
+  chunked files. It is the file's identity in manifests and the final
+  integrity check after assembly.
+- Downloads are verified against their key before being moved into the local
+  cache. A corrupted transfer must never poison the cache.
+
+## Chunking
+
+Chunking happens in the tool, not in the backend, so that adapters with
+different limits behave the same way.
+
+Per-repository settings are fixed at init and recorded per file:
+
+- `chunk_threshold` — files at or below this size are stored as one object.
+- `chunk_size` — fixed chunk size for larger files.
+- `chunker` — algorithm identifier. v1 uses `fixed`; recording it per file
+  allows a future content-defined chunker to coexist with old data.
+
+Proposed defaults: threshold 64 MiB, chunk size 8 MiB. They are configurable
+when the repository is created; changing them affects only future commits.
+
+### Small files
+
+A file at or below the threshold is stored as a single object keyed by its
+whole-file hash. Semantically it is a one-chunk file, but no chunk list is
+written.
+
+### Large files
+
+A file above the threshold is split into fixed-size chunks. Chunks are stored
+as objects keyed by chunk hash. The ordered chunk list is stored in a **file
+index** object keyed by the whole-file hash:
+
+```json
+{
+  "schema": 1,
+  "file": "<sha256 of the whole file>",
+  "size": 734003200,
+  "chunker": "fixed",
+  "chunk_size": 8388608,
+  "chunks": [
+    { "hash": "<sha256>", "size": 8388608 },
+    { "hash": "<sha256>", "size": 8388608 }
+  ]
+}
+```
+
+Consequences:
+
+- Identical chunks are stored once and shared across files and versions.
+  Uploads skip chunks that already exist.
+- A transfer can resume at chunk granularity, and parallel upload/download is
+  straightforward.
+- The whole-file hash still identifies the file; manifests never point at
+  chunks directly.
+- Fixed-size chunking only deduplicates content that stays aligned. Content-
+  defined chunking is a future option; storing the chunker id per file keeps
+  both formats readable.
+
+## Upload flow
+
+1. Hash the file. If the resulting object (whole file or chunk set) is
+   already present, skip it.
+2. For a small file: upload one object.
+3. For a large file: upload missing chunks, then upload the file index.
+4. Write the manifest and commit objects.
+5. Update the branch ref last, so a commit is only visible after everything it
+   references exists.
+
+Interrupted uploads leave unreachable objects. They are invisible to readers
+because no ref points at them, and are removed by garbage collection.
+
+## Atomicity
+
+An object key must only become visible when its content is complete, so that
+"exists" always means "complete".
+
+Strategies, in order of preference:
+
+1. Atomic single PUT with a checksum (most object stores, local folder).
+2. Upload to `objects/tmp/<uuid>`, then a server-side copy to the final key.
+3. Multipart upload completed explicitly; object is invisible until
+   `CompleteMultipartUpload`. Abort incomplete multipart uploads on failure.
+
+Staging keys and incomplete multipart uploads are cleaned by a lifecycle rule
+when the backend supports one (for example, delete `objects/tmp/` after seven
+days).
+
+## Download and local cache
+
+- Missing objects are fetched into `.tome/tmp`, hash-verified, then atomically
+  renamed into `.tome/objects`.
+- Chunked files: fetch the file index, fetch missing chunks in parallel,
+  assemble into a temporary file while verifying the whole-file hash, then
+  rename the result. Chunks stay in the cache for reuse.
+- The local cache is content-addressed and immutable. It is safe to delete and
+  re-download at any time.
+
+## Deduplication
+
+- Identical bytes are stored once, whether as a whole file or as a chunk.
+- Deduplication is scoped to one repository's storage layer. Cross-repository
+  deduplication is not planned.
+
+## Garbage collection and verification
+
+Reachability: refs → commits → manifests → file indexes → chunks.
+
+- `tome gc [--older-than 30d] [--max-size 50G]` removes objects unreachable
+  from any local branch, any local commit (including unpushed commits) and any
+  recent object, keeping a retention window for branch switches.
+- `tome verify [--local|--remote] [--repair]`:
+  - local: re-hash cached objects and report mismatches; `--repair` downloads
+    a fresh copy.
+  - remote: compare size and, where the backend stores checksums, the
+    checksum reported by a HEAD request. A full remote re-hash requires
+    downloading everything and must be requested explicitly.
+- Uploads include a checksum header where supported (for example the S3
+  SHA-256 checksum) so remote verification does not require a full download.
+
+## Export and migration
+
+- `tome export` materializes a branch or commit into a plain directory without
+  `.tome/`.
+- `tome remote migrate` copies all reachable objects and metadata to a new
+  backend. It is resumable and verifies sizes and hashes; the old backend stays
+  untouched until the user removes it.
