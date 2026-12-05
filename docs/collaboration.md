@@ -181,7 +181,11 @@ keep their local data, and a later push recreates it.
 3. Delete objects that no remaining commit references and that are older than
    the grace period. Fresh uploads are never touched, so a commit that is
    still uploading its objects is safe.
-4. `--dry-run` reports what would be pruned and removed.
+4. After the server pass the client prunes its local cache: entries no local
+   ref reaches are removed, while ref-reachable content stays for checkout and
+   push. `--max-size` bounds the cache instead of removing every unreferenced
+   entry.
+5. `--dry-run` reports what would be pruned and removed.
 
 ## Authentication and trust
 

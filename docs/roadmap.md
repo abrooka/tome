@@ -185,6 +185,12 @@ manual and can be rewritten as items land.
 - Push preview: `tome push --dry-run` lists the commits and the objects the
   server is missing, with their byte count, without uploading or moving the
   ref.
+- Server-mode cache cleanup: `tome gc` prunes unreferenced local cache entries
+  after the server pass in both modes, keeping ref-reachable content so
+  unpushed commits stay pushable; `--max-size` bounds the cache.
+- Branch selection on clone: `tome clone --branch <name>` checks out a branch
+  other than the default; a missing branch fails and removes the new
+  directory.
 
 ## Known gaps
 
@@ -194,5 +200,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Server-mode cache cleanup: `tome gc` prunes unreferenced local cache
-   entries after the server pass, keeping ref-reachable content for push.
+1. Pull preview: `tome pull --dry-run` reports the commits it would
+   fast-forward and the files it would change without touching the work tree.

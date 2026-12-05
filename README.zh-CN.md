@@ -76,6 +76,8 @@ tome push
 tome clone http://server:8080 demo ./demo --token secret
 ```
 
+加 `--branch` 可以检出默认分支之外的分支。
+
 服务端模式的日常操作：
 
 ```sh

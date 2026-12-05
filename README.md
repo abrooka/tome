@@ -81,6 +81,8 @@ Other machines can start from a clone:
 tome clone http://server:8080 demo ./demo --token secret
 ```
 
+Add `--branch` to check out a branch other than the default.
+
 Day to day in server mode:
 
 ```sh
