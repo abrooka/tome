@@ -140,7 +140,8 @@ func (r *Repo) Rebase(ctx context.Context, opts RebaseOptions) (RebaseResult, er
 	if err != nil {
 		return RebaseResult{}, err
 	}
-	newBase, written, err := r.replayOnto(ctx, replay, target, theirs, opts.Resolve)
+	newBase, written, err := r.replayOnto(ctx, replay, target, theirs, opts.Resolve,
+		newRebaseTracker(r.RebaseProgress, len(replay)))
 	if err != nil {
 		r.discardReplays(context.WithoutCancel(ctx), written)
 		return RebaseResult{}, err
@@ -277,6 +278,7 @@ func (r *Repo) RebaseDryRun(ctx context.Context, force bool) (RebasePlan, error)
 // discard them.
 func (r *Repo) replayOnto(ctx context.Context, commits []string, parent string,
 	theirs map[string]db.ManifestEntry, resolve func(Conflict) (ConflictChoice, error),
+	tracker *rebaseTracker,
 ) (string, []db.CommitWrite, error) {
 	var written []db.CommitWrite
 	for _, hash := range commits {
@@ -348,6 +350,7 @@ func (r *Repo) replayOnto(ctx context.Context, commits []string, parent string,
 		written = append(written, write)
 		parent = commitHash
 		theirs = merged
+		tracker.done(commitHash)
 	}
 	return parent, written, nil
 }

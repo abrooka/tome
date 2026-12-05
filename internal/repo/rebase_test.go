@@ -126,6 +126,45 @@ func TestRebaseReplaysDivergedCommits(t *testing.T) {
 	}
 }
 
+func TestRebaseReportsProgress(t *testing.T) {
+	f := newRebaseFixture(t)
+
+	serverWriteFile(t, f.aDir, "a.txt", "remote")
+	if _, err := f.a.Commit(f.ctx, "remote change", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if _, err := f.a.Push(f.ctx); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	serverWriteFile(t, f.bDir, "b.txt", "one")
+	if _, err := f.b.Commit(f.ctx, "local one", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	serverWriteFile(t, f.bDir, "c.txt", "two")
+	if _, err := f.b.Commit(f.ctx, "local two", CommitOptions{}); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	var events []RebaseProgress
+	f.b.RebaseProgress = func(p RebaseProgress) { events = append(events, p) }
+
+	result, err := f.b.Rebase(f.ctx, RebaseOptions{})
+	if err != nil {
+		t.Fatalf("rebase: %v", err)
+	}
+	if result.Replayed != 2 {
+		t.Fatalf("replayed = %d", result.Replayed)
+	}
+	if len(events) != 2 {
+		t.Fatalf("events = %+v, want one per replayed commit", events)
+	}
+	for i, p := range events {
+		if p.Commits != i+1 || p.Total != 2 || p.Commit == "" {
+			t.Errorf("event %d = %+v", i, p)
+		}
+	}
+}
+
 func TestRebaseConflictChoices(t *testing.T) {
 	cases := []struct {
 		name   string

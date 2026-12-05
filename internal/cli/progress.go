@@ -210,3 +210,21 @@ func newGCReporter(w io.Writer) repo.GCProgressFunc {
 			p.Objects, p.Total, p.Bytes)
 	}
 }
+
+// newRebaseReporter adapts rebase replay callbacks to throttled lines. The
+// last replayed commit always reports.
+func newRebaseReporter(w io.Writer) repo.RebaseProgressFunc {
+	if !showProgress(w) {
+		return nil
+	}
+	var last time.Time
+	return func(p repo.RebaseProgress) {
+		now := time.Now()
+		if !last.IsZero() && now.Sub(last) < progressInterval && p.Commits < p.Total {
+			return
+		}
+		last = now
+		fmt.Fprintf(w, "rebase %s: %d/%d commits replayed\n",
+			shortHash(p.Commit), p.Commits, p.Total)
+	}
+}

@@ -101,6 +101,8 @@ func newRebaseCmd() *cobra.Command {
 				resolve = promptResolver(cmd.InOrStdin(), out)
 			}
 
+			r.Progress = newProgressReporter(cmd.ErrOrStderr(), "checkout")
+			r.RebaseProgress = newRebaseReporter(cmd.ErrOrStderr())
 			result, err := r.Rebase(cmd.Context(), repo.RebaseOptions{
 				Force:   force,
 				Resolve: resolve,

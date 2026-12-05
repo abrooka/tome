@@ -60,6 +60,22 @@ func TestGCReporter(t *testing.T) {
 	}
 }
 
+func TestRebaseReporter(t *testing.T) {
+	var out bytes.Buffer
+	report := newRebaseReporter(&out)
+	if report == nil {
+		t.Fatal("buffer writer should get a reporter")
+	}
+	commit := "0123456789abcdef"
+	report(repo.RebaseProgress{Commit: commit, Commits: 1, Total: 2})
+	report(repo.RebaseProgress{Commit: commit, Commits: 2, Total: 2})
+	want := "rebase 0123456: 1/2 commits replayed\n" +
+		"rebase 0123456: 2/2 commits replayed\n"
+	if out.String() != want {
+		t.Errorf("progress = %q, want %q", out.String(), want)
+	}
+}
+
 func TestStreamReporter(t *testing.T) {
 	old := streamStep
 	streamStep = 4

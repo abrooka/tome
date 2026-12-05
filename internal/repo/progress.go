@@ -294,3 +294,36 @@ func (t *gcTracker) deleted(size int64) {
 		})
 	}
 }
+
+// RebaseProgress reports replay work finished. Commit names the local commit
+// just replayed, Commits counts the commits replayed and Total is how many
+// the rebase will replay.
+type RebaseProgress struct {
+	Commit  string
+	Commits int
+	Total   int
+}
+
+// RebaseProgressFunc receives rebase updates. A nil func disables them.
+type RebaseProgressFunc func(RebaseProgress)
+
+// rebaseTracker counts replayed commits and reports each one.
+type rebaseTracker struct {
+	fn      RebaseProgressFunc
+	commits int
+	total   int
+}
+
+func newRebaseTracker(fn RebaseProgressFunc, total int) *rebaseTracker {
+	return &rebaseTracker{fn: fn, total: total}
+}
+
+func (t *rebaseTracker) done(commit string) {
+	if t == nil {
+		return
+	}
+	t.commits++
+	if t.fn != nil {
+		t.fn(RebaseProgress{Commit: commit, Commits: t.commits, Total: t.total})
+	}
+}

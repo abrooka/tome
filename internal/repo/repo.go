@@ -56,6 +56,10 @@ type Repo struct {
 	// reporting off and previews never report.
 	GCProgress GCProgressFunc
 
+	// RebaseProgress receives commit replay updates while a rebase runs. Nil
+	// leaves reporting off and previews never report.
+	RebaseProgress RebaseProgressFunc
+
 	meta   *sql.DB
 	repoDB *sql.DB
 	store  storage.Store
