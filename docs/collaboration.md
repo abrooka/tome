@@ -121,16 +121,19 @@ are validated by re-encoding the commit and manifest and comparing hashes.
 
 ## Remote garbage collection
 
-Mark and sweep:
+`tome gc` in server mode asks the server to sweep objects:
 
-1. Mark from all branch refs through commits, manifests, file indexes and
-   chunks.
-2. Sweep unreachable objects after a grace period, so interrupted pushes and
-   deleted branches can be recovered temporarily.
-3. Incomplete multipart uploads and `objects/tmp/` entries are removed by the
-   lifecycle rule or by the same sweep.
+1. Mark every object referenced by any commit bundle in the server database,
+   whether or not a branch ref points at the commit. Commits a client has
+   uploaded but not pushed therefore protect their objects.
+2. Delete unreachable objects once they are older than a grace period
+   (24 hours by default). Fresh uploads are never touched, so a commit that is
+   still uploading its objects is safe.
+3. `--dry-run` reports what would be removed without deleting anything.
 
-Commits reachable from any ref are immutable and never removed.
+The server never prunes commit, manifest or file metadata yet, so deleted
+branches and abandoned pushes still cost metadata space. Sweeping that
+metadata is future work.
 
 ## Authentication and trust
 
