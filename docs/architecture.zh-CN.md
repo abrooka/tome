@@ -124,7 +124,7 @@ TOME（Tracked Object Manifest Engine）是一个用于对大型二进制资产�
 
 ## 数据模型概览
 
-两个 SQLite 数据库共用一套 schema（见 [SQLite Schema](schema.md)）：
+两个 SQLite 数据库共用一套 schema（见 [SQLite 表结构](schema.zh-CN.md)）：
 
 - `repo.db` —— 权威元数据：引用、提交、清单、清单条目、文件与分块。本地模式下位于
   存储层；服务端模式下由服务端持有。
