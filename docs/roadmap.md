@@ -286,7 +286,9 @@ manual and can be rewritten as items land.
   unpushed commits and branch heads, lists working tree changes and commit
   files, and shows server-mode remote branches including heads that are not
   fetched yet. It reads everything through the existing `--json` CLI output,
-  refreshes on save and offers a status bar summary.
+  refreshes on save, offers a status bar entry, and registers a Tome source
+  control provider with the working tree changes, a commit message box, and
+  graph, refresh and fetch actions.
 
 ## Known gaps
 

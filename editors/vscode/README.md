@@ -20,12 +20,30 @@ TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
   remote folder that holds the authoritative metadata.
 - **Upstream status.** Ahead/behind against the fetched upstream ref, from
   `tome status`.
-- **Status bar summary.** Branch, ahead/behind counts and working tree change
-  count; click it to open the graph.
+- **Status bar entry.** An always-visible `Tome Graph` status bar item shows
+  the branch, ahead/behind counts and working tree change count; click it to
+  open the graph.
+- **Source Control integration.** A `Tome` source control provider lists the
+  working tree changes with added/modified/deleted decorations, provides a
+  commit message box and commit action, and adds Graph/Refresh/Fetch toolbar
+  actions.
 - **Branch filter.** Click a branch in the Branches section to show only its
   history; click again (or the filter chip) to clear.
 - **Refresh on save** and on window focus, plus manual Refresh. Server-mode
   repositories also get a Fetch button.
+
+## Source Control integration
+
+The extension registers a `Tome` source control provider, so TOME repositories
+appear in the Source Control view alongside Git:
+
+- A `Changes` group lists every added, modified and deleted path. Click a
+  resource to open the file; deleted paths are shown struck through.
+- The commit message box feeds `tome commit -m <message>` through its accept
+  action, then clears and refreshes.
+- The provider toolbar offers the graph, refresh and (server mode) fetch
+  actions.
+- TOME has no staging area: every listed change goes into the next snapshot.
 
 ## Requirements
 

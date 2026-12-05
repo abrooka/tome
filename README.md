@@ -171,7 +171,7 @@ on use. See the design docs for the full model.
 
 - [Tome Graph for VS Code](editors/vscode/README.md) renders local branches,
   commit history, working tree changes and server-mode remote branches inside
-  VS Code.
+  VS Code, and adds a Tome source control provider to the Source Control view.
 
 ## Status
 
