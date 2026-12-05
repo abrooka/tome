@@ -18,10 +18,11 @@ func newRestoreCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "restore <commit>:<path>",
-		Short: "Restore one file from a commit into the work tree",
-		Long: "Write one file from a commit back into the work tree and update its\n" +
-			"stat entry. <commit> is a branch name or a commit hash prefix. A file\n" +
-			"whose current content differs is only replaced with --force.",
+		Short: "Restore files from a commit into the work tree",
+		Long: "Write one file, or every file below a directory, from a commit back\n" +
+			"into the work tree and update the stat entries. <commit> is a branch\n" +
+			"name or a commit hash prefix. Files whose current content differs are\n" +
+			"only replaced with --force.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			worktree, err := os.Getwd()
@@ -47,9 +48,12 @@ func runRestore(ctx context.Context, out io.Writer, worktree, spec string, force
 	}
 	defer func() { _ = r.Close() }()
 
-	if err := r.Restore(ctx, ref, filePath, force); err != nil {
+	restored, err := r.Restore(ctx, ref, filePath, force)
+	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "restored %s\n", filePath)
+	for _, path := range restored {
+		fmt.Fprintf(out, "restored %s\n", path)
+	}
 	return nil
 }
