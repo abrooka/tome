@@ -118,6 +118,7 @@ and `--s3-bucket` to keep objects in an S3-compatible store.
 | `serve` | Run the coordination server |
 
 `<commit>` is a branch name or a 4-64 character commit hash prefix.
+`status`, `ls` and `diff` also accept `--json` for machine-readable output.
 
 ## How data is stored
 

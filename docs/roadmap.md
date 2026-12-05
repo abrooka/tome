@@ -168,6 +168,8 @@ manual and can be rewritten as items land.
   starts, a command overview, the storage model and links to the design docs.
 - Chinese README: `README.zh-CN.md` mirrors the English README and links to the
   Chinese design docs.
+- Scripting output: `status`, `ls` and `diff` accept `--json` and print the
+  same paths, kinds and sizes as their text output.
 
 ## Known gaps
 
@@ -177,5 +179,5 @@ manual and can be rewritten as items land.
 
 ## Next milestones
 
-1. Scripting output: `--json` for `status`, `ls` and `diff` so other tools can
-   consume the same data the text output shows.
+1. Chunk cache controls: report cache size in `tome status` or a new command,
+   and let gc prune cached chunks with a size bound.
