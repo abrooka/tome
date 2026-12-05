@@ -15,7 +15,7 @@ import (
 )
 
 func newCloneCmd() *cobra.Command {
-	var token string
+	var token, branch string
 
 	cmd := &cobra.Command{
 		Use:   "clone <endpoint> <repo> <dir>",
@@ -24,15 +24,19 @@ func newCloneCmd() *cobra.Command {
 			"branch and check it out. The directory must not exist yet.",
 		Args: cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runClone(cmd.Context(), cmd.OutOrStdout(), args[2], args[0], args[1], token)
+			return runClone(cmd.Context(), cmd.OutOrStdout(), args[2], args[0], args[1], token, branch)
 		},
 	}
 
 	cmd.Flags().StringVar(&token, "token", "", "bearer token sent to the server")
+	cmd.Flags().StringVarP(&branch, "branch", "b", "", "branch to check out (default main)")
 	return cmd
 }
 
-func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token string) error {
+func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token, branch string) error {
+	if branch != "" && !config.ValidBranchName(branch) {
+		return fmt.Errorf("invalid branch name %q", branch)
+	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -60,6 +64,14 @@ func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token s
 		cleanup()
 		return err
 	}
+	if branch != "" {
+		r.Config.Branch = branch
+		if err := config.Save(filepath.Join(abs, ".tome", "config.toml"), r.Config); err != nil {
+			_ = r.Close()
+			cleanup()
+			return err
+		}
+	}
 	result, err := r.Pull(ctx, repo.PullOptions{})
 	closeErr := r.Close()
 	if err != nil {
@@ -70,8 +82,11 @@ func runClone(ctx context.Context, out io.Writer, dir, endpoint, repoID, token s
 		return closeErr
 	}
 
-	fmt.Fprintf(out, "cloned %s/%s at %s\n",
-		strings.TrimRight(endpoint, "/"), repoID, shortHash(result.CommitHash))
+	label := strings.TrimRight(endpoint, "/") + "/" + repoID
+	if branch != "" {
+		label += " branch " + branch
+	}
+	fmt.Fprintf(out, "cloned %s at %s\n", label, shortHash(result.CommitHash))
 	fmt.Fprintf(out, "work tree: %s\n", abs)
 	return nil
 }

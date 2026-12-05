@@ -48,13 +48,28 @@ func TestRunClone(t *testing.T) {
 	if _, err := r.Push(ctx); err != nil {
 		t.Fatalf("push: %v", err)
 	}
+	if err := r.CreateBranch(ctx, "alt"); err != nil {
+		t.Fatalf("create branch: %v", err)
+	}
+	if err := r.Switch(ctx, "alt", repo.SwitchOptions{}); err != nil {
+		t.Fatalf("switch: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "asset.bin"), []byte("payload2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit(ctx, "alt work", repo.CommitOptions{}); err != nil {
+		t.Fatalf("commit alt: %v", err)
+	}
+	if _, err := r.Push(ctx); err != nil {
+		t.Fatalf("push alt: %v", err)
+	}
 	if err := r.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	dst := filepath.Join(root, "clone")
 	var out bytes.Buffer
-	if err := runClone(ctx, &out, dst, ts.URL, "demo", "token"); err != nil {
+	if err := runClone(ctx, &out, dst, ts.URL, "demo", "token", ""); err != nil {
 		t.Fatalf("clone: %v", err)
 	}
 	if !strings.Contains(out.String(), "cloned "+ts.URL+"/demo at ") {
@@ -68,13 +83,37 @@ func TestRunClone(t *testing.T) {
 		t.Errorf("cloned content = %q", data)
 	}
 
-	if err := runClone(ctx, io.Discard, dst, ts.URL, "demo", "token"); err == nil ||
+	alt := filepath.Join(root, "clone-alt")
+	out.Reset()
+	if err := runClone(ctx, &out, alt, ts.URL, "demo", "token", "alt"); err != nil {
+		t.Fatalf("clone alt: %v", err)
+	}
+	if !strings.Contains(out.String(), "cloned "+ts.URL+"/demo branch alt at ") {
+		t.Errorf("alt output = %q", out.String())
+	}
+	data, err = os.ReadFile(filepath.Join(alt, "asset.bin"))
+	if err != nil {
+		t.Fatalf("read alt file: %v", err)
+	}
+	if string(data) != "payload2" {
+		t.Errorf("alt content = %q", data)
+	}
+
+	missingBranch := filepath.Join(root, "clone-missing-branch")
+	if err := runClone(ctx, io.Discard, missingBranch, ts.URL, "demo", "token", "nope"); err == nil {
+		t.Fatal("clone of a missing branch succeeded")
+	}
+	if _, err := os.Stat(missingBranch); !os.IsNotExist(err) {
+		t.Errorf("failed branch clone left the destination behind: %v", err)
+	}
+
+	if err := runClone(ctx, io.Discard, dst, ts.URL, "demo", "token", ""); err == nil ||
 		!strings.Contains(err.Error(), "already exists") {
 		t.Errorf("second clone error = %v", err)
 	}
 
 	missing := filepath.Join(root, "missing")
-	if err := runClone(ctx, io.Discard, missing, ts.URL, "nope", "token"); err == nil {
+	if err := runClone(ctx, io.Discard, missing, ts.URL, "nope", "token", ""); err == nil {
 		t.Fatal("clone of a missing repository succeeded")
 	}
 	if _, err := os.Stat(missing); !os.IsNotExist(err) {
