@@ -115,6 +115,9 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 	}); err != nil {
 		return "", err
 	}
+	if err := r.recordCheckout(ctx, commitHash); err != nil {
+		return "", err
+	}
 
 	return commitHash, nil
 }

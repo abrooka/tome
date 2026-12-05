@@ -56,22 +56,21 @@ func (r *Repo) Switch(ctx context.Context, name string, opts SwitchOptions) erro
 		return err
 	}
 
-	if !opts.Force {
-		changes, err := r.Status(ctx, StatusOptions{})
-		if err != nil {
-			return err
-		}
-		if len(changes) > 0 {
-			return fmt.Errorf("%w: commit them or use --force", ErrDirtyWorkTree)
-		}
-	}
-
-	current, err := r.headEntries(ctx)
+	current, err := r.baselineEntries(ctx)
 	if err != nil {
 		return err
 	}
 
+	if !opts.Force {
+		if err := r.ensureCleanWorkTree(ctx, current); err != nil {
+			return err
+		}
+	}
+
 	if err := r.checkout(ctx, current, target); err != nil {
+		return err
+	}
+	if err := r.recordCheckout(ctx, ref.CommitHash); err != nil {
 		return err
 	}
 

@@ -2,6 +2,7 @@
 package repo
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -50,10 +51,19 @@ func Open(worktree string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := db.Migrate(context.Background(), metaDB); err != nil {
+		_ = metaDB.Close()
+		return nil, err
+	}
 
 	repoDB, err := db.Open(filepath.Join(cfg.Remote.Path, "_meta", "repo.db"))
 	if err != nil {
 		_ = metaDB.Close()
+		return nil, err
+	}
+	if err := db.Migrate(context.Background(), repoDB); err != nil {
+		_ = metaDB.Close()
+		_ = repoDB.Close()
 		return nil, err
 	}
 

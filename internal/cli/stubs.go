@@ -12,7 +12,6 @@ var stubCommands = []struct {
 	short string
 }{
 	{"fetch", "Update local metadata without touching the work tree"},
-	{"pull", "Fetch and update the work tree"},
 	{"push", "Upload commits and update the remote branch"},
 	{"rebase", "Replay local commits onto the remote head"},
 	{"gc", "Remove unreachable objects"},

@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -158,10 +159,17 @@ func (r *Repo) headEntries(ctx context.Context) (map[string]db.ManifestEntry, er
 	if err != nil {
 		return nil, err
 	}
+	entries, err := r.commitEntries(ctx, ref.CommitHash)
+	if err != nil {
+		return nil, errors.New("branch " + r.Config.Branch + ": " + err.Error())
+	}
+	return entries, nil
+}
 
-	commit, err := db.GetCommit(ctx, r.repoDB, ref.CommitHash)
+func (r *Repo) commitEntries(ctx context.Context, commitHash string) (map[string]db.ManifestEntry, error) {
+	commit, err := db.GetCommit(ctx, r.repoDB, commitHash)
 	if errors.Is(err, db.ErrNotFound) {
-		return nil, errors.New("branch " + r.Config.Branch + " points to missing commit " + ref.CommitHash)
+		return nil, fmt.Errorf("commit %s is missing", commitHash)
 	}
 	if err != nil {
 		return nil, err
