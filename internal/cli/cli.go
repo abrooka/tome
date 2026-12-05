@@ -26,6 +26,8 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newStatusCmd())
 	cmd.AddCommand(newCommitCmd())
 	cmd.AddCommand(newLogCmd())
+	cmd.AddCommand(newBranchCmd())
+	cmd.AddCommand(newSwitchCmd())
 	addStubCommands(cmd)
 
 	return cmd
