@@ -64,7 +64,9 @@ func newRemoteMigrateCmd() *cobra.Command {
 }
 
 func newRemoteListCmd() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+
+	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List repositories on the server",
 		Args:  cobra.NoArgs,
@@ -73,12 +75,15 @@ func newRemoteListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRemoteList(cmd.Context(), cmd.OutOrStdout(), worktree)
+			return runRemoteList(cmd.Context(), cmd.OutOrStdout(), worktree, asJSON)
 		},
 	}
+
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the repository list as JSON")
+	return cmd
 }
 
-func runRemoteList(ctx context.Context, out io.Writer, worktree string) error {
+func runRemoteList(ctx context.Context, out io.Writer, worktree string, asJSON bool) error {
 	r, err := repo.Open(worktree)
 	if err != nil {
 		return err
@@ -89,6 +94,14 @@ func runRemoteList(ctx context.Context, out io.Writer, worktree string) error {
 	if err != nil {
 		return err
 	}
+
+	if asJSON {
+		if list.Repos == nil {
+			list.Repos = []remote.RepoInfo{}
+		}
+		return writeJSON(out, list)
+	}
+
 	if len(list.Repos) == 0 {
 		fmt.Fprintln(out, "no repositories")
 		return nil

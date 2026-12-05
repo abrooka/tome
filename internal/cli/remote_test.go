@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abrooka/tome/internal/remote"
 	"github.com/abrooka/tome/internal/repo"
 	"github.com/abrooka/tome/internal/server"
 )
@@ -52,13 +54,26 @@ func TestRemoteListAndRemove(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := runRemoteList(ctx, &out, src); err != nil {
+	if err := runRemoteList(ctx, &out, src, false); err != nil {
 		t.Fatalf("list: %v", err)
 	}
 	line := out.String()
 	if !strings.Contains(line, "demo: 1 object, 7 bytes + ") ||
 		!strings.Contains(line, "metadata bytes (limit 10 objects, 1048576 bytes)") {
 		t.Errorf("list output = %q", line)
+	}
+
+	out.Reset()
+	if err := runRemoteList(ctx, &out, src, true); err != nil {
+		t.Fatalf("list json: %v", err)
+	}
+	var list remote.RepoList
+	if err := json.Unmarshal(out.Bytes(), &list); err != nil {
+		t.Fatalf("decode list json: %v", err)
+	}
+	if len(list.Repos) != 1 || list.Repos[0].Name != "demo" || list.Repos[0].Objects != 1 ||
+		list.Repos[0].Bytes != 7 || list.Limits != (remote.RepoLimits{Objects: 10, Bytes: 1 << 20}) {
+		t.Errorf("list json = %+v", list)
 	}
 
 	out.Reset()
@@ -78,11 +93,19 @@ func TestRemoteListAndRemove(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runRemoteList(ctx, &out, src); err != nil {
+	if err := runRemoteList(ctx, &out, src, false); err != nil {
 		t.Fatalf("list after remove: %v", err)
 	}
 	if !strings.Contains(out.String(), "no repositories") {
 		t.Errorf("list after remove = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runRemoteList(ctx, &out, src, true); err != nil {
+		t.Fatalf("list json after remove: %v", err)
+	}
+	if !strings.Contains(out.String(), `"repos": []`) {
+		t.Errorf("empty list json = %q", out.String())
 	}
 
 	if err := runRemoteRemove(ctx, io.Discard, src, "demo"); err == nil ||
