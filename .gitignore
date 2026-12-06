@@ -30,7 +30,7 @@ examples/.screenshots/
 .DS_Store
 Thumbs.db
 .idea/
-.vscode/
+# .vscode/
 *.swp
 
 # Local overrides
