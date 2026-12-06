@@ -320,6 +320,7 @@ async function showGraph(): Promise<void> {
     refresh: () => refresh(false),
     fetch: fetchRemote,
     push: pushRemote,
+    pull: pullRemote,
     openFile,
     loadDetails: loadCommitDetails,
     runAction: runGraphAction,
@@ -343,6 +344,51 @@ async function runGraphAction(action: GraphAction): Promise<void> {
       case "copyHash":
         await vscode.env.clipboard.writeText(action.hash);
         return;
+      case "copyMessage":
+        await vscode.env.clipboard.writeText(action.message);
+        return;
+      case "restoreFile": {
+        const short = action.hash.slice(0, 7);
+        const target = await vscode.window.showInputBox({
+          title: t("Restore File"),
+          prompt: t("Path of the file or folder to restore from commit {0}", short),
+          placeHolder: t("path relative to the repository root"),
+          validateInput: (value) =>
+            value.trim() === "" ? t("Enter a path.") : undefined,
+        });
+        if (!target) {
+          return;
+        }
+        const filePath = target.trim();
+        try {
+          await runCli(`tome restore ${short}:${filePath}`, () =>
+            tome.restore(options, action.hash, filePath, false),
+          );
+        } catch (error) {
+          if (!messageOf(error).includes("use --force")) {
+            throw error;
+          }
+          const overwriteLabel = t("Overwrite");
+          const confirmed = await vscode.window.showWarningMessage(
+            t(
+              "\"{0}\" has local changes. Overwrite them with the version from {1}?",
+              filePath,
+              short,
+            ),
+            { modal: true },
+            overwriteLabel,
+          );
+          if (confirmed !== overwriteLabel) {
+            return;
+          }
+          await runCli(`tome restore --force ${short}:${filePath}`, () =>
+            tome.restore(options, action.hash, filePath, true),
+          );
+        }
+        void vscode.window.showInformationMessage(t("Tome: restored {0}.", filePath));
+        await refresh(false);
+        return;
+      }
       case "createBranch": {
         const name = await vscode.window.showInputBox({
           title: t("Create Branch"),
@@ -551,6 +597,41 @@ async function pushRemote(): Promise<void> {
     const message = messageOf(error);
     output.appendLine(`[push] ${message}`);
     void vscode.window.showErrorMessage(t("Tome push failed: {0}", message));
+  }
+}
+
+async function pullRemote(): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    return;
+  }
+  if (repo.config.mode !== "server") {
+    void vscode.window.showInformationMessage(
+      t("Tome Graph: pull applies to server-mode repositories. Local mode keeps the remote folder up to date."),
+    );
+    return;
+  }
+
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "tome pull",
+        cancellable: false,
+      },
+      async () => {
+        const text = await tome.pullRemote(cliOptions(repo.root));
+        if (text.trim() !== "") {
+          output.appendLine(text.trim());
+        }
+      },
+    );
+    await refresh(true);
+  } catch (error) {
+    const message = messageOf(error);
+    output.appendLine(`[pull] ${message}`);
+    void vscode.window.showErrorMessage(t("Tome pull failed: {0}", message));
   }
 }
 

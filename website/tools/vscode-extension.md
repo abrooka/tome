@@ -80,7 +80,7 @@ Click a commit to open its details: message, author, date, full hash, parent, an
 
 The working tree section lists added, modified and deleted paths. Click a path to open it in the editor. TOME has no staging area, so every listed change goes into the next commit.
 
-In server mode the remote section lists branches from the server and whether each one is synced, ahead, behind or not fetched. Remote heads that are not local yet appear as outlined commits; they carry metadata only until you fetch them. **Push** uploads the commits of the current branch and advances the server branch; **Fetch** downloads remote branch metadata without touching your refs.
+In server mode the remote section lists branches from the server and whether each one is synced, ahead, behind or not fetched. Remote heads that are not local yet appear as outlined commits; they carry metadata only until you fetch them. **Push** uploads the commits of the current branch and advances the server branch; **Fetch** downloads remote branch metadata without touching your refs. The commit and current-branch context menus also offer Push, Pull and Fetch, so you can push right after committing.
 
 ## Work with commits and branches
 
@@ -90,12 +90,19 @@ Right-click a commit row:
 | --- | --- |
 | **Create Branch Here…** | Asks for a name and runs `tome branch <name> <commit>`. |
 | **Switch to `<branch>`** | Shown for every local branch at that commit except the current one. |
+| **Push Current Branch** | Server mode only; runs `tome push`. |
+| **Pull Current Branch** | Server mode only; runs `tome pull` to fast-forward and check out the current branch. |
+| **Fetch Remote** | Server mode only; runs `tome fetch`. |
+| **Restore Files from This Commit…** | Asks for a path and runs `tome restore <commit>:<path>`, offering to overwrite local changes when needed. |
+| **Copy Commit Message** | Copies the full commit message. |
 | **Copy Commit Hash** | Copies the full hash. |
 
 Right-click a branch in the Branches section:
 
 | Action | What it does |
 | --- | --- |
+| **Push Branch** | Current branch in server mode only; runs `tome push`. |
+| **Pull Branch** | Current branch in server mode only; runs `tome pull`. |
 | **Switch** | Switches the working tree to that branch. |
 | **Rename** | Renames the branch; the current branch is kept. |
 | **Delete** | Asks for confirmation, and offers a force delete when the CLI reports commits no other branch reaches. |

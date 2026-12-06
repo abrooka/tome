@@ -78,7 +78,7 @@ code --install-extension tome-graph-0.1.0.vsix
 
 工作树区域列出新增、修改和删除的路径，点击即可在编辑器中打开。TOME 没有暂存区，列出的所有变更会一起进入下一次提交。
 
-服务端模式下，远端区域列出服务器上的分支，以及它们与本地是已同步、领先、落后还是尚未获取。尚未拉到本地的远端头会显示为灰色提交，只有元数据，获取之后才能查看内容。**Push** 上传当前分支的提交并推进服务器分支；**Fetch** 只下载远端分支元数据，不改动本地引用。
+服务端模式下，远端区域列出服务器上的分支，以及它们与本地是已同步、领先、落后还是尚未获取。尚未拉到本地的远端头会显示为灰色提交，只有元数据，获取之后才能查看内容。**Push** 上传当前分支的提交并推进服务器分支；**Fetch** 只下载远端分支元数据，不改动本地引用。提交行和当前分支的右键菜单也提供 Push、Pull 和 Fetch，提交后可以直接推送。
 
 ## 操作提交与分支
 
@@ -88,12 +88,19 @@ code --install-extension tome-graph-0.1.0.vsix
 | --- | --- |
 | **Create Branch Here…** | 输入名称，执行 `tome branch <名称> <提交>`。 |
 | **Switch to `<分支>`** | 当该提交上有非当前分支的本地分支时出现。 |
+| **Push Current Branch** | 仅服务端模式；执行 `tome push`。 |
+| **Pull Current Branch** | 仅服务端模式；执行 `tome pull`，快进并检出当前分支。 |
+| **Fetch Remote** | 仅服务端模式；执行 `tome fetch`。 |
+| **Restore Files from This Commit…** | 输入路径后执行 `tome restore <提交>:<路径>`；遇到本地修改时会询问是否覆盖。 |
+| **Copy Commit Message** | 复制完整提交信息。 |
 | **Copy Commit Hash** | 复制完整哈希。 |
 
 右键 Branches 区域里的分支：
 
 | 操作 | 作用 |
 | --- | --- |
+| **Push Branch** | 仅当前分支且为服务端模式；执行 `tome push`。 |
+| **Pull Branch** | 仅当前分支且为服务端模式；执行 `tome pull`。 |
 | **Switch** | 把工作树切换到该分支。 |
 | **Rename** | 重命名分支，当前分支保持不变。 |
 | **Delete** | 二次确认；若 CLI 报告有提交不可达，会再提供强制删除。 |

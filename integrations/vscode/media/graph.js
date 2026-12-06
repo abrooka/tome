@@ -494,6 +494,43 @@
         },
       });
     });
+    const serverMode = Boolean(view.model && view.model.repo.mode === "server");
+    if (serverMode) {
+      items.push({ separator: true });
+      items.push({
+        label: t("Push Current Branch"),
+        run: function () {
+          vscode.postMessage({ type: "push" });
+        },
+      });
+      items.push({
+        label: t("Pull Current Branch"),
+        run: function () {
+          vscode.postMessage({ type: "pull" });
+        },
+      });
+      items.push({
+        label: t("Fetch Remote"),
+        run: function () {
+          vscode.postMessage({ type: "fetch" });
+        },
+      });
+    }
+    if (!commit.ghost) {
+      items.push({ separator: true });
+      items.push({
+        label: t("Restore Files from This Commit…"),
+        run: function () {
+          postAction({ type: "restoreFile", hash: commit.hash });
+        },
+      });
+      items.push({
+        label: t("Copy Commit Message"),
+        run: function () {
+          postAction({ type: "copyMessage", message: commit.message });
+        },
+      });
+    }
     items.push({
       label: t("Copy Commit Hash"),
       run: function () {
@@ -739,6 +776,22 @@
 
   function branchMenuItems(branch) {
     const items = [];
+    const serverMode = Boolean(view.model && view.model.repo.mode === "server");
+    if (branch.current && serverMode) {
+      items.push({
+        label: t("Push Branch"),
+        run: function () {
+          vscode.postMessage({ type: "push" });
+        },
+      });
+      items.push({
+        label: t("Pull Branch"),
+        run: function () {
+          vscode.postMessage({ type: "pull" });
+        },
+      });
+      items.push({ separator: true });
+    }
     if (!branch.current) {
       items.push({
         label: t("Switch to {0}", branch.name),
@@ -966,6 +1019,10 @@
       menu.appendChild(el("div", "context-header", header));
     }
     items.forEach(function (item) {
+      if (item.separator) {
+        menu.appendChild(el("div", "context-separator"));
+        return;
+      }
       const node = el("button", "context-item" + (item.danger ? " danger" : ""), item.label);
       node.type = "button";
       node.setAttribute("role", "menuitem");

@@ -25,6 +25,7 @@ export interface GraphPanelHandlers {
   refresh(): Promise<void>;
   fetch(): Promise<void>;
   push(): Promise<void>;
+  pull(): Promise<void>;
   openFile(relativePath: string): Promise<void>;
   loadDetails(hash: string, parent?: string): Promise<CommitDetails>;
   runAction(action: GraphAction): Promise<void>;
@@ -35,6 +36,8 @@ export type GraphAction =
   | { type: "createBranch"; hash: string }
   | { type: "switchBranch"; name: string }
   | { type: "copyHash"; hash: string }
+  | { type: "copyMessage"; message: string }
+  | { type: "restoreFile"; hash: string }
   | { type: "renameBranch"; name: string }
   | { type: "deleteBranch"; name: string };
 
@@ -145,6 +148,9 @@ export class GraphPanel {
       case "push":
         await safeRun(() => handlers.push());
         return;
+      case "pull":
+        await safeRun(() => handlers.pull());
+        return;
       case "openFile":
         if (typeof data.path === "string" && data.path !== "") {
           await safeRun(() => handlers.openFile(data.path as string));
@@ -213,6 +219,14 @@ function parseAction(value: unknown): GraphAction | undefined {
     case "copyHash":
       return typeof data.hash === "string" && data.hash !== ""
         ? { type: "copyHash", hash: data.hash }
+        : undefined;
+    case "copyMessage":
+      return typeof data.message === "string" && data.message !== ""
+        ? { type: "copyMessage", message: data.message }
+        : undefined;
+    case "restoreFile":
+      return typeof data.hash === "string" && data.hash !== ""
+        ? { type: "restoreFile", hash: data.hash }
         : undefined;
     case "renameBranch":
       return typeof data.name === "string" && data.name !== ""
