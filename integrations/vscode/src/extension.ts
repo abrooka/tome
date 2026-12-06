@@ -568,7 +568,7 @@ async function fetchRemote(): Promise<void> {
 async function pushRemote(): Promise<void> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
     return;
   }
   if (repo.config.mode !== "server") {
@@ -603,7 +603,7 @@ async function pushRemote(): Promise<void> {
 async function pullRemote(): Promise<void> {
   const repo = await resolveRepo();
   if (!repo || !repo.config) {
-    void vscode.window.showInformationMessage("Tome Graph: open a TOME working copy first.");
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
     return;
   }
   if (repo.config.mode !== "server") {
