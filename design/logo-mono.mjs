@@ -1,12 +1,12 @@
-// logo-white.mjs — logo as a flat single-colour glyph for dark themes:
-// one #ffffff silhouette of the tome block with the cover T and the page
-// lines knocked out, so the background shows through the cuts. Pairs with
-// logo-black.mjs for light themes (theme-dependent icon slots, masks,
-// status-bar-style rows).
-// Regenerate the SVG:  node logo-white.mjs
+// logo-mono.mjs — logo as a flat single-colour glyph for theme-dependent
+// icon slots (masks, status-bar-style rows, editor toolbars): one solid
+// silhouette of the tome block with the cover T and the page lines knocked
+// out, so the background shows through the cuts.
+// Emits white (dark themes) and black (light themes), each in a padded and
+// a tight (small-icon) framing. Regenerate the SVGs:  node logo-mono.mjs
 import { writeFileSync } from 'node:fs';
 
-const COLOR = '#ffffff';
+const COLORS = { white: '#ffffff', black: '#000000' };
 
 // T with rounded outer corners and sharp inner corners, inside box (x, y, w, h)
 // -- same geometry as logo's cover T.
@@ -36,9 +36,15 @@ for (const y of [20.13, 29.38, 38.63, 47.88]) {
     `L${f1(bx - HALF)} ${f1(by - HALF)}L${f1(ax - HALF)} ${f1(ay - HALF)}Z`;
 }
 
-const svg =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
-  `<path fill="${COLOR}" fill-rule="evenodd" d="${silhouette}${tHole}${pageSlots}"/>` +
-  '</svg>';
+for (const [name, color] of Object.entries(COLORS)) {
+  const body = `<path fill="${color}" fill-rule="evenodd" d="${silhouette}${tHole}${pageSlots}"/>`;
 
-writeFileSync(new URL('./logo-white.svg', import.meta.url), svg);
+  const svg = (viewBox) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`;
+
+  writeFileSync(new URL(`./logo-mono/mono-padded-${name}.svg`, import.meta.url), svg('0 0 64 64'));
+
+  // Tight variant for small fixed-size theme slots (editor toolbar, tabs,
+  // status rows). Same glyph, cropped to the silhouette bounds plus 2 units.
+  writeFileSync(new URL(`./logo-mono/mono-tight-${name}.svg`, import.meta.url), svg('7 4 52 52'));
+}

@@ -1,10 +1,15 @@
 // logo.mjs — "tome block" (sharp corners): an oblique block with page
 // lines striped across its right edge and a white T on the cover -- a
 // book standing in for a version. Direct refinement of block3d.
-// Regenerate the SVG:  node logo.mjs
+// Emits the normal and dark-mode palettes, each in a padded and a tight
+// (small-icon) framing. Regenerate the SVGs:  node logo.mjs
 import { writeFileSync } from 'node:fs';
 
 const TILE = '#3451b2', WHITE = '#ffffff', DIM = '#a8b8f0', MID = '#6f8ae0', DEEP = '#22398f';
+
+// Dark-mode palette: same geometry, lifted blues so the side face and page
+// lines stay readable on near-black backgrounds.
+const DARK_FRONT = '#4263d6', DARK_MID = '#8fa7f2', DARK_DEEP = '#2c4ab5', DARK_DIM = '#c7d4ff';
 
 const f1 = (n) => Math.round(n * 100) / 100;
 
@@ -42,10 +47,22 @@ function T(x, y, w, h, fill, bar, stem, r = 1.5) {
 const tFront = (x0, y0, w, h, fill = WHITE) =>
   T(x0 + (w - 24) / 2, y0 + (h - 26) / 2, 24, 26, fill, 8, 9, 1.5);
 
-const svg =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+const body =
   block({ id: 'bA', x0: 10, y0: 14, w: 38, h: 40, r: 0, d: 8, front: TILE, top: MID, side: DEEP, pages: 4, pageColor: DIM }) +
-  tFront(10, 14, 38, 40) +
-  '</svg>';
+  tFront(10, 14, 38, 40);
 
-writeFileSync(new URL('./logo.svg', import.meta.url), svg);
+const darkBody =
+  block({ id: 'bAdark', x0: 10, y0: 14, w: 38, h: 40, r: 0, d: 8, front: DARK_FRONT, top: DARK_MID, side: DARK_DEEP, pages: 4, pageColor: DARK_DIM }) +
+  tFront(10, 14, 38, 40);
+
+const svg = (source, viewBox) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${source}</svg>`;
+
+writeFileSync(new URL('./logo/padded-light.svg', import.meta.url), svg(body, '0 0 64 64'));
+writeFileSync(new URL('./logo/padded-dark.svg', import.meta.url), svg(darkBody, '0 0 64 64'));
+
+// Tight variant: cropped to the mark's bounds (10..56 x 6..54) plus a
+// 2-unit safety margin. Use it wherever the logo sits in a small
+// fixed-size slot (favicons, window icons, toolbars).
+writeFileSync(new URL('./logo/tight-light.svg', import.meta.url), svg(body, '7 4 52 52'));
+writeFileSync(new URL('./logo/tight-dark.svg', import.meta.url), svg(darkBody, '7 4 52 52'));
