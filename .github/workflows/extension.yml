@@ -1,0 +1,64 @@
+name: Extension
+
+on:
+  push:
+    tags:
+      - "vscode-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/vscode
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: integrations/vscode/package-lock.json
+
+      - name: Verify tag matches package version
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME#vscode-v}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "tag $tag does not match package.json version $version" >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile
+        run: npm run compile
+
+      - name: Package extension
+        run: npx --yes @vscode/vsce package --out "tome-graph-${GITHUB_REF_NAME#vscode-v}.vsix"
+
+      - name: Publish to Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce publish --packagePath "tome-graph-${GITHUB_REF_NAME#vscode-v}.vsix"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Tome Graph ${{ github.ref_name }}
+          files: integrations/vscode/*.vsix
+          fail_on_unmatched_files: true
+
+      - name: Keep VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: integrations/vscode/*.vsix
+          if-no-files-found: error
