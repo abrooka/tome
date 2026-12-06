@@ -30,6 +30,9 @@ export function activate(context: vscode.ExtensionContext): void {
   output = vscode.window.createOutputChannel("Tome Graph");
   context.subscriptions.push(output);
 
+  // The branch summary and the actions menu are rendered by the SCM status bar
+  // as one connected two-segment group: branch (opens the graph) + "…" (menu).
+  // This fallback item is only shown when no Tome repository is open.
   statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = "tomeGraph.show";
   context.subscriptions.push(statusBar);
@@ -41,6 +44,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("tomeGraph.show", () => {
       void showGraph();
+    }),
+    vscode.commands.registerCommand("tomeGraph.moreActions", () => {
+      void showStatusBarActions();
     }),
     vscode.commands.registerCommand("tomeGraph.refresh", () => {
       void refresh(true);
@@ -263,48 +269,31 @@ function summarizeRepo(repo: ResolvedRepo): RepoSummary {
 }
 
 function updateStatusBar(state: GraphState | undefined): void {
-  statusBar.command = "tomeGraph.show";
-  if (!state) {
-    statusBar.text = "$(git-branch) Tome Graph";
-    statusBar.tooltip = t("Open the Tome graph");
-    statusBar.show();
+  if (state) {
+    statusBar.hide();
     return;
   }
-
-  const parts: string[] = [`$(git-branch) Tome: ${state.branch}`];
-  if (state.upstream) {
-    if (state.upstream.ahead > 0) {
-      parts.push(`$(arrow-up) ${state.upstream.ahead}`);
-    }
-    if (state.upstream.behind > 0) {
-      parts.push(`$(arrow-down) ${state.upstream.behind}`);
-    }
-  }
-  if (state.changes.length > 0) {
-    parts.push(`$(edit) ${state.changes.length}`);
-  }
-  statusBar.text = parts.join("  ");
-
-  const tooltip = new vscode.MarkdownString();
-  tooltip.appendMarkdown(`**${state.repo.name}** · ${t("{0} mode", state.repo.mode)}\n\n`);
-  tooltip.appendMarkdown(`${t("Branch: `{0}`", state.branch)}\n\n`);
-  tooltip.appendMarkdown(`${t("Remote: {0}", state.repo.remoteLabel)}\n\n`);
-  if (state.upstream) {
-    tooltip.appendMarkdown(
-      `${t(
-        "Upstream `{0}`: {1} ahead, {2} behind",
-        state.upstream.branch,
-        state.upstream.ahead,
-        state.upstream.behind,
-      )}\n\n`,
-    );
-  }
-  if (state.warnings.length > 0) {
-    tooltip.appendMarkdown(`${t("{0} warning(s)", state.warnings.length)}\n\n`);
-  }
-  tooltip.appendMarkdown(t("Click to open the Tome graph."));
-  statusBar.tooltip = tooltip;
+  statusBar.text = "$(git-branch) Tome Graph";
+  statusBar.tooltip = t("Open the Tome graph");
   statusBar.show();
+}
+
+async function showStatusBarActions(): Promise<void> {
+  const items: Array<vscode.QuickPickItem & { command: string }> = [
+    { label: `$(git-branch) ${t("Open the Tome graph")}`, command: "tomeGraph.show" },
+  ];
+  if (lastState && lastState.changes.length > 0) {
+    items.push({ label: `$(check) ${t("Commit")}`, command: "tomeGraph.commit" });
+  }
+  if (lastState?.repo.mode === "server") {
+    items.push({ label: `$(cloud-download) ${t("Fetch")}`, command: "tomeGraph.fetch" });
+    items.push({ label: `$(cloud-upload) ${t("Push")}`, command: "tomeGraph.push" });
+  }
+  items.push({ label: `$(refresh) ${t("Refresh")}`, command: "tomeGraph.refresh" });
+  const picked = await vscode.window.showQuickPick(items, { placeHolder: t("More Actions") });
+  if (picked) {
+    await vscode.commands.executeCommand(picked.command);
+  }
 }
 
 async function showGraph(): Promise<void> {

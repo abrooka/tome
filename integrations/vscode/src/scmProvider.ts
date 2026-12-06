@@ -80,7 +80,6 @@ export class TomeScmProvider implements vscode.Disposable {
     sourceControl.inputBox.value = this.message;
     sourceControl.inputBox.visible = true;
     sourceControl.acceptInputCommand = { command: "tomeGraph.commit", title: t("Commit") };
-    sourceControl.statusBarCommands = this.statusBarCommands(undefined);
 
     const changes = sourceControl.createResourceGroup("changes", t("Changes"));
     changes.hideWhenEmpty = true;
@@ -99,33 +98,68 @@ export class TomeScmProvider implements vscode.Disposable {
     this.changes = undefined;
   }
 
+  /**
+   * Exactly two entries: the SCM status bar renders entries chained on the
+   * first one as segments of one connected container. With a single chained
+   * entry the order is stable, so the branch and the "..." menu stay merged.
+   */
   private statusBarCommands(state: GraphState | undefined): vscode.Command[] {
-    const commands: vscode.Command[] = [
+    if (!state) {
+      return [];
+    }
+    return [
       {
         command: "tomeGraph.show",
-        title: `$(git-branch) ${t("Graph")}`,
-        tooltip: t("Open the Tome graph"),
+        title: branchStatusText(state),
+        tooltip: branchStatusTooltip(state),
       },
       {
-        command: "tomeGraph.refresh",
-        title: `$(refresh) ${t("Refresh")}`,
-        tooltip: t("Refresh repository state"),
+        command: "tomeGraph.moreActions",
+        title: "$(ellipsis)",
+        tooltip: t("More Actions"),
       },
     ];
-    if (state?.repo.mode === "server") {
-      commands.push({
-        command: "tomeGraph.push",
-        title: `$(cloud-upload) ${t("Push")}`,
-        tooltip: t("Push local commits to the server"),
-      });
-      commands.push({
-        command: "tomeGraph.fetch",
-        title: `$(cloud-download) ${t("Fetch")}`,
-        tooltip: t("Fetch remote branch metadata"),
-      });
-    }
-    return commands;
   }
+}
+
+function branchStatusText(state: GraphState): string {
+  const parts: string[] = [`$(git-branch) ${state.branch}`];
+  if (state.upstream) {
+    if (state.upstream.ahead > 0) {
+      parts.push(`$(arrow-up) ${state.upstream.ahead}`);
+    }
+    if (state.upstream.behind > 0) {
+      parts.push(`$(arrow-down) ${state.upstream.behind}`);
+    }
+  }
+  if (state.changes.length > 0) {
+    parts.push(`$(edit) ${state.changes.length}`);
+  }
+  return parts.join("  ");
+}
+
+function branchStatusTooltip(state: GraphState): string {
+  const lines = [
+    `${state.repo.name} · ${t("{0} mode", state.repo.mode)}`,
+    t("Branch: `{0}`", state.branch),
+    t("Remote: {0}", state.repo.remoteLabel),
+  ];
+  if (state.upstream) {
+    lines.push(
+      t(
+        "Upstream `{0}`: {1} ahead, {2} behind",
+        state.upstream.branch,
+        state.upstream.ahead,
+        state.upstream.behind,
+      ),
+    );
+  }
+  if (state.warnings.length > 0) {
+    lines.push(t("{0} warning(s)", state.warnings.length));
+  }
+  lines.push(t("Click to open the Tome graph."));
+  // Status bar tooltips on commands are plain text, so drop the backticks.
+  return lines.join("\n\n").replace(/`/g, "");
 }
 
 function decorationsFor(kind: string): vscode.SourceControlResourceDecorations {

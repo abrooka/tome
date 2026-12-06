@@ -1,5 +1,7 @@
 {
   "Open the Tome graph": "打开 Tome 提交图",
+  "More Actions": "更多操作",
+  "Click to choose an action.": "点击选择操作",
   "{0} mode": "{0} 模式",
   "Branch: `{0}`": "分支：`{0}`",
   "Remote: {0}": "远程：{0}",

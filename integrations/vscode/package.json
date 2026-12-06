@@ -98,33 +98,7 @@
           "group": "navigation@4"
         }
       ],
-      "scm/sourceControl": [
-        {
-          "command": "tomeGraph.commit",
-          "when": "scmProvider == tome && tomeGraph.hasChanges",
-          "group": "navigation@0"
-        },
-        {
-          "command": "tomeGraph.show",
-          "when": "scmProvider == tome",
-          "group": "navigation@1"
-        },
-        {
-          "command": "tomeGraph.refresh",
-          "when": "scmProvider == tome",
-          "group": "navigation@2"
-        },
-        {
-          "command": "tomeGraph.push",
-          "when": "scmProvider == tome && tomeGraph.serverMode",
-          "group": "navigation@3"
-        },
-        {
-          "command": "tomeGraph.fetch",
-          "when": "scmProvider == tome && tomeGraph.serverMode",
-          "group": "navigation@4"
-        }
-      ],
+      "scm/repository": [],
       "commandPalette": [
         {
           "command": "tomeGraph.fetch",
