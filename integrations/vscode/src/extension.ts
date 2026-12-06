@@ -21,6 +21,7 @@ let output: vscode.OutputChannel;
 let statusBar: vscode.StatusBarItem;
 let scm: TomeScmProvider | undefined;
 let decorations: TomeDecorationProvider | undefined;
+let activeRoot: string | undefined;
 let lastState: GraphState | undefined;
 let refreshing = false;
 let refreshQueued = false;
@@ -90,6 +91,15 @@ export function activate(context: vscode.ExtensionContext): void {
   configWatcher.onDidCreate(() => scheduleRefresh());
   context.subscriptions.push(configWatcher);
 
+  // File operations such as Ctrl+C/Ctrl+V in the Explorer do not raise save
+  // events, so watch the working tree itself for created, deleted and changed
+  // files. Tome's own storage under .tome is ignored to avoid refresh loops.
+  const treeWatcher = vscode.workspace.createFileSystemWatcher("**/*");
+  treeWatcher.onDidCreate((uri) => scheduleRefreshForChange(uri));
+  treeWatcher.onDidDelete((uri) => scheduleRefreshForChange(uri));
+  treeWatcher.onDidChange((uri) => scheduleRefreshForChange(uri));
+  context.subscriptions.push(treeWatcher);
+
   context.subscriptions.push(
     new vscode.Disposable(() => {
       clearRefreshTimer();
@@ -122,6 +132,23 @@ function scheduleRefresh(): void {
     refreshTimer = undefined;
     void refresh(false);
   }, 800);
+}
+
+/** Refreshes for working-tree changes, skipping paths outside the repository
+ * and Tome's own .tome storage, whose writes would otherwise loop. */
+function scheduleRefreshForChange(uri: vscode.Uri): void {
+  if (!activeRoot) {
+    return;
+  }
+  const relative = path.relative(activeRoot, uri.fsPath);
+  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+    return;
+  }
+  const top = relative.split(/[\\/]/)[0];
+  if (top.toLowerCase() === ".tome") {
+    return;
+  }
+  scheduleRefresh();
 }
 
 async function resolveRepo(): Promise<ResolvedRepo | undefined> {
@@ -167,6 +194,7 @@ async function refresh(showErrors: boolean): Promise<void> {
   try {
     const repo = await resolveRepo();
     if (!repo) {
+      activeRoot = undefined;
       lastState = undefined;
       updateStatusBar(undefined);
       scm?.update(undefined, undefined);
@@ -183,6 +211,7 @@ async function refresh(showErrors: boolean): Promise<void> {
         t("{0} does not contain .tome/config.toml, so it is not a TOME working copy.", repo.root),
       );
     }
+    activeRoot = repo.root;
 
     const configuration = vscode.workspace.getConfiguration("tomeGraph");
     const logLimit = clamp(configuration.get<number>("logLimit") ?? DEFAULT_LOG_LIMIT, 10, 5000);
@@ -238,6 +267,7 @@ async function refresh(showErrors: boolean): Promise<void> {
   } catch (error) {
     const message = messageOf(error);
     lastState = undefined;
+    activeRoot = undefined;
     updateStatusBar(undefined);
     scm?.update(undefined, undefined);
     decorations?.update(undefined, undefined);
