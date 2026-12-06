@@ -65,10 +65,17 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("tomeGraph.commit", () => {
       void commitFromScm();
     }),
-    vscode.commands.registerCommand("tomeGraph.openChange", (relativePath: unknown) => {
-      if (typeof relativePath === "string" && relativePath !== "") {
-        void openFile(relativePath);
-      }
+    vscode.commands.registerCommand("tomeGraph.openChange", (target: unknown) => {
+      void openChange(target);
+    }),
+    vscode.commands.registerCommand("tomeGraph.copyPath", (target: unknown) => {
+      void copyPath(target);
+    }),
+    vscode.commands.registerCommand("tomeGraph.discardChange", (target: unknown) => {
+      void discardChanges(target);
+    }),
+    vscode.commands.registerCommand("tomeGraph.discardAll", () => {
+      void discardAll();
     }),
   );
 
@@ -676,6 +683,206 @@ async function openFile(relativePath: string): Promise<void> {
     return;
   }
   await vscode.commands.executeCommand("vscode.open", uri);
+}
+
+async function openChange(target: unknown): Promise<void> {
+  const uri = firstTargetUri(target);
+  if (!uri) {
+    if (typeof target === "string" && target !== "") {
+      await openFile(target);
+    }
+    return;
+  }
+  const repo = await resolveRepo();
+  if (repo) {
+    const relative = relativeInside(repo.root, uri.fsPath);
+    if (relative !== undefined) {
+      await openFile(relative);
+      return;
+    }
+  }
+  try {
+    await vscode.workspace.fs.stat(uri);
+  } catch {
+    void vscode.window.showWarningMessage(
+      t("Tome Graph: \"{0}\" is not in the working tree.", uri.fsPath),
+    );
+    return;
+  }
+  await vscode.commands.executeCommand("vscode.open", uri);
+}
+
+async function copyPath(target: unknown): Promise<void> {
+  const uri = firstTargetUri(target);
+  if (!uri) {
+    if (typeof target === "string" && target !== "") {
+      await vscode.env.clipboard.writeText(target.replace(/\\/g, "/"));
+    }
+    return;
+  }
+  const repo = await resolveRepo();
+  if (!repo) {
+    return;
+  }
+  const relative = relativeInside(repo.root, uri.fsPath);
+  await vscode.env.clipboard.writeText(relative ?? uri.fsPath);
+}
+
+async function discardChanges(target: unknown): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
+    return;
+  }
+  const options = cliOptions(repo.root);
+  let status: tome.StatusReport;
+  try {
+    status = await tome.getStatus(options);
+  } catch (error) {
+    void vscode.window.showErrorMessage(t("Tome: {0}", messageOf(error)));
+    return;
+  }
+  const targets: tome.StatusChange[] = [];
+  for (const uri of targetUris(target)) {
+    const relative = relativeInside(repo.root, uri.fsPath);
+    if (relative === undefined) {
+      continue;
+    }
+    const change = findChange(status.changes, relative);
+    if (change) {
+      targets.push(change);
+    }
+  }
+  if (targets.length === 0) {
+    return;
+  }
+  const message =
+    targets.length === 1
+      ? t("Discard changes to \"{0}\"?", targets[0].path)
+      : t("Discard changes to {0} files?", targets.length);
+  await confirmAndDiscard(options, status.branch, targets, message);
+}
+
+async function discardAll(): Promise<void> {
+  const repo = await resolveRepo();
+  if (!repo || !repo.config) {
+    void vscode.window.showInformationMessage(t("Tome Graph: open a TOME working copy first."));
+    return;
+  }
+  const options = cliOptions(repo.root);
+  let status: tome.StatusReport;
+  try {
+    status = await tome.getStatus(options);
+  } catch (error) {
+    void vscode.window.showErrorMessage(t("Tome: {0}", messageOf(error)));
+    return;
+  }
+  if (status.changes.length === 0) {
+    return;
+  }
+  await confirmAndDiscard(
+    options,
+    status.branch,
+    status.changes,
+    t("Discard all {0} changes in the working tree?", status.changes.length),
+  );
+}
+
+async function confirmAndDiscard(
+  options: tome.TomeOptions,
+  branch: string,
+  targets: tome.StatusChange[],
+  message: string,
+): Promise<void> {
+  const discardLabel = t("Discard");
+  const confirmed = await vscode.window.showWarningMessage(message, { modal: true }, discardLabel);
+  if (confirmed !== discardLabel) {
+    return;
+  }
+
+  const failures: string[] = [];
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: "tome discard",
+      cancellable: false,
+    },
+    async () => {
+      for (const change of targets) {
+        try {
+          if (change.kind === "added") {
+            await vscode.workspace.fs.delete(
+              vscode.Uri.joinPath(vscode.Uri.file(options.cwd), change.path),
+            );
+            continue;
+          }
+          await tome.restore(options, branch, change.path, true);
+        } catch (error) {
+          failures.push(t("Failed to discard {0}: {1}", change.path, messageOf(error)));
+        }
+      }
+    },
+  );
+
+  await refresh(false);
+  if (failures.length > 0) {
+    output.appendLine(`[discard] ${failures.join("\n")}`);
+    void vscode.window.showErrorMessage(t("Tome: {0}", failures.join("\n")));
+  }
+}
+
+/** SCM context menu commands receive the selected resource states or URIs. */
+function targetUris(target: unknown): vscode.Uri[] {
+  const items = Array.isArray(target) ? target : [target];
+  const uris: vscode.Uri[] = [];
+  for (const item of items) {
+    const uri = targetUri(item);
+    if (uri) {
+      uris.push(uri);
+    }
+  }
+  return uris;
+}
+
+function firstTargetUri(target: unknown): vscode.Uri | undefined {
+  const uris = targetUris(target);
+  return uris.length > 0 ? uris[0] : undefined;
+}
+
+function targetUri(value: unknown): vscode.Uri | undefined {
+  if (value instanceof vscode.Uri) {
+    return value;
+  }
+  if (value && typeof value === "object") {
+    const candidate = (value as { resourceUri?: unknown }).resourceUri;
+    if (candidate instanceof vscode.Uri) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+function findChange(
+  changes: tome.StatusChange[],
+  relativePath: string,
+): tome.StatusChange | undefined {
+  const key = process.platform === "win32" ? relativePath.toLowerCase() : relativePath;
+  for (const change of changes) {
+    const candidate = process.platform === "win32" ? change.path.toLowerCase() : change.path;
+    if (candidate === key) {
+      return change;
+    }
+  }
+  return undefined;
+}
+
+/** The path relative to root with forward slashes, or undefined when outside. */
+function relativeInside(root: string, target: string): string | undefined {
+  const relative = path.relative(root, target);
+  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+    return undefined;
+  }
+  return relative.split(path.sep).join("/");
 }
 
 async function loadCommitDetails(hash: string, parent?: string): Promise<CommitDetails> {

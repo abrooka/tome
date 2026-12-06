@@ -147,5 +147,10 @@
   "Enter a path.": "请输入路径。",
   "\"{0}\" has local changes. Overwrite them with the version from {1}?": "\"{0}\" 有本地修改。要用 {1} 中的版本覆盖吗？",
   "Overwrite": "覆盖",
-  "Tome: restored {0}.": "Tome：已还原 {0}。"
+  "Tome: restored {0}.": "Tome：已还原 {0}。",
+  "Discard changes to \"{0}\"?": "放弃对 \"{0}\" 的更改？",
+  "Discard changes to {0} files?": "放弃 {0} 个文件的更改？",
+  "Discard all {0} changes in the working tree?": "放弃工作树中的全部 {0} 项更改？",
+  "Discard": "放弃更改",
+  "Failed to discard {0}: {1}": "放弃 {0} 失败：{1}"
 }

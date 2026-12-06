@@ -68,6 +68,28 @@
           "light": "media/commit-light.svg",
           "dark": "media/commit-dark.svg"
         }
+      },
+      {
+        "command": "tomeGraph.openChange",
+        "category": "Tome",
+        "title": "%command.openChange.title%"
+      },
+      {
+        "command": "tomeGraph.copyPath",
+        "category": "Tome",
+        "title": "%command.copyPath.title%"
+      },
+      {
+        "command": "tomeGraph.discardChange",
+        "category": "Tome",
+        "title": "%command.discardChange.title%",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "tomeGraph.discardAll",
+        "category": "Tome",
+        "title": "%command.discardAll.title%",
+        "icon": "$(discard)"
       }
     ],
     "menus": {
@@ -99,6 +121,30 @@
         }
       ],
       "scm/repository": [],
+      "scm/resourceState/context": [
+        {
+          "command": "tomeGraph.openChange",
+          "when": "scmProvider == tome && scmResourceState != tomeChangeDeleted",
+          "group": "navigation@1"
+        },
+        {
+          "command": "tomeGraph.copyPath",
+          "when": "scmProvider == tome",
+          "group": "navigation@2"
+        },
+        {
+          "command": "tomeGraph.discardChange",
+          "when": "scmProvider == tome",
+          "group": "navigation@3"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "tomeGraph.discardAll",
+          "when": "scmProvider == tome && scmResourceGroup == changes",
+          "group": "inline@1"
+        }
+      ],
       "commandPalette": [
         {
           "command": "tomeGraph.fetch",
@@ -110,6 +156,22 @@
         },
         {
           "command": "tomeGraph.commit",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.openChange",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.discardChange",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.discardAll",
           "when": "false"
         }
       ]

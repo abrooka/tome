@@ -50,7 +50,8 @@ export class TomeScmProvider implements vscode.Disposable {
         arguments: [change.path],
       },
       decorations: decorationsFor(change.kind),
-      contextValue: "tomeChange",
+      // Deleted paths have nothing to open, so menus can hide Open File.
+      contextValue: change.kind === "deleted" ? "tomeChangeDeleted" : "tomeChange",
     }));
   }
 
