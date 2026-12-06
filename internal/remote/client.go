@@ -76,6 +76,12 @@ func (c *Client) do(ctx context.Context, method, target string, body io.Reader, 
 	}
 	if body != nil && size >= 0 {
 		req.ContentLength = size
+		if size == 0 {
+			// net/http treats a non-nil body with ContentLength 0 as having
+			// unknown length and switches to chunked encoding, which servers
+			// that require Content-Length reject. NoBody keeps length 0.
+			req.Body = http.NoBody
+		}
 	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)

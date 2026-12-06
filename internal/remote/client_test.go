@@ -2,8 +2,10 @@ package remote
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +53,31 @@ func TestHealth(t *testing.T) {
 	}
 	if gotToken != "Bearer secret" {
 		t.Errorf("authorization = %q", gotToken)
+	}
+}
+
+func TestPutObjectEmptySendsContentLength(t *testing.T) {
+	const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	var contentLength int64
+	var body []byte
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/v1/repos/demo/objects/"+emptyHash {
+			http.NotFound(w, r)
+			return
+		}
+		contentLength = r.ContentLength
+		body, _ = io.ReadAll(r.Body)
+		_, _ = w.Write([]byte(`{"status":"stored"}`))
+	}))
+	defer ts.Close()
+
+	if err := New(ts.URL, "demo", "").PutObject(context.Background(), emptyHash, strings.NewReader(""), 0); err != nil {
+		t.Fatalf("PutObject: %v", err)
+	}
+	if contentLength != 0 {
+		t.Errorf("content length = %d, want 0", contentLength)
+	}
+	if len(body) != 0 {
+		t.Errorf("body = %q, want empty", body)
 	}
 }
