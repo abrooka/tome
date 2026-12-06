@@ -30,8 +30,10 @@ TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
 - **Branch filter.** Click a branch in the Branches section to show only its
   history; click again (or the filter chip) to clear.
 - **Commit and branch actions.** Right-click a commit to create a branch at
-  that commit, switch to a branch pointing at it, or copy its hash.
-  Right-click a branch to switch, rename or delete it, or copy its head hash.
+  that commit, switch to a branch pointing at it, push/pull/fetch in server
+  mode, restore a file from that commit, or copy its message or hash.
+  Right-click the current branch to push or pull it, or any branch to switch,
+  rename or delete it, or copy its head hash.
 - **Refresh on save** and on window focus, plus manual Refresh. Server-mode
   repositories also get Push and Fetch buttons.
 
@@ -56,11 +58,18 @@ Right-click a commit row to:
   `tome branch <name> <commit>`.
 - **Switch to `<branch>`** — shown for every local branch pointing at that
   commit except the current one.
+- **Push Current Branch**, **Pull Current Branch**, **Fetch Remote** — server
+  mode only, matching `tome push`, `tome pull` and `tome fetch`.
+- **Restore Files from This Commit…** — prompts for a file or folder path and runs
+  `tome restore <commit>:<path>`. When local changes block it, offers to
+  overwrite them.
+- **Copy Commit Message**.
 - **Copy Commit Hash**.
 
 Right-click a branch in the Branches section to switch to it, rename it, delete
 it (with a confirmation and a force fallback when the CLI reports unreachable
-commits), or copy its head hash.
+commits), or copy its head hash. For the current branch in server mode, its
+menu starts with **Push Branch** and **Pull Branch**.
 
 ## Localization
 
@@ -106,15 +115,17 @@ The extension reads state with `status --json`, `branch --json`, `log --json`,
 `.tome/config.toml` directly to show the mode and the configured remote. The
 Fetch button runs `tome fetch`, which only downloads branch metadata; it never
 moves a ref or touches the working tree. The Push button runs `tome push`,
-which uploads commits for the current branch and advances the server branch.
-The Commit action runs `tome commit -m`.
+which uploads commits for the current branch and advances the server branch;
+the context-menu Pull runs `tome pull` to fast-forward and check out the
+current branch. The Commit action runs `tome commit -m`, and the commit
+context menu runs `tome restore` for a chosen path.
 
 ## Limitations
 
 - History is loaded per branch up to `tomeGraph.logLimit` commits; the panel
   notes when a branch was truncated.
-- Fetch and Push are offered in server mode only, because local mode keeps the
-  remote folder up to date directly.
+- Fetch, Push and Pull are offered in server mode only, because local mode
+  keeps the remote folder up to date directly.
 - Live remote branch state needs a reachable server. An unreachable server is
   reported as a warning while local state stays available.
 - TOME history is linear; the graph has no merge lines.

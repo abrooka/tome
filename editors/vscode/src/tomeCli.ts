@@ -181,6 +181,10 @@ export function pushRemote(options: TomeOptions): Promise<string> {
   return runText(options, ["push"], 600_000);
 }
 
+export function pullRemote(options: TomeOptions): Promise<string> {
+  return runText(options, ["pull"], 600_000);
+}
+
 export function commit(options: TomeOptions, message: string): Promise<string> {
   return runText(options, ["commit", "-m", message], 600_000);
 }
@@ -207,4 +211,17 @@ export function deleteBranch(options: TomeOptions, name: string, force: boolean)
 
 export function switchBranch(options: TomeOptions, name: string): Promise<string> {
   return runText(options, ["switch", name], 600_000);
+}
+
+export function restore(
+  options: TomeOptions,
+  ref: string,
+  filePath: string,
+  force: boolean,
+): Promise<string> {
+  const args = ["restore", `${ref}:${filePath}`];
+  if (force) {
+    args.push("--force");
+  }
+  return runText(options, args, 600_000);
 }
