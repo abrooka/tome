@@ -1,6 +1,25 @@
-# TOME -- 被跟踪对象清单引擎（Tracked Object Manifest Engine）
-
 [English](README.md) | 简体中文
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/public/logo-tight-dark.svg">
+    <img src="website/public/logo-tight-light.svg" width="128" alt="TOME logo">
+  </picture>
+</p>
+
+<h1 align="center">TOME</h1>
+
+<p align="center">
+  <strong>被跟踪对象清单引擎（Tracked Object Manifest Engine）</strong><br>
+  为大型二进制资产提供 Git 风格的分支与历史版本管理。
+</p>
+
+<p align="center">
+  <a href="https://github.com/abrooka/tome/releases"><img src="https://img.shields.io/github/v/release/abrooka/tome" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Go-1.26.5%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.26.5+">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms">
+  <img src="https://img.shields.io/badge/license-BSD%203--Clause-blue" alt="License">
+</p>
 
 TOME（读作 /toʊm/，与英文 home 押韵，末尾的 e 不发音）为大型二进制资产提供版本
 管理——设计文件、视频、压缩包、游戏资源等——支持类似 Git 的分支和历史。每次提交都是完整快照；内容按 SHA-256 只存一份，永不覆盖。

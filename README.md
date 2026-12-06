@@ -1,6 +1,25 @@
-# TOME -- Tracked Object Manifest Engine
-
 English | [简体中文](README.zh-CN.md)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/public/logo-tight-dark.svg">
+    <img src="website/public/logo-tight-light.svg" width="128" alt="TOME logo">
+  </picture>
+</p>
+
+<h1 align="center">TOME</h1>
+
+<p align="center">
+  <strong>Tracked Object Manifest Engine</strong><br>
+  Version large binary assets with Git-like branches and history.
+</p>
+
+<p align="center">
+  <a href="https://github.com/abrooka/tome/releases"><img src="https://img.shields.io/github/v/release/abrooka/tome" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Go-1.26.5%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.26.5+">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms">
+  <img src="https://img.shields.io/badge/license-BSD%203--Clause-blue" alt="License">
+</p>
 
 TOME (pronounced /toʊm/, like "home" with a T) versions large binary
 assets -- design files, video, archives, game assets -- with Git-like
