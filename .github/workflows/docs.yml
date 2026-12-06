@@ -1,3 +1,6 @@
+# Docs workflow
+# Purpose: build the documentation site with VitePress and deploy it to GitHub Pages.
+# Trigger: pushes to the main branch, or manual runs from the GitHub Actions tab (workflow_dispatch).
 name: Docs
 
 on:

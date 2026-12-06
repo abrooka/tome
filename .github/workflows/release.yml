@@ -1,3 +1,7 @@
+# Release workflow
+# Purpose: build cross-platform binaries and publish a GitHub Release, then package .deb / Windows / macOS
+#          installers, attach them to the release, and publish the apt repository (when S3 is configured).
+# Trigger: pushes of tags starting with "v" (e.g. v0.1.0, v0.1.0-alpha.1).
 name: Release
 
 on:

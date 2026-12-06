@@ -1,3 +1,6 @@
+# CI workflow
+# Purpose: verify Go code (gofmt / go vet / go test), build the docs site, and compile the VS Code extension.
+# Trigger: pushes to the main branch, and any pull request.
 name: CI
 
 on:

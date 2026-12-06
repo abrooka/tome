@@ -1,3 +1,6 @@
+# Extension workflow
+# Purpose: compile and package the VS Code extension, then publish it to the VS Code Marketplace and GitHub Releases.
+# Trigger: pushes of tags starting with "vscode-v" (e.g. vscode-v0.1.0); the tag version must match package.json.
 name: Extension
 
 on:
