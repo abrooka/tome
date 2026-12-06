@@ -52,19 +52,19 @@ code --install-extension tome-graph-0.1.0.vsix
 }
 ```
 
-## 打开图谱
+## 打开提交图
 
 有三个入口：
 
 - 左下角状态栏的 `Tome: <分支>` 条目；
 - 命令面板中的 **Tome: Show Repository Graph**；
-- 源代码管理视图标题栏中的图谱按钮。
+- 源代码管理视图标题栏中的提交图按钮。
 
 保存文件、窗口重新获得焦点以及点击 **Refresh** 时，面板都会刷新。
 
-## 阅读图谱
+## 阅读提交图
 
-![Tome 图谱：分支、提交、工作树变更与远端状态](/guide/vscode/graph.png)
+![Tome 提交图：分支、提交、工作树变更与远端状态](/guide/vscode/graph.png)
 
 历史面板为每个本地分支画一条泳道：
 
@@ -132,7 +132,7 @@ Tome 会注册为源代码管理提供方，与 Git 并列显示：
 
 | 现象 | 处理 |
 | --- | --- |
-| 没有状态栏入口或图谱为空 | 打开包含 `.tome/config.toml` 的目录，或设置 `tomeGraph.repositoryPath`。 |
+| 没有状态栏入口或提交图为空 | 打开包含 `.tome/config.toml` 的目录，或设置 `tomeGraph.repositoryPath`。 |
 | 提示 `tome CLI not found` | 把 `tomeGraph.binaryPath` 指向可执行文件。 |
 | **Create Branch Here…** 报用法错误 | CLI 版本过旧，升级 `tome`。 |
 | 远端分支缺失或过期 | 点击 **Fetch**。 |
@@ -144,7 +144,7 @@ Tome 会注册为源代码管理提供方，与 Git 并列显示：
 
 - TOME 按哈希和大小比较文件，扩展不提供文本 diff；二进制资产没有逐行视图。
 - 远端历史需要先获取；未获取的远端头只有元数据。
-- 图谱通过 CLI 读取状态。仓库很大且 `tomeGraph.logLimit` 较高时，首次加载会稍慢。
+- 提交图通过 CLI 读取状态。仓库很大且 `tomeGraph.logLimit` 较高时，首次加载会稍慢。
 
 ## 下一步
 
