@@ -1,0 +1,37 @@
+# Build outputs
+/dist/
+/out/
+/tome
+*.exe
+*.deb
+*.pkg
+*.vsix
+*.test
+*.prof
+coverage.out
+
+# Packaging outputs
+packaging/windows/Output/
+/apt-repo/
+
+# Node dependencies and builds
+node_modules/
+integrations/vscode/out/
+
+# Documentation site build cache
+website/.vitepress/cache/
+website/.vitepress/dist/
+
+# Generated example state
+examples/.work/
+examples/.screenshots/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local overrides
+*.local
