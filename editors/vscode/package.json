@@ -81,6 +81,7 @@
         },
         {
           "command": "tomeGraph.show",
+          "when": "scmProvider == tome",
           "group": "navigation@1"
         },
         {
@@ -102,25 +103,27 @@
       "scm/sourceControl": [
         {
           "command": "tomeGraph.commit",
-          "when": "tomeGraph.hasChanges",
+          "when": "scmProvider == tome && tomeGraph.hasChanges",
           "group": "navigation@0"
         },
         {
           "command": "tomeGraph.show",
+          "when": "scmProvider == tome",
           "group": "navigation@1"
         },
         {
           "command": "tomeGraph.refresh",
+          "when": "scmProvider == tome",
           "group": "navigation@2"
         },
         {
           "command": "tomeGraph.push",
-          "when": "tomeGraph.serverMode",
+          "when": "scmProvider == tome && tomeGraph.serverMode",
           "group": "navigation@3"
         },
         {
           "command": "tomeGraph.fetch",
-          "when": "tomeGraph.serverMode",
+          "when": "scmProvider == tome && tomeGraph.serverMode",
           "group": "navigation@4"
         }
       ],
