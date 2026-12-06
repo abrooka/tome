@@ -57,6 +57,10 @@ export class GraphPanel {
         localResourceRoots: [mediaRoot],
       },
     );
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(mediaRoot, "logo-mono-tight-black.svg"),
+      dark: vscode.Uri.joinPath(mediaRoot, "logo-mono-tight-white.svg"),
+    };
     const instance = new GraphPanel(panel, mediaRoot, handlers);
     GraphPanel.current = instance;
     return instance;
@@ -273,6 +277,7 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
       <span id="upstream-chip" class="upstream-chip"></span>
       <span id="warnings-chip" class="chip warning hidden"></span>
       <span id="stamp" class="stamp"></span>
+      <span id="loading" class="loading hidden"><span class="spinner"></span><span>${label("Loading repository state…")}</span></span>
     </div>
     <div class="actions">
       <button id="filter-chip" class="chip hidden" title="${label("Clear the branch filter")}"></button>
@@ -305,7 +310,6 @@ function renderHtml(webview: vscode.Webview, mediaRoot: vscode.Uri): string {
     <span id="banner-text"></span>
     <button id="banner-action" class="button hidden">${label("Retry")}</button>
   </div>
-  <div id="loading" class="loading hidden"><span class="spinner"></span><span>${label("Loading repository state…")}</span></div>
   <main id="layout">
     <section class="history-pane">
       <div class="pane-header">

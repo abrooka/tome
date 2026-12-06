@@ -103,7 +103,7 @@ export class TomeScmProvider implements vscode.Disposable {
     const commands: vscode.Command[] = [
       {
         command: "tomeGraph.show",
-        title: `$(graph) ${t("Graph")}`,
+        title: `$(git-branch) ${t("Graph")}`,
         tooltip: t("Open the Tome graph"),
       },
       {

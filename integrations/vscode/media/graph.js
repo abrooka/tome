@@ -203,6 +203,7 @@
 
   function renderBusy() {
     show(els.loading, view.busy);
+    show(els.stamp, !view.busy);
     els.refreshButton.disabled = view.busy;
     els.pushButton.disabled = view.busy;
     els.fetchButton.disabled = view.busy;
