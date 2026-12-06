@@ -66,6 +66,8 @@ The panel refreshes when you save a file or focus the window, and when you press
 
 ## Read the graph
 
+![Tome Graph: branches, commits, working tree changes and remote state](/guide/vscode/graph.png)
+
 The history pane draws one lane per local branch:
 
 - branch badges sit on the commit each branch points to;
@@ -73,6 +75,8 @@ The history pane draws one lane per local branch:
 - commits shared by several branches converge onto a common lane.
 
 Click a commit to open its details: message, author, date, full hash, parent, and the files that changed relative to its parent. The first commit lists its snapshot instead.
+
+![Commit details: message, author, date, hash and changed files](/guide/vscode/commit-details.png)
 
 The working tree section lists added, modified and deleted paths. Click a path to open it in the editor. TOME has no staging area, so every listed change goes into the next commit.
 
@@ -105,6 +109,8 @@ Tome registers itself as a source control provider, so it appears next to Git in
 - the **Changes** group lists the working tree;
 - type a message in the input box and press `Ctrl+Enter`, or click the check button in the Tome repository header;
 - **Graph**, **Refresh** and, in server mode, **Push** and **Fetch** sit in the same toolbar.
+
+![Tome in the Source Control view: changes, message input and toolbar actions](/guide/vscode/source-control.png)
 
 The commit button only appears while there are working tree changes. VS Code does not allow a third-party extension to place a button inside its input box, so the button lives in the provider header; the placeholder text points to it.
 
