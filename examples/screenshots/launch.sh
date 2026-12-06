@@ -23,7 +23,7 @@ ext_dir="$state_dir/profile/extensions"
 cache_dir="$state_dir/cache"
 
 demo_dir="$examples_dir/.work/demo"
-ext_source="$repo_root/editors/vscode"
+ext_source="$repo_root/integrations/vscode"
 workspace_file="$script_dir/tome-shots.code-workspace"
 tome_bin="$bin_dir/tome"
 vsix="$cache_dir/tome-graph.vsix"

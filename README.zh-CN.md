@@ -161,9 +161,9 @@ tome log           # 未推送的提交会被标记
 - [元数据 schema](docs/schema.zh-CN.md)
 - [路线图与待办](docs/roadmap.md)
 
-## 编辑器集成
+## 集成
 
-- [VS Code 扩展 Tome Graph](editors/vscode/README.md) 在 VS Code 中展示本地分支、
+- [VS Code 扩展 Tome Graph](integrations/vscode/README.md) 在 VS Code 中展示本地分支、
   提交历史、工作树变更以及服务端模式下的远端分支，并在源代码管理视图中
   注册 Tome 仓库。
 

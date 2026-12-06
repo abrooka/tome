@@ -82,7 +82,7 @@ Code with `--locale <locale>` to test it.
 ## Build and run
 
 ```sh
-cd editors/vscode
+cd integrations/vscode
 npm install
 npm run compile
 ```

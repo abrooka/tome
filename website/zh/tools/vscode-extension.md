@@ -2,7 +2,7 @@
 
 Tome Graph 把 TOME 工作目录搬进 VS Code：用图形查看分支历史、检查一次提交包含什么、创建和切换分支，并在编辑器里直接提交工作树变更。
 
-扩展位于 TOME 仓库的 `editors/vscode` 目录。它调用 `tome` 命令行，因此与终端共享同一份仓库、引用和对象存储。
+扩展位于 TOME 仓库的 `integrations/vscode` 目录。它调用 `tome` 命令行，因此与终端共享同一份仓库、引用和对象存储。
 
 ## 准备工作
 
@@ -17,7 +17,7 @@ Tome Graph 把 TOME 工作目录搬进 VS Code：用图形查看分支历史、�
 扩展尚未发布到 Marketplace，先从源码构建安装：
 
 ```sh
-cd editors/vscode
+cd integrations/vscode
 npm install
 npm run compile
 npx @vscode/vsce package
@@ -26,7 +26,7 @@ code --install-extension tome-graph-0.1.0.vsix
 
 安装后重载窗口。
 
-如果要开发扩展本身，用 VS Code 打开 `editors/vscode` 并按 `F5`。请在随后弹出的“扩展开发主机”窗口中操作；源码窗口不会加载扩展。
+如果要开发扩展本身，用 VS Code 打开 `integrations/vscode` 并按 `F5`。请在随后弹出的“扩展开发主机”窗口中操作；源码窗口不会加载扩展。
 
 ## 界面语言
 

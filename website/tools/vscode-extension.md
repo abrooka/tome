@@ -2,7 +2,7 @@
 
 Tome Graph brings a TOME working copy into VS Code. You can read branch history as a graph, inspect what a commit contains, create and switch branches, and commit working tree changes without leaving the editor.
 
-The extension is in the `editors/vscode` folder of the TOME repository. It calls the `tome` CLI, so it uses the same repository, refs and object store as your terminal.
+The extension is in the `integrations/vscode` folder of the TOME repository. It calls the `tome` CLI, so it uses the same repository, refs and object store as your terminal.
 
 ## Before you start
 
@@ -17,7 +17,7 @@ The **Create Branch Here…** action needs a CLI that supports `tome branch <nam
 The extension is not on the Marketplace yet. Build and install it from source:
 
 ```sh
-cd editors/vscode
+cd integrations/vscode
 npm install
 npm run compile
 npx @vscode/vsce package
@@ -26,7 +26,7 @@ code --install-extension tome-graph-0.1.0.vsix
 
 Reload the window after installing.
 
-To work on the extension itself, open `editors/vscode` in VS Code and press `F5`. Use the Extension Development Host window that opens; the source window does not run the extension.
+To work on the extension itself, open `integrations/vscode` in VS Code and press `F5`. Use the Extension Development Host window that opens; the source window does not run the extension.
 
 ## Language
 

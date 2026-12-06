@@ -5,7 +5,7 @@ in an isolated VS Code instance that is set up for documentation screenshots:
 
 - a private user data dir and extensions dir under `examples/.screenshots/`, so
   your normal editor settings, themes and extensions are untouched;
-- only the Tome Graph extension is installed, built from `editors/vscode`;
+- only the Tome Graph extension is installed, built from `integrations/vscode`;
 - English UI (`--locale=en`);
 - the built-in Git and GitHub extensions are disabled, so the Source Control
   view shows Tome on its own;
@@ -39,5 +39,5 @@ The window opens on `tome-shots.code-workspace`, which pins the title, hides the
 Welcome page and uses the default dark theme. Open the graph from the Tome
 status bar item, or run **Tome: Show Repository Graph** in the Command Palette.
 
-To change the screenshots, edit `editors/vscode` and rerun the launcher; the
+To change the screenshots, edit `integrations/vscode` and rerun the launcher; the
 extension is repackaged and reinstalled into the isolated profile each time.

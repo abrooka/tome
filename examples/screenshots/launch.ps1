@@ -39,7 +39,7 @@ $extDir = Join-Path $stateDir "profile\extensions"
 $cacheDir = Join-Path $stateDir "cache"
 
 $demoDir = Join-Path $examplesDir ".work\demo"
-$extSource = Join-Path $repoRoot "editors\vscode"
+$extSource = Join-Path $repoRoot "integrations\vscode"
 $workspaceFile = Join-Path $scriptDir "tome-shots.code-workspace"
 $tomeExe = Join-Path $binDir "tome.exe"
 $vsix = Join-Path $cacheDir "tome-graph.vsix"
