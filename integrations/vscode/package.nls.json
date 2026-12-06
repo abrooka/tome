@@ -10,5 +10,5 @@
   "configuration.binaryPath.description": "Path to the tome CLI executable. A bare name is resolved from PATH.",
   "configuration.repositoryPath.description": "Path to a TOME working copy. Relative paths are resolved from the first workspace folder. Empty auto-detects the repository.",
   "configuration.logLimit.description": "Maximum number of commits loaded per branch.",
-  "configuration.refreshOnSave.description": "Refresh the repository state after a file is saved or the window regains focus."
+  "configuration.refreshOnSave.description": "Refresh the repository state after files change (save, create, delete, paste) or the window regains focus."
 }

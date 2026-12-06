@@ -10,5 +10,5 @@
   "configuration.binaryPath.description": "tome CLI 可执行文件的路径。只写名称时从 PATH 解析。",
   "configuration.repositoryPath.description": "TOME 工作目录的路径。相对路径从第一个工作区文件夹算起。留空则自动探测仓库。",
   "configuration.logLimit.description": "每个分支最多加载的提交数。",
-  "configuration.refreshOnSave.description": "保存文件或窗口重新获得焦点后刷新仓库状态。"
+  "configuration.refreshOnSave.description": "保存文件、新建或删除文件等变化，以及窗口重新获得焦点后刷新仓库状态。"
 }
