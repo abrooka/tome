@@ -5,7 +5,7 @@ import { readTomeConfig, TomeConfig } from "./configFile";
 import { CommitDetails, CommitFileChange, GraphAction, GraphPanel } from "./graphPanel";
 import { t } from "./localize";
 import { buildState, GraphState, RepoSummary } from "./model";
-import { TomeScmProvider } from "./scmProvider";
+import { TomeDecorationProvider, TomeScmProvider } from "./scmProvider";
 import * as tome from "./tomeCli";
 
 const FILE_LIMIT = 300;
@@ -20,6 +20,7 @@ let extensionUri: vscode.Uri;
 let output: vscode.OutputChannel;
 let statusBar: vscode.StatusBarItem;
 let scm: TomeScmProvider | undefined;
+let decorations: TomeDecorationProvider | undefined;
 let lastState: GraphState | undefined;
 let refreshing = false;
 let refreshQueued = false;
@@ -40,6 +41,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   scm = new TomeScmProvider();
   context.subscriptions.push(scm);
+
+  decorations = new TomeDecorationProvider();
+  context.subscriptions.push(decorations);
 
   context.subscriptions.push(
     vscode.commands.registerCommand("tomeGraph.show", () => {
@@ -166,6 +170,7 @@ async function refresh(showErrors: boolean): Promise<void> {
       lastState = undefined;
       updateStatusBar(undefined);
       scm?.update(undefined, undefined);
+      decorations?.update(undefined, undefined);
       await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", false);
       await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", false);
       GraphPanel.current?.setError(
@@ -227,6 +232,7 @@ async function refresh(showErrors: boolean): Promise<void> {
     GraphPanel.current?.setState(state);
     updateStatusBar(state);
     scm?.update(state, repo.root);
+    decorations?.update(state, repo.root);
     await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", serverMode);
     await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", state.changes.length > 0);
   } catch (error) {
@@ -234,6 +240,7 @@ async function refresh(showErrors: boolean): Promise<void> {
     lastState = undefined;
     updateStatusBar(undefined);
     scm?.update(undefined, undefined);
+    decorations?.update(undefined, undefined);
     await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", false);
     output.appendLine(`[refresh] ${message}`);
     GraphPanel.current?.setError(message);

@@ -210,3 +210,67 @@ function colorFor(kind: string): string {
       return "gitDecoration.untrackedResourceForeground";
   }
 }
+
+/**
+ * Mirrors working-tree changes into Explorer decorations: the "A"/"M"/"D"
+ * badges and colors Git shows next to file names. The SCM view already lists
+ * the same changes; this provider only decorates the existing file tree.
+ */
+export class TomeDecorationProvider implements vscode.FileDecorationProvider, vscode.Disposable {
+  private readonly emitter = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
+  private readonly registration: vscode.Disposable;
+  private decorations = new Map<string, vscode.FileDecoration>();
+
+  readonly onDidChangeFileDecorations = this.emitter.event;
+
+  constructor() {
+    this.registration = vscode.window.registerFileDecorationProvider(this);
+  }
+
+  update(state: GraphState | undefined, root: string | undefined): void {
+    this.decorations.clear();
+    if (state && root) {
+      const base = vscode.Uri.file(root);
+      for (const change of state.changes) {
+        this.decorations.set(uriKey(vscode.Uri.joinPath(base, change.path)), {
+          badge: badgeFor(change.kind),
+          tooltip: t("Tome: {0}", kindLabel(change.kind)),
+          color: new vscode.ThemeColor(colorFor(change.kind)),
+          propagate: true,
+        });
+      }
+    }
+    this.emitter.fire(undefined);
+  }
+
+  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    if (uri.scheme !== "file") {
+      return undefined;
+    }
+    return this.decorations.get(uriKey(uri));
+  }
+
+  dispose(): void {
+    this.registration.dispose();
+    this.emitter.dispose();
+  }
+}
+
+function badgeFor(kind: string): string {
+  switch (kind) {
+    case "added":
+      return "A";
+    case "modified":
+      return "M";
+    case "deleted":
+      return "D";
+    default:
+      return "?";
+  }
+}
+
+/** Explorer URIs may differ in case on Windows, so compare case-insensitively. */
+function uriKey(uri: vscode.Uri): string {
+  const key = uri.toString();
+  return process.platform === "win32" ? key.toLowerCase() : key;
+}
