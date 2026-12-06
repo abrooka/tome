@@ -1,0 +1,14 @@
+{
+  "folders": [
+    {
+      "path": "../.work/demo"
+    }
+  ],
+  "settings": {
+    "window.title": "TOME — Tome Graph",
+    "workbench.startupEditor": "none",
+    "workbench.colorTheme": "Dark Modern",
+    "workbench.secondarySideBar.defaultVisibility": "hidden",
+    "chat.disableAIFeatures": true
+  }
+}
