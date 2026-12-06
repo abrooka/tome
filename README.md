@@ -167,6 +167,23 @@ Objects live in `objects/<aa>/<hash>` with the same layout locally and on the
 server. Reads go through a local cache under `.tome/objects` and are verified
 on use. See the design docs for the full model.
 
+## Repository layout
+
+- `cmd/tome`, `internal/` -- the Go CLI and coordination server.
+- `integrations/` -- first-party integrations that run inside another product,
+  one directory per integration (`vscode` today).
+- `website/` -- user documentation site (VitePress), published from `main`.
+- `docs/` -- internal engineering docs: architecture, storage, deployment and
+  roadmap. User-facing content belongs in `website/`.
+- `packaging/` -- apt, Debian, macOS and Windows packaging inputs.
+- `examples/` -- demo repositories and screenshot tooling.
+
+Standalone client applications will live in `apps/`; reusable Go libraries for
+external consumers will live in `pkg/`.
+
+Releases are independent: the CLI uses `v*` tags and the VS Code extension uses
+`vscode-v*` tags. The documentation site deploys from `main`.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

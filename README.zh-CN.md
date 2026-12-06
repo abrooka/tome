@@ -151,6 +151,22 @@ tome log           # 未推送的提交会被标记
 对象存放在 `objects/<aa>/<hash>`，本地与服务端布局一致。读取经过 `.tome/objects`
 下的本地缓存，并在使用时校验。完整模型见设计文档。
 
+## 仓库结构
+
+- `cmd/tome`、`internal/`：Go CLI 与协调服务端。
+- `integrations/`：运行在其他产品内部的第一方集成，每个集成一个子目录（目前是
+  `vscode`）。
+- `website/`：面向用户的文档站点（VitePress），随 `main` 发布。
+- `docs/`：内部工程文档，包括架构、存储、部署和路线图；面向用户的内容放
+  `website/`。
+- `packaging/`：apt、Debian、macOS 和 Windows 打包输入。
+- `examples/`：演示仓库与截图工具。
+
+未来能独立运行的客户端应用放 `apps/`；供外部复用的 Go 库放 `pkg/`。
+
+发布相互独立：CLI 使用 `v*` tag，VS Code 扩展使用 `vscode-v*` tag，文档站随
+`main` 部署。
+
 ## 文档
 
 - [架构](docs/architecture.zh-CN.md)
