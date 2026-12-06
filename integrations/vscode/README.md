@@ -44,6 +44,10 @@ appear in the Source Control view alongside Git:
 
 - A `Changes` group lists every added, modified and deleted path. Click a
   resource to open the file; deleted paths are shown struck through.
+- Right-click a change to open the file, copy its relative path or discard its
+  changes. Discarding restores modified and deleted files from `HEAD` and
+  removes added files. The `Changes` group header has a Discard All Changes
+  button.
 - The commit message box feeds `tome commit -m <message>` through its accept
   action, then clears and refreshes.
 - The provider toolbar offers the graph, refresh and (server mode) push and
