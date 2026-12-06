@@ -80,9 +80,13 @@ export default defineConfig({
   title: 'TOME',
   description: 'Version large binary assets with Git-like branches and history.',
   lastUpdated: true,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]],
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo-tight-light.svg` }]],
   themeConfig: {
-    logo: '/logo.svg',
+    logo: {
+      light: '/logo-tight-light.svg',
+      dark: '/logo-tight-dark.svg',
+      alt: 'TOME'
+    },
     socialLinks: [{ icon: 'github', link: github }],
     search: {
       provider: 'local'

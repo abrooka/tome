@@ -6,7 +6,7 @@ hero:
   text: 为大型二进制资产做版本管理
   tagline: 像 Git 一样的分支与历史，面向设计文件、视频、压缩包和游戏资源。内容按 SHA-256 只存一份，永不覆写。
   image:
-    src: /logo.svg
+    src: /logo-padded-light.svg
     alt: TOME
   actions:
     - theme: brand

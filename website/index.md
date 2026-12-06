@@ -6,7 +6,7 @@ hero:
   text: Version large binary assets
   tagline: Git-like branches and history for design files, video, archives and game assets. Content is stored once by SHA-256 and never rewritten.
   image:
-    src: /logo.svg
+    src: /logo-padded-light.svg
     alt: TOME
   actions:
     - theme: brand

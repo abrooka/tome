@@ -4,6 +4,7 @@
   "description": "%extension.description%",
   "version": "0.1.0",
   "publisher": "abrooka",
+  "icon": "media/logo-tight-light.png",
   "license": "MIT",
   "l10n": "./l10n",
   "repository": {
@@ -39,10 +40,7 @@
         "command": "tomeGraph.show",
         "category": "Tome",
         "title": "%command.show.title%",
-        "icon": {
-          "light": "media/graph-light.svg",
-          "dark": "media/graph-dark.svg"
-        }
+        "icon": "$(git-branch)"
       },
       {
         "command": "tomeGraph.refresh",
