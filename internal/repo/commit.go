@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,10 @@ var (
 
 type CommitOptions struct {
 	Deep bool
+	// Paths limits the commit to the given work tree paths. Every other tracked
+	// path keeps its HEAD version, so a partial commit records the selected
+	// changes on top of the previous snapshot. Empty selects the whole work tree.
+	Paths []string
 }
 
 // Commit uploads missing objects and records a snapshot of the work tree.
@@ -58,7 +63,16 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 	if err != nil {
 		return "", err
 	}
-	if !hasChanges(entries, head) {
+
+	manifestEntriesSource := entries
+	storeEntries := entries
+	if len(opts.Paths) > 0 {
+		manifestEntriesSource, storeEntries, err = selectEntries(entries, head, opts.Paths)
+		if err != nil {
+			return "", err
+		}
+	}
+	if !hasChanges(manifestEntriesSource, head) {
 		return "", ErrNothingToCommit
 	}
 
@@ -71,15 +85,19 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 		return "", err
 	}
 
-	files := make([]db.FileRecord, 0, len(entries))
-	manifestEntries := make([]db.ManifestEntry, 0, len(entries))
-	progress := newCommitTracker(r.CommitProgress, len(entries))
-	for _, e := range entries {
+	files := make([]db.FileRecord, 0, len(storeEntries))
+	progress := newCommitTracker(r.CommitProgress, len(storeEntries))
+	for _, e := range storeEntries {
 		record, err := r.storeFile(ctx, e)
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", e.Path, err)
 		}
 		files = append(files, record)
+		progress.done(e.Path, e.Size)
+	}
+
+	manifestEntries := make([]db.ManifestEntry, 0, len(manifestEntriesSource))
+	for _, e := range manifestEntriesSource {
 		manifestEntries = append(manifestEntries, db.ManifestEntry{
 			Path:     e.Path,
 			PathFold: worktree.FoldPath(e.Path),
@@ -88,10 +106,9 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 			MTimeNS:  timeNS(e.MTime),
 			Mode:     e.Mode,
 		})
-		progress.done(e.Path, e.Size)
 	}
 
-	manifest := meta.Manifest{Entries: entries, Schema: meta.SchemaVersion}
+	manifest := meta.Manifest{Entries: manifestEntriesSource, Schema: meta.SchemaVersion}
 	_, manifestHash, err := manifest.Encode()
 	if err != nil {
 		return "", err
@@ -132,6 +149,65 @@ func (r *Repo) Commit(ctx context.Context, message string, opts CommitOptions) (
 	}
 
 	return commitHash, nil
+}
+
+// selectEntries builds the manifest for a partial commit. Selected paths take
+// their current work tree state and every other tracked path keeps its HEAD
+// entry. A selected tracked path missing from the work tree becomes a deletion;
+// a selected path that was never tracked is ignored, because a stale selection
+// (a new file added to the list and then deleted) has nothing to commit.
+//
+// It also returns the entries whose objects must be uploaded: selected paths
+// that differ from HEAD. HEAD entries already have their objects stored.
+func selectEntries(snapshot []meta.Entry, head map[string]db.ManifestEntry, selected []string) ([]meta.Entry, []meta.Entry, error) {
+	chosen := make(map[string]bool, len(selected))
+	for _, p := range selected {
+		if !meta.ValidPath(p) {
+			return nil, nil, fmt.Errorf("invalid path %q", p)
+		}
+		chosen[p] = true
+	}
+
+	byPath := make(map[string]meta.Entry, len(snapshot))
+	for _, e := range snapshot {
+		byPath[e.Path] = e
+	}
+
+	merged := make([]meta.Entry, 0, len(snapshot))
+	stored := make([]meta.Entry, 0, len(chosen))
+	for _, e := range snapshot {
+		if !chosen[e.Path] {
+			if h, ok := head[e.Path]; ok {
+				merged = append(merged, entryFromManifest(h))
+			}
+			continue
+		}
+		merged = append(merged, e)
+		if h, ok := head[e.Path]; !ok || h.FileHash != e.File || h.Mode != e.Mode {
+			stored = append(stored, e)
+		}
+	}
+
+	for p, h := range head {
+		if _, ok := byPath[p]; ok || chosen[p] {
+			continue
+		}
+		merged = append(merged, entryFromManifest(h))
+	}
+
+	sort.Slice(merged, func(i, j int) bool { return merged[i].Path < merged[j].Path })
+	sort.Slice(stored, func(i, j int) bool { return stored[i].Path < stored[j].Path })
+	return merged, stored, nil
+}
+
+func entryFromManifest(e db.ManifestEntry) meta.Entry {
+	return meta.Entry{
+		File:  e.FileHash,
+		Mode:  e.Mode,
+		MTime: mtime(e.MTimeNS),
+		Path:  e.Path,
+		Size:  e.Size,
+	}
 }
 
 func hasChanges(entries []meta.Entry, head map[string]db.ManifestEntry) bool {

@@ -6,6 +6,7 @@ import { CommitDetails, CommitFileChange, GraphAction, GraphPanel } from "./grap
 import { t } from "./localize";
 import { buildState, GraphState, RepoSummary } from "./model";
 import { TomeDecorationProvider, TomeScmProvider } from "./scmProvider";
+import { SelectionStore } from "./selection";
 import * as tome from "./tomeCli";
 
 const FILE_LIMIT = 300;
@@ -21,6 +22,7 @@ let output: vscode.OutputChannel;
 let statusBar: vscode.StatusBarItem;
 let scm: TomeScmProvider | undefined;
 let decorations: TomeDecorationProvider | undefined;
+let selection: SelectionStore | undefined;
 let activeRoot: string | undefined;
 let lastState: GraphState | undefined;
 let refreshing = false;
@@ -46,6 +48,14 @@ export function activate(context: vscode.ExtensionContext): void {
   decorations = new TomeDecorationProvider();
   context.subscriptions.push(decorations);
 
+  selection = new SelectionStore();
+  context.subscriptions.push(selection);
+  context.subscriptions.push(
+    selection.onDidChange(() => {
+      scm?.update(lastState, activeRoot, selection);
+    }),
+  );
+
   context.subscriptions.push(
     vscode.commands.registerCommand("tomeGraph.show", () => {
       void showGraph();
@@ -64,6 +74,18 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("tomeGraph.commit", () => {
       void commitFromScm();
+    }),
+    vscode.commands.registerCommand("tomeGraph.addToCommit", (target: unknown) => {
+      void moveToCommit(target, true);
+    }),
+    vscode.commands.registerCommand("tomeGraph.removeFromCommit", (target: unknown) => {
+      void moveToCommit(target, false);
+    }),
+    vscode.commands.registerCommand("tomeGraph.addAllToCommit", () => {
+      void selectAllChanges();
+    }),
+    vscode.commands.registerCommand("tomeGraph.removeAllFromCommit", () => {
+      void clearCommitList();
     }),
     vscode.commands.registerCommand("tomeGraph.openChange", (target: unknown) => {
       void openChange(target);
@@ -264,10 +286,18 @@ async function refresh(showErrors: boolean): Promise<void> {
     }
 
     lastState = state;
+    if (selection) {
+      try {
+        await selection.open(repo.root);
+        await selection.reconcile(state.changes);
+      } catch (error) {
+        output.appendLine(`[selection] ${messageOf(error)}`);
+      }
+    }
     GraphPanel.current?.resetDetails();
     GraphPanel.current?.setState(state);
     updateStatusBar(state);
-    scm?.update(state, repo.root);
+    scm?.update(state, repo.root, selection);
     decorations?.update(state, repo.root);
     await vscode.commands.executeCommand("setContext", "tomeGraph.serverMode", serverMode);
     await vscode.commands.executeCommand("setContext", "tomeGraph.hasChanges", state.changes.length > 0);
@@ -540,6 +570,24 @@ async function commitFromScm(): Promise<void> {
     return;
   }
 
+  if (!selection) {
+    return;
+  }
+  try {
+    await selection.open(repo.root);
+    // Another window may have changed the list since the last refresh.
+    await selection.sync();
+  } catch (error) {
+    void vscode.window.showErrorMessage(t("Tome Graph: {0}", messageOf(error)));
+    return;
+  }
+  if (selection.paths().length === 0) {
+    void vscode.window.showWarningMessage(
+      t("Tome Graph: the commit list is empty. Add changes to it before committing."),
+    );
+    return;
+  }
+
   try {
     await vscode.window.withProgress(
       {
@@ -548,7 +596,7 @@ async function commitFromScm(): Promise<void> {
         cancellable: false,
       },
       async () => {
-        const text = await tome.commit(cliOptions(repo.root), message);
+        const text = await tome.commit(cliOptions(repo.root), message, selection?.filePath());
         if (text.trim() !== "") {
           output.appendLine(text.trim());
         }
@@ -560,6 +608,60 @@ async function commitFromScm(): Promise<void> {
     const text = messageOf(error);
     output.appendLine(`[commit] ${text}`);
     void vscode.window.showErrorMessage(t("Tome commit failed: {0}", text));
+  }
+}
+
+/** Moves the selected SCM resources into or out of the commit list. */
+async function moveToCommit(target: unknown, selected: boolean): Promise<void> {
+  if (!selection || !lastState || !activeRoot) {
+    return;
+  }
+  const paths = new Set<string>();
+  for (const uri of targetUris(target)) {
+    const relative = relativeInside(activeRoot, uri.fsPath);
+    if (relative === undefined) {
+      continue;
+    }
+    const change = findChange(lastState.changes, relative);
+    if (change) {
+      paths.add(change.path);
+    }
+  }
+  if (paths.size === 0) {
+    return;
+  }
+  const store = selection;
+  await updateSelection(() =>
+    selected ? store.add(paths) : store.remove(paths),
+  );
+}
+
+/** Adds every changed path to the commit list. */
+async function selectAllChanges(): Promise<void> {
+  const store = selection;
+  if (!store || !lastState) {
+    return;
+  }
+  const paths = lastState.changes.map((change) => change.path);
+  await updateSelection(() => store.add(paths));
+}
+
+/** Empties the commit list, leaving every change as a local change. */
+async function clearCommitList(): Promise<void> {
+  const store = selection;
+  if (!store) {
+    return;
+  }
+  await updateSelection(() => store.clear());
+}
+
+/** Runs a commit list mutation and surfaces lock or IO failures. */
+async function updateSelection(action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    output.appendLine(`[selection] ${messageOf(error)}`);
+    void vscode.window.showErrorMessage(t("Tome: {0}", messageOf(error)));
   }
 }
 

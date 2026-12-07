@@ -90,6 +90,30 @@
         "category": "Tome",
         "title": "%command.discardAll.title%",
         "icon": "$(discard)"
+      },
+      {
+        "command": "tomeGraph.addToCommit",
+        "category": "Tome",
+        "title": "%command.addToCommit.title%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "tomeGraph.removeFromCommit",
+        "category": "Tome",
+        "title": "%command.removeFromCommit.title%",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "tomeGraph.addAllToCommit",
+        "category": "Tome",
+        "title": "%command.addAllToCommit.title%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "tomeGraph.removeAllFromCommit",
+        "category": "Tome",
+        "title": "%command.removeAllFromCommit.title%",
+        "icon": "$(remove)"
       }
     ],
     "menus": {
@@ -123,6 +147,16 @@
       "scm/repository": [],
       "scm/resourceState/context": [
         {
+          "command": "tomeGraph.addToCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeChanges",
+          "group": "inline@1"
+        },
+        {
+          "command": "tomeGraph.removeFromCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeCommit",
+          "group": "inline@1"
+        },
+        {
           "command": "tomeGraph.openChange",
           "when": "scmProvider == tome && scmResourceState != tomeChangeDeleted",
           "group": "navigation@1"
@@ -136,13 +170,33 @@
           "command": "tomeGraph.discardChange",
           "when": "scmProvider == tome",
           "group": "navigation@3"
+        },
+        {
+          "command": "tomeGraph.addToCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeChanges",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "tomeGraph.removeFromCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeCommit",
+          "group": "1_modification@2"
         }
       ],
       "scm/resourceGroup/context": [
         {
-          "command": "tomeGraph.discardAll",
-          "when": "scmProvider == tome && scmResourceGroup == changes",
+          "command": "tomeGraph.addAllToCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeChanges",
           "group": "inline@1"
+        },
+        {
+          "command": "tomeGraph.removeAllFromCommit",
+          "when": "scmProvider == tome && scmResourceGroup == tomeCommit",
+          "group": "inline@1"
+        },
+        {
+          "command": "tomeGraph.discardAll",
+          "when": "scmProvider == tome && scmResourceGroup == tomeChanges",
+          "group": "inline@2"
         }
       ],
       "commandPalette": [
@@ -172,6 +226,22 @@
         },
         {
           "command": "tomeGraph.discardAll",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.addToCommit",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.removeFromCommit",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.addAllToCommit",
+          "when": "false"
+        },
+        {
+          "command": "tomeGraph.removeAllFromCommit",
           "when": "false"
         }
       ]

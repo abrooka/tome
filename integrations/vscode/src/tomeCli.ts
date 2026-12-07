@@ -185,8 +185,16 @@ export function pullRemote(options: TomeOptions): Promise<string> {
   return runText(options, ["pull"], 600_000);
 }
 
-export function commit(options: TomeOptions, message: string): Promise<string> {
-  return runText(options, ["commit", "-m", message], 600_000);
+export function commit(
+  options: TomeOptions,
+  message: string,
+  selectionFile?: string,
+): Promise<string> {
+  const args = ["commit", "-m", message];
+  if (selectionFile) {
+    args.push("--selection-file", selectionFile);
+  }
+  return runText(options, args, 600_000);
 }
 
 export function createBranch(options: TomeOptions, name: string, commitHash?: string): Promise<string> {

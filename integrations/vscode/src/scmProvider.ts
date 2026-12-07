@@ -3,17 +3,28 @@ import * as vscode from "vscode";
 import { t } from "./localize";
 import { GraphState } from "./model";
 
+/** The commit list lookup the Source Control view splits changes by. */
+export interface SelectionLookup {
+  isSelected(relativePath: string): boolean;
+}
+
 /**
- * Registers Tome in the Source Control view: working tree changes as
- * resources, a commit message input box and the matching toolbar commands.
+ * Registers Tome in the Source Control view: working tree changes split into a
+ * commit list and the local changes left out of the next commit, a commit
+ * message input box and the matching toolbar commands.
  */
 export class TomeScmProvider implements vscode.Disposable {
   private sourceControl: vscode.SourceControl | undefined;
+  private commitGroup: vscode.SourceControlResourceGroup | undefined;
   private changes: vscode.SourceControlResourceGroup | undefined;
   private root: string | undefined;
   private message = "";
 
-  update(state: GraphState | undefined, root: string | undefined): void {
+  update(
+    state: GraphState | undefined,
+    root: string | undefined,
+    selection?: SelectionLookup,
+  ): void {
     if (root === undefined) {
       this.disposeSourceControl();
       this.root = undefined;
@@ -24,35 +35,39 @@ export class TomeScmProvider implements vscode.Disposable {
     }
 
     const sourceControl = this.sourceControl;
+    const commitGroup = this.commitGroup;
     const changes = this.changes;
-    if (!sourceControl || !changes) {
+    if (!sourceControl || !commitGroup || !changes) {
       return;
     }
 
     sourceControl.inputBox.enabled = state !== undefined;
     sourceControl.statusBarCommands = this.statusBarCommands(state);
     if (!state) {
+      commitGroup.resourceStates = [];
       changes.resourceStates = [];
       sourceControl.count = 0;
       return;
     }
 
     sourceControl.inputBox.placeholder = t(
-      "Message (\u2713 above or Ctrl+Enter to commit) \u2014 {0}",
+      "Message (\u2713 above or Ctrl+Enter to commit the commit list) \u2014 {0}",
       state.branch,
     );
     sourceControl.count = state.changes.length;
-    changes.resourceStates = state.changes.map((change) => ({
-      resourceUri: vscode.Uri.joinPath(vscode.Uri.file(root), change.path),
-      command: {
-        command: "tomeGraph.openChange",
-        title: t("Open File"),
-        arguments: [change.path],
-      },
-      decorations: decorationsFor(change.kind),
-      // Deleted paths have nothing to open, so menus can hide Open File.
-      contextValue: change.kind === "deleted" ? "tomeChangeDeleted" : "tomeChange",
-    }));
+
+    const commitStates: vscode.SourceControlResourceState[] = [];
+    const changeStates: vscode.SourceControlResourceState[] = [];
+    for (const change of state.changes) {
+      const resource = this.resourceState(root, change);
+      if (selection?.isSelected(change.path)) {
+        commitStates.push(resource);
+      } else {
+        changeStates.push(resource);
+      }
+    }
+    commitGroup.resourceStates = commitStates;
+    changes.resourceStates = changeStates;
   }
 
   /** The current text of the Source Control commit message box. */
@@ -77,16 +92,38 @@ export class TomeScmProvider implements vscode.Disposable {
     this.root = root;
 
     const sourceControl = vscode.scm.createSourceControl("tome", "Tome", vscode.Uri.file(root));
-    sourceControl.inputBox.placeholder = t("Message (\u2713 above or Ctrl+Enter to commit)");
+    sourceControl.inputBox.placeholder = t(
+      "Message (\u2713 above or Ctrl+Enter to commit the commit list)",
+    );
     sourceControl.inputBox.value = this.message;
     sourceControl.inputBox.visible = true;
     sourceControl.acceptInputCommand = { command: "tomeGraph.commit", title: t("Commit") };
 
-    const changes = sourceControl.createResourceGroup("changes", t("Changes"));
+    const commitGroup = sourceControl.createResourceGroup("tomeCommit", t("Commit List"));
+    commitGroup.hideWhenEmpty = true;
+    const changes = sourceControl.createResourceGroup("tomeChanges", t("Local Changes"));
     changes.hideWhenEmpty = true;
 
     this.sourceControl = sourceControl;
+    this.commitGroup = commitGroup;
     this.changes = changes;
+  }
+
+  private resourceState(
+    root: string,
+    change: GraphState["changes"][number],
+  ): vscode.SourceControlResourceState {
+    return {
+      resourceUri: vscode.Uri.joinPath(vscode.Uri.file(root), change.path),
+      command: {
+        command: "tomeGraph.openChange",
+        title: t("Open File"),
+        arguments: [change.path],
+      },
+      decorations: decorationsFor(change.kind),
+      // Deleted paths have nothing to open, so menus can hide Open File.
+      contextValue: change.kind === "deleted" ? "tomeChangeDeleted" : "tomeChange",
+    };
   }
 
   private disposeSourceControl(): void {
@@ -96,6 +133,7 @@ export class TomeScmProvider implements vscode.Disposable {
     this.message = this.sourceControl.inputBox.value;
     this.sourceControl.dispose();
     this.sourceControl = undefined;
+    this.commitGroup = undefined;
     this.changes = undefined;
   }
 

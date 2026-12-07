@@ -79,6 +79,98 @@ func TestCommitLifecycle(t *testing.T) {
 	expectChanges(t, status(t, r), nil)
 }
 
+func TestCommitPartialPaths(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "b.txt", "beta")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+
+	writeFile(t, r, "a.txt", "ALPHA")
+	writeFile(t, r, "b.txt", "BETA")
+	writeFile(t, r, "c.txt", "gamma")
+	writeFile(t, r, "d.txt", "delta")
+
+	second, err := r.Commit(ctx, "partial", CommitOptions{Paths: []string{"a.txt", "c.txt"}})
+	if err != nil {
+		t.Fatalf("Commit partial: %v", err)
+	}
+
+	head, err := r.commitEntries(ctx, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := head["a.txt"].FileHash; got != hash.Bytes([]byte("ALPHA")) {
+		t.Errorf("a.txt = %s, want the selected content", got)
+	}
+	if got := head["b.txt"].FileHash; got != hash.Bytes([]byte("beta")) {
+		t.Errorf("b.txt = %s, want the HEAD version", got)
+	}
+	if got := head["c.txt"].FileHash; got != hash.Bytes([]byte("gamma")) {
+		t.Errorf("c.txt = %s, want the selected new file", got)
+	}
+	if _, ok := head["d.txt"]; ok {
+		t.Error("d.txt was committed even though it was not selected")
+	}
+
+	expectChanges(t, status(t, r), []Change{
+		{Path: "b.txt", Kind: ChangeModified},
+		{Path: "d.txt", Kind: ChangeAdded},
+	})
+}
+
+func TestCommitPartialDeletesSelectedFile(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	writeFile(t, r, "b.txt", "beta")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(r.Worktree, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := r.Commit(ctx, "drop b", CommitOptions{Paths: []string{"b.txt"}}); err != nil {
+		t.Fatalf("Commit partial delete: %v", err)
+	}
+	expectChanges(t, status(t, r), nil)
+}
+
+func TestCommitPartialValidation(t *testing.T) {
+	r := newTestRepo(t)
+	ctx := context.Background()
+	writeFile(t, r, "a.txt", "alpha")
+	if _, err := r.Commit(ctx, "first", CommitOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := r.Commit(ctx, "bad", CommitOptions{Paths: []string{"../escape"}}); err == nil {
+		t.Fatal("commit with an invalid path succeeded")
+	}
+
+	// A stale selection (a new file added to the commit list and then deleted)
+	// is ignored instead of failing the whole commit.
+	writeFile(t, r, "gone.txt", "temporary")
+	if err := os.Remove(filepath.Join(r.Worktree, "gone.txt")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, r, "a.txt", "ALPHA")
+	if _, err := r.Commit(ctx, "partial", CommitOptions{Paths: []string{"gone.txt", "a.txt"}}); err != nil {
+		t.Fatalf("Commit partial with a stale path: %v", err)
+	}
+	expectChanges(t, status(t, r), nil)
+
+	if _, err := r.Commit(ctx, "again", CommitOptions{Paths: []string{"a.txt"}}); !errors.Is(err, ErrNothingToCommit) {
+		t.Fatalf("second partial commit error = %v, want ErrNothingToCommit", err)
+	}
+	if _, err := r.Commit(ctx, "stale", CommitOptions{Paths: []string{"gone.txt"}}); !errors.Is(err, ErrNothingToCommit) {
+		t.Fatalf("stale-only partial commit error = %v, want ErrNothingToCommit", err)
+	}
+}
+
 func TestCommitIgnoresMTimeOnlyChanges(t *testing.T) {
 	r := newTestRepo(t)
 	ctx := context.Background()
