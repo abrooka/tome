@@ -42,17 +42,21 @@ TOME counterpart to Git Graph, powered by the `tome` CLI's `--json` output.
 The extension registers a `Tome` source control provider, so TOME repositories
 appear in the Source Control view alongside Git:
 
-- A `Changes` group lists every added, modified and deleted path. Click a
+- Two groups split the working tree: `Commit List` and `Local Changes`. Click a
   resource to open the file; deleted paths are shown struck through.
+- Use the inline `+`/`−` actions, or the group header actions, to move paths
+  between the groups. The selection is stored in `.tome/selection.json`, so
+  several editor windows and the CLI share one commit list.
+- The commit message box feeds `tome commit -m <message> --selection-file
+  .tome/selection.json` through its accept action, so only the commit list is
+  recorded. Paths committed elsewhere or changed back drop out of the list;
+  a file modified after being added is committed with its latest content.
 - Right-click a change to open the file, copy its relative path or discard its
   changes. Discarding restores modified and deleted files from `HEAD` and
-  removes added files. The `Changes` group header has a Discard All Changes
-  button.
-- The commit message box feeds `tome commit -m <message>` through its accept
-  action, then clears and refreshes.
+  removes added files. The `Local Changes` group header has a Discard All
+  Changes button.
 - The provider toolbar offers the graph, refresh and (server mode) push and
   fetch actions.
-- TOME has no staging area: every listed change goes into the next snapshot.
 
 ## Commit and branch actions
 

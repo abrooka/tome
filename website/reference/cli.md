@@ -85,12 +85,18 @@ Shows work-tree changes as `A`, `M`, and `D`, and in server mode the ahead/behin
 tome commit -m <message> [flags]
 ```
 
-Records a full snapshot of every tracked file. There is no staging area.
+Records a snapshot of every tracked file, or only the selected paths when one of
+the selection flags is given. Selected paths take their current working tree
+state and every other tracked file keeps its `HEAD` version. A selected tracked
+path that no longer exists is recorded as a deletion; a selected path that was
+never tracked is ignored, so a stale list still commits the rest.
 
 | Flag | Meaning |
 | --- | --- |
 | `--message`, `-m` | Commit message (required) |
 | `--deep` | Hash every file regardless of the stat index |
+| `--path`, `-p` | Commit only these paths (repeatable) |
+| `--selection-file` | Read the paths to commit from a JSON file with a `selected` array |
 
 Prints `[<branch> <short-hash>] <message>` on success and `nothing to commit, working tree clean` when unchanged. Refuses while a checkout journal is open.
 

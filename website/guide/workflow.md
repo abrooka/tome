@@ -33,7 +33,14 @@ tome commit -m "add title screen"
 [main 9f3c2a1] add title screen
 ```
 
-Every tracked file is included; there is no staging area. A commit is refused while a previous checkout is still journalled, so an interrupted checkout can never be recorded as a mixed snapshot. If nothing changed, the command prints `nothing to commit, working tree clean`.
+Every tracked file is included by default. Pass `--path <path>` (repeatable) or
+`--selection-file <file>` to record only part of the working tree: the selected
+paths take their current state and everything else keeps its `HEAD` version.
+Selected paths that no longer exist are recorded as deletions when they were
+tracked, and ignored when they were never tracked. A commit is refused while a
+previous checkout is still journalled, so an interrupted checkout can never be
+recorded as a mixed snapshot. If nothing changed, the command prints
+`nothing to commit, working tree clean`.
 
 - `--deep` hashes every file instead of trusting the stat index.
 - Progress while hashing and storing files goes to standard error; the result stays on standard output.

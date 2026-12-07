@@ -39,7 +39,7 @@ $ tome commit -m "first snapshot"
 [main 1a2b3c4] first snapshot
 ```
 
-There is no staging area. `tome commit` snapshots every tracked file, so `.tomeignore` controls what is excluded.
+`tome commit` snapshots every tracked file by default, so `.tomeignore` controls what is excluded. Add `--path <path>` (repeatable) or `--selection-file <file>` to record only part of the working tree.
 
 ### 3. Review history
 
