@@ -61,19 +61,20 @@ CREATE TABLE refs (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE commits (
-    hash          TEXT PRIMARY KEY,
-    parent_hash   TEXT,                        -- NULL for the root commit
-    manifest_hash TEXT NOT NULL,
-    author_name   TEXT NOT NULL,
-    author_email  TEXT,
-    message       TEXT NOT NULL,
-    created_at_ns INTEGER NOT NULL
+    hash           TEXT PRIMARY KEY,
+    parent_hash    TEXT,                       -- NULL for the root commit
+    manifest_hash  TEXT NOT NULL,
+    author_name    TEXT NOT NULL,
+    author_email   TEXT,
+    message        TEXT NOT NULL,
+    created_at_ns  INTEGER NOT NULL,           -- author timestamp
+    received_at_ns INTEGER NOT NULL            -- when this database received it
 ) STRICT;
 
 CREATE INDEX commits_parent   ON commits(parent_hash);
 CREATE INDEX commits_created  ON commits(created_at_ns);
-CREATE INDEX commits_received ON commits(received_at_ns);
 CREATE INDEX commits_manifest ON commits(manifest_hash);
+CREATE INDEX commits_received ON commits(received_at_ns);
 
 CREATE TABLE manifests (
     hash        TEXT PRIMARY KEY,
@@ -155,6 +156,13 @@ CREATE TABLE work_index (
 
 CREATE INDEX work_index_fold ON work_index(path_fold);
 
+-- The commit the work tree last matched. Empty before the first commit.
+CREATE TABLE checkout_state (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    commit_hash   TEXT NOT NULL,
+    updated_at_ns INTEGER NOT NULL
+) STRICT;
+
 -- Cached view of the server's refs. Unused in local mode.
 CREATE TABLE upstream_refs (
     name          TEXT PRIMARY KEY,
@@ -224,8 +232,8 @@ VALUES (1, lower(hex(randomblob(16))), 67108864, 8388608, 1, unixepoch() * 10000
   记录进度，未完成的日志可以续传。
 - `upstream_refs` 是 push 用于比较并交换的对象；本地 `refs` 仍是用户的分支头，可能
   领先于服务端。
-- 当检出处于 `running` 状态时，`gc` 拒绝运行，因为日志可能引用尚未从任何引用可达的
-  对象。
+- `gc` 沿引用经过提交父链和清单遍历，清理不可达的提交、清单、文件和分块，然后删除它们
+  的存储对象。检出日志未完成时它拒绝运行。
 
 ## 示例查询
 

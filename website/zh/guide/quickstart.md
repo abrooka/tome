@@ -39,7 +39,7 @@ $ tome commit -m "first snapshot"
 [main 1a2b3c4] first snapshot
 ```
 
-TOME 没有暂存区。`tome commit` 会为全部被跟踪文件做快照，因此用 `.tomeignore` 控制排除项。
+`tome commit` 默认会为全部被跟踪文件做快照，因此用 `.tomeignore` 控制排除项。加 `--path <path>`（可重复）或 `--selection-file <file>` 可以只记录工作树的一部分。
 
 ### 3. 查看历史
 

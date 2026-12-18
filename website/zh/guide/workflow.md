@@ -33,7 +33,7 @@ tome commit -m "add title screen"
 [main 9f3c2a1] add title screen
 ```
 
-所有被跟踪文件都会包含在内，没有暂存区。如果上一次检出仍在日志中未完成，提交会被拒绝，因此中断的检出不会被记录成混合快照。如果没有变化，命令输出 `nothing to commit, working tree clean`。
+默认包含全部被跟踪文件。加 `--path <path>`（可重复）或 `--selection-file <file>` 可以只记录工作树的一部分：选中的路径采用当前状态，其余路径保留 `HEAD` 版本。选中的已跟踪路径如果已不存在，会记录为删除；从未被跟踪的选中路径会被忽略。如果上一次检出仍在日志中未完成，提交会被拒绝，因此中断的检出不会被记录成混合快照。如果没有变化，命令输出 `nothing to commit, working tree clean`。
 
 - `--deep` 忽略状态索引，对所有文件重新计算哈希。
 - 计算哈希和存储文件时的进度输出到标准错误，结果仍在标准输出。
